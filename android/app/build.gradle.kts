@@ -8,7 +8,8 @@ plugins {
 android {
     namespace = "com.example.agapai"
     compileSdk = flutter.compileSdkVersion
-    ndkVersion = flutter.ndkVersion
+    // Override NDK version to match plugin requirement
+    ndkVersion = "27.0.12077973"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
