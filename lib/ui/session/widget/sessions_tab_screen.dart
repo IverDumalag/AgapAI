@@ -1,6 +1,6 @@
+import 'package:agapai/ui/session/view_model/session_view_model.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:agapai/ui/home/view_model/home_view_models.dart';
 
 class SessionsTabScreen extends StatelessWidget {
   const SessionsTabScreen({super.key});
