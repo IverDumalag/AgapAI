@@ -107,8 +107,14 @@ class _LoginScreenState extends State<LoginScreen> {
                   : () async {
                       final valid = _formKey.currentState?.validate() ?? false;
                       if (!valid) return;
-                      final ok = await vm.login();
-                      if (ok && context.mounted) context.go(AppRoutes.home);
+                      final success = await context.read<LoginViewModel>().logIn();
+                      if (success && context.mounted) {
+                        context.go(AppRoutes.home);
+                      } else {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('Login failed')),
+                        );
+                      }
                     },
               child: vm.isBusy
                   ? const SizedBox(height: 16, width: 16, child: CircularProgressIndicator(strokeWidth: 2))

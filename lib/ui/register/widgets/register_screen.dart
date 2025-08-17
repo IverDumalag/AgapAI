@@ -136,9 +136,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     : () async {
                         final valid = _formKey.currentState?.validate() ?? false;
                         if (!valid) return;
-                        final ok = await vm.register();
+                        final ok = await context.read<RegisterViewModel>().register();
                         if (ok && context.mounted) {
-                          context.go(AppRoutes.verifyEmail, extra: vm.email);
+                          context.go(AppRoutes.verifyEmail, extra: context.read<RegisterViewModel>().email);
+                        } else{
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text(context.read<RegisterViewModel>().error ?? "Unknown error")),
+                          );
                         }
                       },
                 child: vm.isBusy

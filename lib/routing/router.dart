@@ -1,3 +1,4 @@
+import 'package:agapai/data/services/auth_service.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
@@ -31,14 +32,14 @@ final goRouter = GoRouter(
 		GoRoute(
 			path: AppRoutes.login,
 			builder: (context, state) => ChangeNotifierProvider(
-				create: (_) => LoginViewModel(),
+				create: (_) => LoginViewModel(AuthService()),
 				child: const LoginScreen(),
 			),
 		),
 		GoRoute(
 			path: AppRoutes.register,
 			builder: (context, state) => ChangeNotifierProvider(
-				create: (_) => RegisterViewModel(),
+				create: (_) => RegisterViewModel(AuthService()),
 				child: const RegisterScreen(),
 			),
 		),
