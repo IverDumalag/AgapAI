@@ -31,7 +31,6 @@ class VerifyViewModel extends ChangeNotifier {
   }
 
   Future<bool> verify(String code) async {
-    // Must be exactly 6 digits
     if (!RegExp(r'^\d{6}$').hasMatch(code)) {
       _error = 'Please enter a valid 6-digit code';
       setError(true);
@@ -43,30 +42,20 @@ class VerifyViewModel extends ChangeNotifier {
     _error = null;
     
     try {
-      print('Verifying OTP for email: $email with code: $code');
       final response = await _auth.verifyOTP(email, code);
-      
-      print('OTP Response - User: ${response.user?.id}');
-      print('OTP Response - Session: ${response.session != null}');
-      print('OTP Response - UserMetadata: ${response.user?.userMetadata}');
-      
       if (response.user != null && response.session != null) {
-
         final username = response.user!.userMetadata?['username'] as String?;
-        print('Username from metadata: $username');
         
         if (username != null) {
-          print('Creating profile for user: ${response.user!.id} with username: $username');
+
           try {
             await _auth.createUserProfile(
               response.user!.id,
               response.user!.email!,
               username,
             );
-            print('Profile created successfully!');
           } catch (profileError) {
             print('Profile creation failed: $profileError');
-            // Don't fail the verification if profile creation fails
           }
         } else {
           print('No username found in metadata');

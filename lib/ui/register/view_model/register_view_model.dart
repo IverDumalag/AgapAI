@@ -51,19 +51,15 @@ class RegisterViewModel extends ChangeNotifier {
     notifyListeners();
     
     try {
-      // Check if username is available first
       final isAvailable = await _auth.isUsernameAvailable(_username);
       if (!isAvailable) {
         _error = 'Username is already taken';
         return false;
       }
-
-      // Sign up with email confirmation required
-      final response = await _auth.signUp(_email, _password, _username);
-      
-      // For email confirmation flow, user is created but session might be null
+      final response = await _auth.signUp(_email, _password, _username); 
+     
       if (response.user != null) {
-        return true; // Success - user created, needs to verify email
+        return true;
       } else {
         _error = 'Failed to create account';
         return false;

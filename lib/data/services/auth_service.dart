@@ -14,7 +14,7 @@ class AuthService {
     return await _client.auth.signUp(
       email: email,
       password: password,
-      data: {'username': username}, // Store username in metadata for later use
+      data: {'username': username},
     );
   }
 
@@ -36,12 +36,11 @@ class AuthService {
   Future<void> createUserProfile(String userId, String email, String username) async {
     print('AuthService: Creating profile with userId: $userId, email: $email, username: $username');
     try {
-      final result = await _client.from('profiles').insert({
-        'user_id': userId,  // This should override the default gen_random_uuid()
+      await _client.from('profiles').insert({
+        'user_id': userId,
         'username': username,
-        // Note: email column doesn't exist in your table, so we're not inserting it
+      
       });
-      print('AuthService: Profile insert result: $result');
     } catch (e) {
       print('AuthService: Profile creation error: $e');
       rethrow;
@@ -55,7 +54,7 @@ class AuthService {
         .eq('username', username)
         .maybeSingle();
     
-    return response == null; // null means username doesn't exist
+    return response == null;
   }
 
   Future<bool> logOut() async {
