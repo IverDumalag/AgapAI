@@ -33,27 +33,48 @@ class RegisterViewModel extends ChangeNotifier {
     _confirmPassword = value;
   }
 
-    Future<bool> register() async {
+  Future<bool> register() async {
+    if (_password != _confirmPassword) {
+      _error = 'Passwords do not match';
+      notifyListeners();
+      return false;
+    }
+
+    if (_username.length < 3) {
+      _error = 'Username must be at least 3 characters';
+      notifyListeners();
+      return false;
+    }
+
     _isBusy = true;
     _error = null;
     notifyListeners();
-    try{
-      // final isAvailable = await _auth.isUsernameAvailable(_username);
-      // if (!isAvailable) {
-      //   _error = 'Username is already taken';
-      //   return false;
-      // }
+    
+    try {
+      // Check if username is available first
+      final isAvailable = await _auth.isUsernameAvailable(_username);
+      if (!isAvailable) {
+        _error = 'Username is already taken';
+        return false;
+      }
+
+      // Sign up with email confirmation required
       final response = await _auth.signUp(_email, _password, _username);
-      final ok = response.user != null;
-      return ok;
-    } on AuthException catch (e){
+      
+      // For email confirmation flow, user is created but session might be null
+      if (response.user != null) {
+        return true; // Success - user created, needs to verify email
+      } else {
+        _error = 'Failed to create account';
+        return false;
+      }
+    } on AuthException catch (e) {
       _error = e.message;
       return false;
-    } catch (e){
-      _error = e.toString();
-      print(_error);
+    } catch (e) {
+      _error = 'Unexpected error occurred';
       return false;
-    } finally{
+    } finally {
       _isBusy = false;
       notifyListeners();
     }

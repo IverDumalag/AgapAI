@@ -43,16 +43,16 @@ final goRouter = GoRouter(
 				child: const RegisterScreen(),
 			),
 		),
-			GoRoute(
-				path: AppRoutes.verifyEmail,
-				builder: (context, state) {
-					final email = (state.extra is String) ? state.extra as String : '';
-					return ChangeNotifierProvider(
-						create: (_) => VerifyViewModel(email: email),
-						child: const VerifyEmailScreen(),
-					);
-				},
-			),
+		GoRoute(
+			path: AppRoutes.verifyEmail,
+			builder: (context, state) {
+				final email = (state.extra is String) ? state.extra as String : '';
+				return ChangeNotifierProvider(
+					create: (_) => VerifyViewModel(email: email, auth: AuthService()),
+					child: const VerifyEmailScreen(),
+				);
+			},
+		),
 			GoRoute(
 				path: AppRoutes.checkMail,
 				builder: (context, state) => ChangeNotifierProvider(
