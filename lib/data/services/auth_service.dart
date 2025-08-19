@@ -10,11 +10,19 @@ class AuthService {
     );
   }
   
-  Future<AuthResponse> signUp(String email, String password, String username) async {
+  Future<AuthResponse> signUp(String email, String password, String username, {String? firstName, String? lastName}) async {
+    final meta = <String, dynamic>{
+      'username': username,
+    };
+    if (firstName != null) meta['first_name'] = firstName;
+    if (lastName != null) meta['last_name'] = lastName;
+    if (firstName != null || lastName != null) {
+      meta['full_name'] = [firstName, lastName].whereType<String>().join(' ');
+    }
     return await _client.auth.signUp(
       email: email,
       password: password,
-      data: {'username': username},
+      data: meta,
     );
   }
 
@@ -33,14 +41,19 @@ class AuthService {
     );
   }
 
-  Future<void> createUserProfile(String userId, String email, String username) async {
+  Future<void> createUserProfile(String userId, String email, String username, {String? firstName, String? lastName}) async {
     print('AuthService: Creating profile with userId: $userId, email: $email, username: $username');
     try {
-      await _client.from('profiles').insert({
+      final record = <String, dynamic>{
         'user_id': userId,
         'username': username,
-      
-      });
+      };
+      if (firstName != null) record['first_name'] = firstName;
+      if (lastName != null) record['last_name'] = lastName;
+      if (firstName != null || lastName != null) {
+        record['full_name'] = [firstName, lastName].whereType<String>().join(' ');
+      }
+      await _client.from('profiles').insert(record);
     } catch (e) {
       print('AuthService: Profile creation error: $e');
       rethrow;

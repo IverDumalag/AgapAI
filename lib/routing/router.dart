@@ -6,40 +6,94 @@ import 'package:agapai/routing/routes.dart';
 
 // Views
 import 'package:agapai/ui/login/widgets/login_screen.dart';
+import 'package:agapai/ui/core/widgets/edge_swipe_back.dart';
+import 'package:agapai/ui/landing_screen/widgets/landing_screen.dart';
+import 'package:agapai/ui/forgot_password/widgets/forgot_password_screen.dart';
 import 'package:agapai/ui/register/widgets/register_screen.dart';
 import 'package:agapai/ui/verify/widgets/verify_email_screen.dart';
-import 'package:agapai/ui/verify/view_model/verify_view_model.dart';
+import 'package:agapai/ui/verify/widgets/check_mail_screen.dart';
+import 'package:agapai/ui/forgot_password/widgets/reset_password_code_screen.dart';
+import 'package:agapai/ui/forgot_password/widgets/reset_password_new_screen.dart';
+import 'package:agapai/ui/forgot_password/widgets/reset_password_success_screen.dart';
 import 'package:agapai/ui/home/widgets/home_tab_screen.dart';
-import 'package:agapai/ui/session/widget/sessions_tab_screen.dart';
+import 'package:agapai/ui/session/widgets/sessions_tab_screen.dart';
 import 'package:agapai/ui/home/widgets/explore_tab_screen.dart';
-import 'package:agapai/ui/home/widgets/profile_tab_screen.dart';
+import 'package:agapai/ui/profile/widgets/profile_tab_screen.dart';
 import 'package:agapai/ui/core/widgets/scaffold_with_nav.dart';
+import 'package:agapai/ui/scan/widgets/scan_screen.dart';
+import 'package:agapai/ui/scan/view_model/scan_view_model.dart';
+import 'package:agapai/ui/session/widgets/selected_session_screen.dart';
 
 // ViewModels
+import 'package:agapai/ui/landing_screen/view_model/landing_view_model.dart';
+import 'package:agapai/ui/forgot_password/view_model/forgot_password_view_model.dart';
 import 'package:agapai/ui/login/view_model/login_view_model.dart';
 import 'package:agapai/ui/register/view_model/register_view_model.dart';
 import 'package:agapai/ui/home/view_model/home_view_models.dart';
 import 'package:agapai/ui/session/view_model/session_view_model.dart';
+import 'package:agapai/ui/verify/view_model/verify_view_model.dart';
+import 'package:agapai/ui/verify/view_model/check_mail_view_model.dart';
+import 'package:agapai/ui/forgot_password/view_model/reset_password_code_view_model.dart';
+import 'package:agapai/ui/forgot_password/view_model/reset_password_new_view_model.dart';
+import 'package:agapai/ui/forgot_password/view_model/reset_password_success_view_model.dart';
 
 export 'package:agapai/routing/routes.dart' show rootNavigatorKey;
 
 final goRouter = GoRouter(
-	initialLocation: AppRoutes.login,
+	initialLocation: AppRoutes.landing,
 	navigatorKey: rootNavigatorKey,
 	routes: [
 		// Auth
 		GoRoute(
+			path: AppRoutes.landing,
+			builder: (context, state) => ChangeNotifierProvider(
+				create: (_) => LandingViewModel(),
+				child: const EdgeSwipeBack(child: LandingScreen()),
+			),
+		),
+		GoRoute(
+			path: AppRoutes.forgotPassword,
+			builder: (context, state) => ChangeNotifierProvider(
+				create: (_) => ForgotPasswordViewModel(),
+				child: const EdgeSwipeBack(child: ForgotPasswordScreen()),
+			),
+		),
+		GoRoute(
+			path: AppRoutes.resetPasswordCode,
+			builder: (context, state) {
+				final email = state.extra is String ? state.extra as String : '';
+				return ChangeNotifierProvider(
+					create: (_) => ResetPasswordCodeViewModel(auth: AuthService(), email: email),
+					child: const EdgeSwipeBack(child: ResetPasswordCodeScreen()),
+				);
+			},
+		),
+		GoRoute(
+			path: AppRoutes.resetPasswordNew,
+			builder: (context, state) => ChangeNotifierProvider(
+				create: (_) => ResetPasswordNewViewModel(),
+				child: const EdgeSwipeBack(child: ResetPasswordNewScreen()),
+			),
+		),
+		GoRoute(
+			path: AppRoutes.resetPasswordSuccess,
+			builder: (context, state) => ChangeNotifierProvider(
+				create: (_) => ResetPasswordSuccessViewModel(),
+				child: const EdgeSwipeBack(child: ResetPasswordSuccessScreen()),
+			),
+		),
+		GoRoute(
 			path: AppRoutes.login,
 			builder: (context, state) => ChangeNotifierProvider(
 				create: (_) => LoginViewModel(AuthService()),
-				child: const LoginScreen(),
+				child: const EdgeSwipeBack(child: LoginScreen()),
 			),
 		),
 		GoRoute(
 			path: AppRoutes.register,
 			builder: (context, state) => ChangeNotifierProvider(
 				create: (_) => RegisterViewModel(AuthService()),
-				child: const RegisterScreen(),
+				child: const EdgeSwipeBack(child: RegisterScreen()),
 			),
 		),
 		GoRoute(
@@ -48,17 +102,17 @@ final goRouter = GoRouter(
 				final email = (state.extra is String) ? state.extra as String : '';
 				return ChangeNotifierProvider(
 					create: (_) => VerifyViewModel(email: email, auth: AuthService()),
-					child: const VerifyEmailScreen(),
+					child: const EdgeSwipeBack(child: VerifyEmailScreen()),
 				);
 			},
 		),
-			GoRoute(
-				path: AppRoutes.checkMail,
-				builder: (context, state) => ChangeNotifierProvider(
-					create: (_) => CheckMailViewModel(),
-					child: const CheckMailScreen(),
-				),
+		GoRoute(
+			path: AppRoutes.checkMail,
+			builder: (context, state) => ChangeNotifierProvider(
+				create: (_) => CheckMailViewModel(),
+				child: const EdgeSwipeBack(child: CheckMailScreen()),
 			),
+		),
 
 		// Home with bottom tabs
 		StatefulShellRoute.indexedStack(
@@ -127,6 +181,23 @@ final goRouter = GoRouter(
 					],
 				),
 			],
+		),
+
+		// Standalone scan route (modal/page outside tabs)
+		GoRoute(
+			path: AppRoutes.scan,
+			builder: (context, state) => ChangeNotifierProvider(
+				create: (_) => ScanViewModel(),
+				child: const ScanScreen(),
+			),
+		),
+		// Session detail
+		GoRoute(
+			path: AppRoutes.sessionDetail,
+			builder: (context, state) {
+				final id = state.pathParameters['id'] ?? '0';
+				return SelectedSessionScreen(sessionId: id);
+			},
 		),
 	],
 );
