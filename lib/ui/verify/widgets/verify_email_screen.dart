@@ -43,7 +43,12 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
           child: Column(
             children: [
               // Title
-              Text('Verify Code', style: AppTextStyles.h5(context)),
+              Text(
+                'Verify Code',
+                style: AppTextStyles.h4(context).copyWith(
+                  color: AppColors.primary,
+                )
+              ),
               const SizedBox(height: 12),
               RichText(
                 textAlign: TextAlign.center,
@@ -67,8 +72,8 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                   return SizedBox(
                     width: 44,
                     child: Focus(
-                      onKey: (node, event) {
-                        if (event is RawKeyDownEvent && event.logicalKey.keyLabel == 'Backspace') {
+                      onKeyEvent: (node, event) {
+                        if (event.logicalKey.keyLabel == 'Backspace' && event is KeyDownEvent) {
                           if (_ctls[i].text.isEmpty && i > 0) {
                             _ctls[i - 1].clear();
                             _nodes[i - 1].requestFocus();

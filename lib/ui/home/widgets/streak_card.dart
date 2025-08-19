@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:agapai/ui/core/themes/text_styles.dart';
+import 'package:agapai/ui/core/themes/colors.dart';
 
 class StreakCard extends StatelessWidget {
   const StreakCard({
@@ -12,14 +14,12 @@ class StreakCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final textTheme = theme.textTheme;
+  // Using centralized AppTextStyles & AppColors for consistency
 
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: colorScheme.surfaceVariant,
+  color: AppColors.surfaceVariant,
         borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
@@ -33,57 +33,24 @@ class StreakCard extends StatelessWidget {
                 // Points row
                 Row(
                   children: [
-                    Image.asset(
-                      'assets/images/icon_star.png',
-                      width: 20,
-                      height: 20,
-                    ),
+                    const Icon(Icons.star, color: Colors.amber, size: 20),
                     const SizedBox(width: 8),
-                    Text(
-                      '$points points',
-                      style: textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+                    Text('$points points', style: AppTextStyles.titleM(context)),
                   ],
                 ),
                 const SizedBox(height: 16),
 
                 // Streak number
-                Text(
-                  '$streakDays',
-                  style: textTheme.headlineLarge?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: colorScheme.primary,
-                  ),
-                ),
-
-                // Day streak text
-                Text(
-                  'day streak!',
-                  style: textTheme.titleMedium?.copyWith(
-                    color: colorScheme.primary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
+                Text('$streakDays', style: AppTextStyles.h2(context).copyWith(color: AppColors.primary)),
+                Text('day streak!', style: AppTextStyles.titleL(context).copyWith(color: AppColors.primary)),
                 const SizedBox(height: 16),
 
                 // Motivational text
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'You\'re making progress each day.',
-                      style: textTheme.bodySmall?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    Text(
-                      'Keep learning!',
-                      style: textTheme.bodySmall?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                    ),
+                    Text('You\'re making progress each day.', style: AppTextStyles.bodyS(context)),
+                    Text('Keep learning!', style: AppTextStyles.bodyS(context)),
                   ],
                 ),
               ],

@@ -49,7 +49,9 @@ class _LoginScreenState extends State<LoginScreen> {
             // Login text
             Text(
               'Login',
-              style: AppTextStyles.h5(context),
+              style: AppTextStyles.h4(context).copyWith(
+                color: AppColors.primary,
+              ),
             ),
             const SizedBox(height: 12),
             Text(
@@ -86,7 +88,7 @@ class _LoginScreenState extends State<LoginScreen> {
             Align(
               alignment: Alignment.centerRight,
               child: TextButton(
-                onPressed: () {},
+                onPressed: () => context.go(AppRoutes.forgotPassword),
                 child: Text(
                   'Forgot password?',
                   style: AppTextStyles.labelM(context).copyWith(

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:agapai/ui/core/themes/text_styles.dart';
+import 'package:agapai/ui/core/themes/colors.dart';
 
 class ProfileHeader extends StatelessWidget {
   const ProfileHeader({
@@ -14,7 +16,6 @@ class ProfileHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context).textTheme;
     return Row(
       children: [
         CircleAvatar(
@@ -27,12 +28,11 @@ class ProfileHeader extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Hello,', style: theme.labelMedium),
+              Text('Hello,', style: AppTextStyles.bodyM(context).copyWith(color: AppColors.textDark)),
               Text(
                 '$username!',
-                style: theme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: Theme.of(context).colorScheme.primary,
+                style: AppTextStyles.titleL(context).copyWith(
+                  color: AppColors.primary,
                 ),
                 overflow: TextOverflow.ellipsis,
               ),
@@ -40,11 +40,7 @@ class ProfileHeader extends StatelessWidget {
           ),
         ),
         IconButton(
-          icon: Image.asset(
-            'assets/images/icon_notification.png',
-            width: 24,
-            height: 24,
-          ),
+          icon: const Icon(Icons.notifications, size: 24, color: AppColors.primary),
           onPressed: onBellTap,
           tooltip: 'Notifications',
         ),

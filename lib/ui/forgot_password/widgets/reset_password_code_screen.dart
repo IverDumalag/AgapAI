@@ -1,0 +1,176 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:flutter/services.dart';
+import 'package:agapai/ui/core/themes/text_styles.dart';
+import 'package:agapai/ui/core/themes/colors.dart';
+import 'package:agapai/routing/routes.dart';
+import 'package:go_router/go_router.dart';
+import '../view_model/reset_password_code_view_model.dart';
+
+class ResetPasswordCodeScreen extends StatefulWidget {
+  const ResetPasswordCodeScreen({super.key});
+
+  @override
+  State<ResetPasswordCodeScreen> createState() => _ResetPasswordCodeScreenState();
+}
+
+class _ResetPasswordCodeScreenState extends State<ResetPasswordCodeScreen> {
+  final _ctls = List.generate(6, (_) => TextEditingController());
+  final _nodes = List.generate(6, (_) => FocusNode());
+
+  String _code() => _ctls.map((c) => c.text.trim()).join();
+
+  @override
+  void dispose(){
+    for(final c in _ctls) c.dispose();
+    for(final n in _nodes) n.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final vm = context.watch<ResetPasswordCodeViewModel>();
+    return Scaffold(
+      body: Column(
+        children: [
+          SizedBox(height: 50),
+          // Back button
+          Align(
+            alignment: Alignment.centerLeft,
+            child: IconButton(
+              icon: const Icon(Icons.arrow_back_ios_new),
+              color: AppColors.primary,
+              onPressed: () => context.go(AppRoutes.forgotPassword),
+            ),
+          ),
+
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 35.0, vertical: 100.0),
+            child: Column(
+              children: [
+                Text(
+                  'Forgot Password?', 
+                  style: AppTextStyles.h4(context).copyWith(
+                    color: AppColors.primary,
+                  )
+                ),
+                const SizedBox(height: 12),
+                RichText(
+                  textAlign: TextAlign.center,
+                  text: TextSpan(
+                    style: AppTextStyles.bodyM(context),
+                    children: [
+                      const TextSpan(text: 'Enter the 6-digit code sent to\n'),
+                      TextSpan(
+                        text: vm.email,
+                        style: AppTextStyles.bodyM(context).copyWith(color: AppColors.primary),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 50),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: List.generate(6, (i){
+                    return SizedBox(
+                      width: 44,
+                      child: Focus(
+                        onKeyEvent: (node, event){
+                          if(event.logicalKey.keyLabel=='Backspace' && event is KeyDownEvent){
+                            if(_ctls[i].text.isEmpty && i>0){
+                              _ctls[i-1].clear();
+                              _nodes[i-1].requestFocus();
+                              return KeyEventResult.handled;
+                            }
+                          }
+                          return KeyEventResult.ignored;
+                        },
+                        child: TextField(
+                          controller: _ctls[i],
+                          focusNode: _nodes[i],
+                          textAlign: TextAlign.center,
+                          keyboardType: TextInputType.number,
+                          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                          maxLength: 1,
+                          decoration: InputDecoration(
+                            counterText: '',
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8),
+                              borderSide: BorderSide(color: vm.hasError ? Colors.red : Theme.of(context).colorScheme.outlineVariant),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8),
+                              borderSide: BorderSide(color: vm.hasError ? Colors.red : Theme.of(context).colorScheme.primary, width: 2),
+                            ),
+                          ),
+                          onChanged: (v){
+                            if(vm.hasError) vm.setError(false);
+                            if(v.isEmpty && i>0){
+                              _nodes[i-1].requestFocus();
+                            } else if(v.isNotEmpty && i<5){
+                              _nodes[i+1].requestFocus();
+                            }
+                          },
+                        ),
+                      ),
+                    );
+                  }),
+                ),
+                const SizedBox(height: 50),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: vm.isBusy ? null : () async {
+                      final c = _code();
+                      if(c.length!=6){ vm.setError(true); return; }
+                      final ok = await vm.verify(c);
+                      if(ok && context.mounted){
+                        context.go(AppRoutes.resetPasswordNew);
+                      }
+                    },
+                    child: vm.isBusy ? const SizedBox(height:16,width:16,child:CircularProgressIndicator(strokeWidth:2)) : const Text('Verify'),
+                  ),
+                ),
+                const SizedBox(height: 30),
+              ],
+            ),
+          ),
+            Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Text(
+                  "Didn't receive OTP? ",
+                  style: AppTextStyles.bodyM(context),
+                ),
+                TextButton(
+                  onPressed: vm.isBusy
+                      ? null
+                      : () {
+                          for (final c in _ctls) c.clear();
+                          vm.setError(false);
+                          if (_nodes.isNotEmpty) {
+                            _nodes.first.requestFocus();
+                          }
+                          // TODO: trigger resend code action
+                        },
+                  style: TextButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(0, 0),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: Text(
+                    'Resend code',
+                    style: AppTextStyles.labelL(context).copyWith(
+                      color: AppColors.primary,
+                      decoration: TextDecoration.underline,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+}

@@ -3,7 +3,13 @@ import 'package:flutter/material.dart';
 // Route paths
 class AppRoutes {
 	static const String login = '/';
+	static const String landing = '/landing';
 	static const String register = '/register';
+	static const String forgotPassword = '/forgot-password';
+	// Password reset flow
+	static const String resetPasswordCode = '/reset-password-code';
+	static const String resetPasswordNew = '/reset-password-new';
+	static const String resetPasswordSuccess = '/reset-password-success';
 	static const String home = '/home';
 	static const String verifyEmail = '/verify-email';
 	static const String checkMail = '/check-mail';
@@ -13,6 +19,12 @@ class AppRoutes {
 	static const String sessionsTab = '/sessions/tab';
 	static const String exploreTab = '/explore/tab';
 	static const String profileTab = '/profile/tab';
+
+	// Scan
+	static const String scan = '/scan';
+
+	// Session detail
+	static const String sessionDetail = '/session/:id';
 }
 
 // Navigation keys

@@ -8,23 +8,23 @@ class AppTextStyles {
 			displayLarge: GoogleFonts.workSans(
 				textStyle: base.displayLarge,
 				fontSize: 57,
-				fontWeight: FontWeight.w400,
+				fontWeight: FontWeight.w600,
 				height: 64 / 57,
-				letterSpacing: 0.1,
+				letterSpacing: -0.3,
 			),
 			displayMedium: GoogleFonts.workSans(
 				textStyle: base.displayMedium,
 				fontSize: 45,
-				fontWeight: FontWeight.w400,
+				fontWeight: FontWeight.w600,
 				height: 52 / 45,
-        letterSpacing: 0.1,
+			letterSpacing: -0.3,
 			),
 			displaySmall: GoogleFonts.workSans(
 				textStyle: base.displaySmall,
 				fontSize: 36,
-				fontWeight: FontWeight.w400,
+				fontWeight: FontWeight.w600,
 				height: 44 / 36,
-        letterSpacing: 0.1,
+			letterSpacing: -0.3,
 			),
 
 			// Headline
@@ -33,21 +33,21 @@ class AppTextStyles {
 				fontSize: 32,
 				fontWeight: FontWeight.w600,
 				height: 40 / 32,
-        letterSpacing: 0.1,
+			letterSpacing: -0.3,
 			),
 			headlineMedium: GoogleFonts.workSans(
 				textStyle: base.headlineMedium,
 				fontSize: 28,
 				fontWeight: FontWeight.w600,
 				height: 36 / 28,
-        letterSpacing: 0.1,
+			letterSpacing: -0.3,
 			),
 			headlineSmall: GoogleFonts.workSans(
 				textStyle: base.headlineSmall,
 				fontSize: 24,
 				fontWeight: FontWeight.w600,
 				height: 32 / 24,
-        letterSpacing: 0.1,
+			letterSpacing: -0.3,
 			),
 
 			// Title
@@ -56,20 +56,21 @@ class AppTextStyles {
 				fontSize: 22,
 				fontWeight: FontWeight.w600,
 				height: 28 / 22,
+				letterSpacing: -0.3,
 			),
 			titleMedium: GoogleFonts.workSans(
 				textStyle: base.titleMedium,
 				fontSize: 16,
 				fontWeight: FontWeight.w600,
 				height: 24 / 16,
-				letterSpacing: 0.1,
+				letterSpacing: -0.3,
 			),
 			titleSmall: GoogleFonts.workSans(
 				textStyle: base.titleSmall,
 				fontSize: 14,
 				fontWeight: FontWeight.w600,
 				height: 20 / 14,
-				letterSpacing: 0.1,
+				letterSpacing: -0.3,
 			),
 
 			// Body
@@ -78,21 +79,21 @@ class AppTextStyles {
 				fontSize: 16,
 				fontWeight: FontWeight.w400,
 				height: 24 / 16,
-				letterSpacing: 0.1,
+				letterSpacing: -0.3,
 			),
 			bodyMedium: GoogleFonts.workSans(
 				textStyle: base.bodyMedium,
 				fontSize: 14,
 				fontWeight: FontWeight.w400,
 				height: 20 / 14,
-				letterSpacing: 0.1,
+				letterSpacing: -0.3,
 			),
 			bodySmall: GoogleFonts.workSans(
 				textStyle: base.bodySmall,
 				fontSize: 12,
 				fontWeight: FontWeight.w400,
 				height: 16 / 12,
-				letterSpacing: 0.1,
+				letterSpacing: -0.3,
 			),
 
 			// Label
@@ -101,21 +102,21 @@ class AppTextStyles {
 				fontSize: 14,
 				fontWeight: FontWeight.w600,
 				height: 20 / 14,
-				letterSpacing: 0.1,
+				letterSpacing: -0.3,
 			),
 			labelMedium: GoogleFonts.workSans(
 				textStyle: base.labelMedium,
 				fontSize: 12,
 				fontWeight: FontWeight.w600,
 				height: 16 / 12,
-				letterSpacing: 0.1,
+				letterSpacing: -0.3,
 			),
 			labelSmall: GoogleFonts.workSans(
 				textStyle: base.labelSmall,
 				fontSize: 11,
 				fontWeight: FontWeight.w600,
 				height: 16 / 11,
-				letterSpacing: 0.1,
+				letterSpacing: -0.3,
 			),
 		);
 	}
