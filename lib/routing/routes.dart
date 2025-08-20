@@ -28,6 +28,10 @@ class AppRoutes {
 
 	// Explain (Test My Understanding)
 	static const String explain = '/explain';
+
+	// Legal
+	static const String terms = '/legal/terms';
+	static const String privacy = '/legal/privacy';
 }
 
 // Navigation keys
