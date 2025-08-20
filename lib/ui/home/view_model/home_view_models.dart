@@ -1,3 +1,4 @@
+import 'package:agapai/data/services/auth_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -36,12 +37,48 @@ class RecentSessionItem {
 }
 
 class HomeTabViewModel extends ChangeNotifier {
-  // Mock state for header
-  int _streakDays = 5;
-  int _points = 1200;
+  final AuthService _authService;
+  HomeTabViewModel(this._authService);
 
+  // User profile data
+  String _username = '';
+  String _firstName = '';
+  String _lastName = '';
+  String? _avatarUrl;
+  int _streakDays = 0;
+  int _points = 0;
+  bool _isLoading = true;
+
+  // Getters
+  String get username => _username;
+  String get firstName => _firstName;
+  String get lastName => _lastName;
+  String? get avatarUrl => _avatarUrl;
   int get streakDays => _streakDays;
   int get points => _points;
+  bool get isLoading => _isLoading;
+
+  Future<void> loadUserProfile() async {
+    _isLoading = true;
+    notifyListeners();
+
+    try {
+      final profileData = await _authService.getUserProfile();
+      if (profileData != null) {
+        _username = profileData['username'] ?? '';
+        _firstName = profileData['first_name'] ?? '';
+        _lastName = profileData['last_name'] ?? '';
+        _avatarUrl = profileData['avatar_url'];
+        _points = profileData['total_points'] ?? 0;
+        _streakDays = profileData['current_streak'] ?? 0;
+      }
+    } catch (e) {
+      print('Error loading user profile: $e');
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
 
   // Predefined colors for randomization
   static const List<Color> _cardColors = [
@@ -178,6 +215,40 @@ class ExploreTabViewModel extends ChangeNotifier {
 }
 
 class ProfileTabViewModel extends ChangeNotifier {
-  final String _username = 'Jane Doe';
+  final AuthService _authService;
+
+  ProfileTabViewModel(this._authService);
+
+  String _username = '';
+  String _firstName = '';
+  String _lastName = '';
+  String? _avatarUrl;
+  bool _isLoading = true;
+
   String get username => _username;
+  String get firstName => _firstName;
+  String get lastName => _lastName;
+  String get fullName => '$_firstName $_lastName'.trim();
+  String? get avatarUrl => _avatarUrl;
+  bool get isLoading => _isLoading;
+
+  Future<void> loadUserProfile() async {
+    _isLoading = true;
+    notifyListeners();
+
+    try {
+      final profileData = await _authService.getUserProfile();
+      if (profileData != null) {
+        _username = profileData['username'] ?? '';
+        _firstName = profileData['first_name'] ?? '';
+        _lastName = profileData['last_name'] ?? '';
+        _avatarUrl = profileData['avatar_url'];
+      }
+    } catch (e) {
+      print('Error loading user profile: $e');
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
 }

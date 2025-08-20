@@ -2,35 +2,38 @@ import 'package:flutter/material.dart';
 
 // Route paths
 class AppRoutes {
-	static const String login = '/';
-	static const String landing = '/landing';
-	static const String register = '/register';
-	static const String forgotPassword = '/forgot-password';
-	// Password reset flow
-	static const String resetPasswordCode = '/reset-password-code';
-	static const String resetPasswordNew = '/reset-password-new';
-	static const String resetPasswordSuccess = '/reset-password-success';
-	static const String home = '/home';
-	static const String verifyEmail = '/verify-email';
-	static const String checkMail = '/check-mail';
+  static const String login = '/';
+  static const String landing = '/landing';
+  static const String register = '/register';
+  static const String forgotPassword = '/forgot-password';
+  // Password reset flow
+  static const String resetPasswordCode = '/reset-password-code';
+  static const String resetPasswordNew = '/reset-password-new';
+  static const String resetPasswordSuccess = '/reset-password-success';
+  static const String home = '/home';
+  static const String verifyEmail = '/verify-email';
+  static const String checkMail = '/check-mail';
 
-	// Bottom navigation branches (roots of each tab)
-	static const String homeTab = '/home/tab';
-	static const String sessionsTab = '/sessions/tab';
-	static const String exploreTab = '/explore/tab';
-	static const String profileTab = '/profile/tab';
+  // Bottom navigation branches (roots of each tab)
+  static const String homeTab = '/home/tab';
+  static const String sessionsTab = '/sessions/tab';
+  static const String exploreTab = '/explore/tab';
+  static const String profileTab = '/profile/tab';
 
-	// Scan
-	static const String scan = '/scan';
+  // Scan
+  static const String scan = '/scan';
 
-	// Session detail
-	static const String sessionDetail = '/session/:id';
+  // Session detail
+  static const String sessionDetail = '/session/:id';
 }
 
 // Navigation keys
 final rootNavigatorKey = GlobalKey<NavigatorState>();
-final shellNavigatorHomeKey = GlobalKey<NavigatorState>(debugLabel: 'shellHome');
-final shellNavigatorEventsKey = GlobalKey<NavigatorState>(debugLabel: 'shellEvents');
-final shellNavigatorOrgsKey = GlobalKey<NavigatorState>(debugLabel: 'shellOrgs');
-final shellNavigatorProfileKey = GlobalKey<NavigatorState>(debugLabel: 'shellProfile');
-
+final shellNavigatorHomeKey =
+    GlobalKey<NavigatorState>(debugLabel: 'shellHome');
+final shellNavigatorEventsKey =
+    GlobalKey<NavigatorState>(debugLabel: 'shellEvents');
+final shellNavigatorOrgsKey =
+    GlobalKey<NavigatorState>(debugLabel: 'shellOrgs');
+final shellNavigatorProfileKey =
+    GlobalKey<NavigatorState>(debugLabel: 'shellProfile');
