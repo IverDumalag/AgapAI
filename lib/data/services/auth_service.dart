@@ -4,13 +4,12 @@ class AuthService {
   final SupabaseClient _client = Supabase.instance.client;
 
   Future<AuthResponse> logIn(String email, String password) async {
-    return await _client.auth.signInWithPassword(
-      email: email, 
-      password: password
-    );
+    return await _client.auth
+        .signInWithPassword(email: email, password: password);
   }
-  
-  Future<AuthResponse> signUp(String email, String password, String username, {String? firstName, String? lastName}) async {
+
+  Future<AuthResponse> signUp(String email, String password, String username,
+      {String? firstName, String? lastName}) async {
     final meta = <String, dynamic>{
       'username': username,
     };
@@ -41,19 +40,36 @@ class AuthService {
     );
   }
 
-  Future<void> createUserProfile(String userId, String email, String username, {String? firstName, String? lastName}) async {
-    print('AuthService: Creating profile with userId: $userId, email: $email, username: $username');
+  Future<void> createUserProfile(String userId, String email, String username,
+      {String? firstName, String? lastName}) async {
+    print(
+        'AuthService: Creating profile with userId: $userId, email: $email, username: $username, firstName: $firstName, lastName: $lastName');
+
+    // Validate required fields based on schema constraints
+    if (username.isEmpty) {
+      throw Exception('Username is required for profile creation');
+    }
+
+    final effectiveFirstName = firstName?.trim() ?? '';
+    final effectiveLastName = lastName?.trim() ?? '';
+
+    // Since first_name and last_name are NOT NULL in schema, ensure we have values
+    if (effectiveFirstName.isEmpty || effectiveLastName.isEmpty) {
+      throw Exception(
+          'First name and last name are required for profile creation');
+    }
+
     try {
       final record = <String, dynamic>{
         'user_id': userId,
         'username': username,
+        'first_name': effectiveFirstName,
+        'last_name': effectiveLastName,
       };
-      if (firstName != null) record['first_name'] = firstName;
-      if (lastName != null) record['last_name'] = lastName;
-      if (firstName != null || lastName != null) {
-        record['full_name'] = [firstName, lastName].whereType<String>().join(' ');
-      }
+
+      print('AuthService: Inserting profile record: $record');
       await _client.from('profiles').insert(record);
+      print('AuthService: Profile created successfully');
     } catch (e) {
       print('AuthService: Profile creation error: $e');
       rethrow;
@@ -66,7 +82,7 @@ class AuthService {
         .select('username')
         .eq('username', username)
         .maybeSingle();
-    
+
     return response == null;
   }
 

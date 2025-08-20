@@ -5,8 +5,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 class VerifyViewModel extends ChangeNotifier {
   final AuthService _auth;
   final String email;
-  
-  VerifyViewModel({required this.email, required AuthService auth}) : _auth = auth;
+
+  VerifyViewModel({required this.email, required AuthService auth})
+      : _auth = auth;
 
   bool _isBusy = false;
   bool _hasError = false;
@@ -40,22 +41,29 @@ class VerifyViewModel extends ChangeNotifier {
     setError(false);
     _setBusy(true);
     _error = null;
-    
+
     try {
       final response = await _auth.verifyOTP(email, code);
       if (response.user != null && response.session != null) {
-        final username = response.user!.userMetadata?['username'] as String?;
-        
-        if (username != null) {
+        final metadata = response.user!.userMetadata;
+        final username = metadata?['username'] as String?;
+        final firstName = metadata?['first_name'] as String?;
+        final lastName = metadata?['last_name'] as String?;
 
+        if (username != null) {
           try {
             await _auth.createUserProfile(
               response.user!.id,
               response.user!.email!,
               username,
+              firstName: firstName,
+              lastName: lastName,
             );
+            print('Profile created successfully during verification');
           } catch (profileError) {
             print('Profile creation failed: $profileError');
+            // Don't fail the verification if profile creation fails,
+            // but log it for debugging
           }
         } else {
           print('No username found in metadata');
