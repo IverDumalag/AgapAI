@@ -86,6 +86,7 @@ class AuthService {
     return response == null;
   }
 
+
   Future<Map<String, dynamic>?> getUserProfile() async {
     try {
       final user = _client.auth.currentUser;
@@ -111,6 +112,36 @@ class AuthService {
 
   // Check if user is authenticated
   bool get isAuthenticated => _client.auth.currentUser != null;
+
+
+  Future<bool> isEmailAvailable(String email) async {
+    try {
+      // Since your profiles table doesn't have email column, 
+      // we'll use a different approach - try to send a password reset
+      // If email exists, reset will succeed; if not, it will fail
+      await _client.auth.resetPasswordForEmail(email);
+      // If we reach here, email exists (reset email was sent)
+      return false;
+    } on AuthException catch (e) {
+      // Check specific error messages that indicate email doesn't exist
+      final message = e.message.toLowerCase();
+      if (message.contains('user not found') ||
+          message.contains('invalid email') ||
+          message.contains('does not exist') ||
+          message.contains('not found')) {
+        // Email doesn't exist, so it's available
+        return true;
+      }
+      // For other errors (like rate limiting), assume email exists to be safe
+      print('Email check error: ${e.message}');
+      return false;
+    } catch (e) {
+      // For unexpected errors, assume email exists to be safe
+      print('Unexpected email check error: $e');
+      return false;
+    }
+  }
+
 
   Future<bool> logOut() async {
     try {
