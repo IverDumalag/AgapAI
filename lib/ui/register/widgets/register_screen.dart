@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
@@ -21,6 +22,75 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _confirmCtl = TextEditingController();
   bool _showPassword = false;
   bool _showConfirm = false;
+  bool _agree = false; // terms acceptance
+
+  void _showLegalSheet(BuildContext context, {required String focus}) {
+    final isTerms = focus == 'terms';
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (ctx) {
+        return DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.75,
+          minChildSize: 0.5,
+          maxChildSize: 0.95,
+          builder: (_, controller) => Padding(
+            padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 44,
+                    height: 5,
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade300,
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  isTerms ? 'Terms of Service' : 'Privacy Policy',
+                  style: AppTextStyles.titleM(context).copyWith(fontWeight: FontWeight.w700, color: AppColors.textDark),
+                ),
+                const SizedBox(height: 12),
+                Expanded(
+                  child: SingleChildScrollView(
+                    controller: controller,
+                    child: Text(
+                      _legalContent(isTerms: isTerms),
+                      style: AppTextStyles.bodyM(context).copyWith(color: AppColors.textDark),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: () => Navigator.of(ctx).pop(),
+                    child: const Text('Close'),
+                  ),
+                )
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  String _legalContent({required bool isTerms}) {
+    if (isTerms) {
+      return '1. Acceptance of Terms\nBy creating an account you agree to comply with these Terms of Service...\n\n2. Use of Service\nYou may use the platform for personal educational purposes only...\n\n3. Prohibited Conduct\nYou agree not to misuse the platform, including attempting unauthorized access...\n\n4. Content Ownership\nAll educational materials remain the property of their respective owners...\n\n5. Termination\nWe may suspend access for violations or suspected misuse...\n\n6. Changes\nWe may update these terms; continued use constitutes acceptance.';
+    }
+    return 'Privacy Policy\n\n1. Data We Collect\nAccount details (email, username, names) and usage metrics.\n\n2. Use of Data\nWe use data to provide and improve your learning experience.\n\n3. Storage & Security\nWe implement reasonable safeguards; no system is perfectly secure.\n\n4. Sharing\nWe do not sell personal data. Limited sharing with service providers under contract.\n\n5. Your Rights\nYou may request deletion or export of your data subject to legal obligations.\n\n6. Updates\nPolicy may change; material updates will be communicated.';
+  }
 
   String? _validateUsername(String? value) {
     final v = value?.trim() ?? '';
@@ -227,7 +297,62 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       validator: _validateConfirm,
                       onChanged: vm.setConfirmPassword,
                     ),
-                    const SizedBox(height: 40),
+                    const SizedBox(height: 20),
+                    // Terms & Privacy checkbox (with validation via FormField)
+                    FormField<bool>(
+                      initialValue: _agree,
+                      validator: (v) => (v ?? false) ? null : 'You must agree before signing up',
+                      builder: (state) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Checkbox(
+                                  value: state.value ?? false,
+                                  onChanged: (val) {
+                                    setState(() {
+                                      _agree = val ?? false;
+                                      state.didChange(_agree);
+                                    });
+                                  },
+                                ),
+                                const SizedBox(width: 4),
+                                Expanded(
+                                  child: RichText(
+                                    text: TextSpan(
+                                      style: AppTextStyles.bodyM(context).copyWith(color: AppColors.textDark),
+                                      children: [
+                                        const TextSpan(text: 'I have read and agree to the '),
+                                        TextSpan(
+                                          text: 'Terms of Service',
+                                          style: const TextStyle(color: AppColors.primary, decoration: TextDecoration.underline, fontWeight: FontWeight.w600),
+                                          recognizer: TapGestureRecognizer()..onTap = () => _showLegalSheet(context, focus: 'terms'),
+                                        ),
+                                        const TextSpan(text: ' and '),
+                                        TextSpan(
+                                          text: 'Privacy Policy',
+                                          style: const TextStyle(color: AppColors.primary, decoration: TextDecoration.underline, fontWeight: FontWeight.w600),
+                                          recognizer: TapGestureRecognizer()..onTap = () => _showLegalSheet(context, focus: 'privacy'),
+                                        ),
+                                        const TextSpan(text: '.'),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            if (state.hasError)
+                              Padding(
+                                padding: const EdgeInsets.only(left: 12, top: 4),
+                                child: Text(state.errorText!, style: AppTextStyles.labelS(context).copyWith(color: Colors.red)),
+                              ),
+                          ],
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 28),
                                 
                     // Create account button
                     SizedBox(

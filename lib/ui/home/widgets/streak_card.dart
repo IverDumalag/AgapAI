@@ -19,7 +19,7 @@ class StreakCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-  color: AppColors.surfaceVariant,
+      color: AppColors.surfaceVariant,
         borderRadius: BorderRadius.circular(16),
       ),
       child: Row(

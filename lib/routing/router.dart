@@ -23,6 +23,8 @@ import 'package:agapai/ui/core/widgets/scaffold_with_nav.dart';
 import 'package:agapai/ui/scan/widgets/scan_screen.dart';
 import 'package:agapai/ui/scan/view_model/scan_view_model.dart';
 import 'package:agapai/ui/session/widgets/selected_session_screen.dart';
+import 'package:agapai/ui/explain/widgets/explain_screen.dart';
+import 'package:agapai/ui/explain/view_model/explain_view_model.dart';
 
 // ViewModels
 import 'package:agapai/ui/landing_screen/view_model/landing_view_model.dart';
@@ -198,6 +200,14 @@ final goRouter = GoRouter(
 				final id = state.pathParameters['id'] ?? '0';
 				return SelectedSessionScreen(sessionId: id);
 			},
+		),
+		// Explain (Test My Understanding)
+		GoRoute(
+			path: AppRoutes.explain,
+			builder: (context, state) => ChangeNotifierProvider(
+				create: (_) => ExplainViewModel(),
+				child: const ExplainScreen(),
+			),
 		),
 	],
 );

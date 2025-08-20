@@ -25,6 +25,9 @@ class AppRoutes {
 
 	// Session detail
 	static const String sessionDetail = '/session/:id';
+
+	// Explain (Test My Understanding)
+	static const String explain = '/explain';
 }
 
 // Navigation keys
