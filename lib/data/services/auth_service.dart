@@ -86,6 +86,32 @@ class AuthService {
     return response == null;
   }
 
+  Future<Map<String, dynamic>?> getUserProfile() async {
+    try {
+      final user = _client.auth.currentUser;
+      if (user == null) return null;
+
+      final response = await _client
+          .from('profiles')
+          .select(
+              'profile_id, user_id, avatar_url, total_points, current_streak, highest_streak, last_activity_date, username, first_name, last_name')
+          .eq('user_id', user.id)
+          .maybeSingle();
+
+      return response;
+    } catch (e) {
+      print('Error retrieving user profile: $e');
+      return null;
+    }
+  }
+
+  User? getCurrentUser() {
+    return _client.auth.currentUser;
+  }
+
+  // Check if user is authenticated
+  bool get isAuthenticated => _client.auth.currentUser != null;
+
   Future<bool> logOut() async {
     try {
       await _client.auth.signOut();

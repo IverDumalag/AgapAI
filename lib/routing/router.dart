@@ -40,164 +40,170 @@ import 'package:agapai/ui/forgot_password/view_model/reset_password_success_view
 export 'package:agapai/routing/routes.dart' show rootNavigatorKey;
 
 final goRouter = GoRouter(
-	initialLocation: AppRoutes.landing,
-	navigatorKey: rootNavigatorKey,
-	routes: [
-		// Auth
-		GoRoute(
-			path: AppRoutes.landing,
-			builder: (context, state) => ChangeNotifierProvider(
-				create: (_) => LandingViewModel(),
-				child: const EdgeSwipeBack(child: LandingScreen()),
-			),
-		),
-		GoRoute(
-			path: AppRoutes.forgotPassword,
-			builder: (context, state) => ChangeNotifierProvider(
-				create: (_) => ForgotPasswordViewModel(),
-				child: const EdgeSwipeBack(child: ForgotPasswordScreen()),
-			),
-		),
-		GoRoute(
-			path: AppRoutes.resetPasswordCode,
-			builder: (context, state) {
-				final email = state.extra is String ? state.extra as String : '';
-				return ChangeNotifierProvider(
-					create: (_) => ResetPasswordCodeViewModel(auth: AuthService(), email: email),
-					child: const EdgeSwipeBack(child: ResetPasswordCodeScreen()),
-				);
-			},
-		),
-		GoRoute(
-			path: AppRoutes.resetPasswordNew,
-			builder: (context, state) => ChangeNotifierProvider(
-				create: (_) => ResetPasswordNewViewModel(),
-				child: const EdgeSwipeBack(child: ResetPasswordNewScreen()),
-			),
-		),
-		GoRoute(
-			path: AppRoutes.resetPasswordSuccess,
-			builder: (context, state) => ChangeNotifierProvider(
-				create: (_) => ResetPasswordSuccessViewModel(),
-				child: const EdgeSwipeBack(child: ResetPasswordSuccessScreen()),
-			),
-		),
-		GoRoute(
-			path: AppRoutes.login,
-			builder: (context, state) => ChangeNotifierProvider(
-				create: (_) => LoginViewModel(AuthService()),
-				child: const EdgeSwipeBack(child: LoginScreen()),
-			),
-		),
-		GoRoute(
-			path: AppRoutes.register,
-			builder: (context, state) => ChangeNotifierProvider(
-				create: (_) => RegisterViewModel(AuthService()),
-				child: const EdgeSwipeBack(child: RegisterScreen()),
-			),
-		),
-		GoRoute(
-			path: AppRoutes.verifyEmail,
-			builder: (context, state) {
-				final email = (state.extra is String) ? state.extra as String : '';
-				return ChangeNotifierProvider(
-					create: (_) => VerifyViewModel(email: email, auth: AuthService()),
-					child: const EdgeSwipeBack(child: VerifyEmailScreen()),
-				);
-			},
-		),
-		GoRoute(
-			path: AppRoutes.checkMail,
-			builder: (context, state) => ChangeNotifierProvider(
-				create: (_) => CheckMailViewModel(),
-				child: const EdgeSwipeBack(child: CheckMailScreen()),
-			),
-		),
+  initialLocation: AppRoutes.landing,
+  navigatorKey: rootNavigatorKey,
+  routes: [
+    // Auth
+    GoRoute(
+      path: AppRoutes.landing,
+      builder: (context, state) => ChangeNotifierProvider(
+        create: (_) => LandingViewModel(),
+        child: const EdgeSwipeBack(child: LandingScreen()),
+      ),
+    ),
+    GoRoute(
+      path: AppRoutes.forgotPassword,
+      builder: (context, state) => ChangeNotifierProvider(
+        create: (_) => ForgotPasswordViewModel(),
+        child: const EdgeSwipeBack(child: ForgotPasswordScreen()),
+      ),
+    ),
+    GoRoute(
+      path: AppRoutes.resetPasswordCode,
+      builder: (context, state) {
+        final email = state.extra is String ? state.extra as String : '';
+        return ChangeNotifierProvider(
+          create: (_) =>
+              ResetPasswordCodeViewModel(auth: AuthService(), email: email),
+          child: const EdgeSwipeBack(child: ResetPasswordCodeScreen()),
+        );
+      },
+    ),
+    GoRoute(
+      path: AppRoutes.resetPasswordNew,
+      builder: (context, state) => ChangeNotifierProvider(
+        create: (_) => ResetPasswordNewViewModel(),
+        child: const EdgeSwipeBack(child: ResetPasswordNewScreen()),
+      ),
+    ),
+    GoRoute(
+      path: AppRoutes.resetPasswordSuccess,
+      builder: (context, state) => ChangeNotifierProvider(
+        create: (_) => ResetPasswordSuccessViewModel(),
+        child: const EdgeSwipeBack(child: ResetPasswordSuccessScreen()),
+      ),
+    ),
+    GoRoute(
+      path: AppRoutes.login,
+      builder: (context, state) => ChangeNotifierProvider(
+        create: (_) => LoginViewModel(AuthService()),
+        child: const EdgeSwipeBack(child: LoginScreen()),
+      ),
+    ),
+    GoRoute(
+      path: AppRoutes.register,
+      builder: (context, state) => ChangeNotifierProvider(
+        create: (_) => RegisterViewModel(AuthService()),
+        child: const EdgeSwipeBack(child: RegisterScreen()),
+      ),
+    ),
+    GoRoute(
+      path: AppRoutes.verifyEmail,
+      builder: (context, state) {
+        final email = (state.extra is String) ? state.extra as String : '';
+        return ChangeNotifierProvider(
+          create: (_) => VerifyViewModel(email: email, auth: AuthService()),
+          child: const EdgeSwipeBack(child: VerifyEmailScreen()),
+        );
+      },
+    ),
+    GoRoute(
+      path: AppRoutes.checkMail,
+      builder: (context, state) => ChangeNotifierProvider(
+        create: (_) => CheckMailViewModel(),
+        child: const EdgeSwipeBack(child: CheckMailScreen()),
+      ),
+    ),
 
-		// Home with bottom tabs
-		StatefulShellRoute.indexedStack(
-			builder: (context, state, navigationShell) => ScaffoldWithNestedNavigation(
-				navigationShell: navigationShell,
-			),
-			branches: [
-				// Home
-				StatefulShellBranch(
-					navigatorKey: shellNavigatorHomeKey,
-					routes: [
-						GoRoute(
-							path: AppRoutes.home,
-							pageBuilder: (context, state) => NoTransitionPage(
-								child: ChangeNotifierProvider(
-									create: (_) => HomeTabViewModel(),
-									child: const HomeTabScreen(),
-								),
-							),
-						),
-					],
-				),
-		// Sessions
-				StatefulShellBranch(
-		    navigatorKey: shellNavigatorEventsKey,
-					routes: [
-						GoRoute(
-			    path: '/sessions',
-							pageBuilder: (context, state) => NoTransitionPage(
-								child: ChangeNotifierProvider(
-				    create: (_) => SessionsTabViewModel(),
-				    child: const SessionsTabScreen(),
-								),
-							),
-						),
-					],
-				),
-		// Explore
-				StatefulShellBranch(
-					navigatorKey: shellNavigatorOrgsKey,
-					routes: [
-						GoRoute(
-			    path: '/explore',
-							pageBuilder: (context, state) => NoTransitionPage(
-								child: ChangeNotifierProvider(
-				    create: (_) => ExploreTabViewModel(),
-				    child: const ExploreTabScreen(),
-								),
-							),
-						),
-					],
-				),
-				// Profile
-				StatefulShellBranch(
-					navigatorKey: shellNavigatorProfileKey,
-					routes: [
-						GoRoute(
-							path: '/profile',
-							pageBuilder: (context, state) => NoTransitionPage(
-								child: ChangeNotifierProvider(
-									create: (_) => ProfileTabViewModel(),
-									child: const ProfileTabScreen(),
-								),
-							),
-						),
-					],
-				),
-			],
-		),
+    // Home with bottom tabs
+    StatefulShellRoute.indexedStack(
+      builder: (context, state, navigationShell) =>
+          ScaffoldWithNestedNavigation(
+        navigationShell: navigationShell,
+      ),
+      branches: [
+        // Home
+        StatefulShellBranch(
+          navigatorKey: shellNavigatorHomeKey,
+          routes: [
+            GoRoute(
+              path: AppRoutes.home,
+              pageBuilder: (context, state) => NoTransitionPage(
+                child: ChangeNotifierProvider(
+                  create: (_) {
+                    final vm = HomeTabViewModel(AuthService());
+                    vm.loadUserProfile();
+                    return vm;
+                  },
+                  child: const HomeTabScreen(),
+                ),
+              ),
+            ),
+          ],
+        ),
+        // Sessions
+        StatefulShellBranch(
+          navigatorKey: shellNavigatorEventsKey,
+          routes: [
+            GoRoute(
+              path: '/sessions',
+              pageBuilder: (context, state) => NoTransitionPage(
+                child: ChangeNotifierProvider(
+                  create: (_) => SessionsTabViewModel(),
+                  child: const SessionsTabScreen(),
+                ),
+              ),
+            ),
+          ],
+        ),
+        // Explore
+        StatefulShellBranch(
+          navigatorKey: shellNavigatorOrgsKey,
+          routes: [
+            GoRoute(
+              path: '/explore',
+              pageBuilder: (context, state) => NoTransitionPage(
+                child: ChangeNotifierProvider(
+                  create: (_) => ExploreTabViewModel(),
+                  child: const ExploreTabScreen(),
+                ),
+              ),
+            ),
+          ],
+        ),
+        // Profile
+        StatefulShellBranch(
+          navigatorKey: shellNavigatorProfileKey,
+          routes: [
+            GoRoute(
+              path: '/profile',
+              pageBuilder: (context, state) => NoTransitionPage(
+                child: ChangeNotifierProvider(
+                  create: (_) => ProfileTabViewModel(AuthService()),
+                  child: const ProfileTabScreen(),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    ),
 
-		// Standalone scan route (modal/page outside tabs)
-		GoRoute(
-			path: AppRoutes.scan,
-			builder: (context, state) => ChangeNotifierProvider(
-				create: (_) => ScanViewModel(),
-				child: const ScanScreen(),
-			),
-		),
-		// Session detail
-		GoRoute(
-			path: AppRoutes.sessionDetail,
-			builder: (context, state) {
-				final id = state.pathParameters['id'] ?? '0';
-				return SelectedSessionScreen(sessionId: id);
-			},
-		),
-	],
+    // Standalone scan route (modal/page outside tabs)
+    GoRoute(
+      path: AppRoutes.scan,
+      builder: (context, state) => ChangeNotifierProvider(
+        create: (_) => ScanViewModel(),
+        child: const ScanScreen(),
+      ),
+    ),
+    // Session detail
+    GoRoute(
+      path: AppRoutes.sessionDetail,
+      builder: (context, state) {
+        final id = state.pathParameters['id'] ?? '0';
+        return SelectedSessionScreen(sessionId: id);
+      },
+    ),
+  ],
 );
