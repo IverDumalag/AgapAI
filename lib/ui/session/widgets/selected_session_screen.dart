@@ -3,7 +3,8 @@ import 'package:provider/provider.dart';
 import 'package:agapai/ui/core/themes/text_styles.dart';
 import 'package:agapai/ui/core/themes/colors.dart';
 import 'package:agapai/ui/session/view_model/selected_session_view_model.dart';
-import 'package:agapai/ui/session/widgets/donut_rating.dart';
+import 'package:agapai/ui/session/widgets/session_feedback_bottom_sheet.dart';
+import 'package:agapai/ui/session/widgets/share_session_bottom_sheet.dart';
 
 class SelectedSessionScreen extends StatelessWidget {
   final String sessionId;
@@ -18,8 +19,89 @@ class SelectedSessionScreen extends StatelessWidget {
   }
 }
 
-class _SelectedSessionBody extends StatelessWidget {
+class _SelectedSessionBody extends StatefulWidget {
   const _SelectedSessionBody();
+
+  @override
+  State<_SelectedSessionBody> createState() => _SelectedSessionBodyState();
+}
+
+class _SelectedSessionBodyState extends State<_SelectedSessionBody> 
+    with SingleTickerProviderStateMixin {
+  late AnimationController _animationController;
+  late Animation<double> _fadeAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    _animationController = AnimationController(
+      duration: const Duration(milliseconds: 300),
+      vsync: this,
+    );
+    _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(parent: _animationController, curve: Curves.easeInOut),
+    );
+    _animationController.forward();
+  }
+
+  @override
+  void dispose() {
+    _animationController.dispose();
+    super.dispose();
+  }
+
+  void _showFullScreenImage(BuildContext context, String imagePath) {
+    Navigator.of(context).push(
+      PageRouteBuilder(
+        opaque: false,
+        barrierDismissible: true,
+        barrierColor: Colors.black87,
+        pageBuilder: (context, animation, secondaryAnimation) {
+          return FadeTransition(
+            opacity: animation,
+            child: Scaffold(
+              backgroundColor: Colors.transparent,
+              body: SafeArea(
+                child: Stack(
+                  children: [
+                    InteractiveViewer(
+                      minScale: 0.5,
+                      maxScale: 4.0,
+                      child: Center(
+                        child: Hero(
+                          tag: 'session_image_$imagePath',
+                          child: Image.asset(
+                            imagePath,
+                            fit: BoxFit.contain,
+                          ),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      top: 16,
+                      right: 16,
+                      child: IconButton(
+                        icon: Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: Colors.black54,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(Icons.close, color: Colors.white, size: 24),
+                        ),
+                        onPressed: () => Navigator.of(context).pop(),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+        transitionDuration: const Duration(milliseconds: 300),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -35,226 +117,493 @@ class _SelectedSessionBody extends StatelessWidget {
         surfaceTintColor: Colors.transparent,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios_new),
-                  color: AppColors.primary,
+          color: AppColors.primary,
           onPressed: () => Navigator.of(context).maybePop(),
         ),
+        actions: [
+          Builder(
+            builder: (context) => Container(
+              margin: const EdgeInsets.only(right: 10),
+              child: IconButton(
+                icon: const Icon(Icons.ios_share_rounded, color: AppColors.primary),
+                tooltip: 'Share Session',
+                onPressed: () => _showShareBottomSheet(context, vm),
+              ),
+            ),
+          ),
+        ],
       ),
       body: vm.isLoading
-          ? const Center(child: CircularProgressIndicator())
+          ? Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const CircularProgressIndicator(color: AppColors.primary),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Loading session...',
+                    style: AppTextStyles.bodyM(context).copyWith(color: AppColors.gray),
+                  ),
+                ],
+              ),
+            )
           : vm.error != null
-              ? Center(child: Text(vm.error!, style: AppTextStyles.bodyM(context).copyWith(color: Colors.red)))
-              : SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(35, 10, 35, 35),
+              ? Center(
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Container(
-                            width: 70,
-                            height: 70,
-                            decoration: BoxDecoration(
-                              color: AppColors.surfaceVariant,
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                            child: const Icon(Icons.book, size: 32, color: AppColors.primary),
-                          ),
-                          const SizedBox(width: 16),
-                          Flexible(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Column(
+                      Icon(Icons.error_outline, size: 48, color: Colors.red.shade300),
+                      const SizedBox(height: 16),
+                      Text(
+                        vm.error!,
+                        style: AppTextStyles.bodyM(context).copyWith(color: Colors.red),
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
+                  ),
+                )
+              : FadeTransition(
+                  opacity: _fadeAnimation,
+                  child: Column(
+                    children: [
+                      // Scrollable content area
+                      Expanded(
+                        child: Padding(
+                          padding: EdgeInsets.fromLTRB(35, 10, 35, 0),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              // Header Section with Image
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  GestureDetector(
+                                    onTap: () => _showFullScreenImage(
+                                      context,
+                                      'assets/images/image_sample.png',
+                                    ),
+                                    child: Hero(
+                                      tag: 'session_image_assets/images/image_sample.png',
+                                      child: Container(
+                                        width: 70,
+                                        height: 70,
+                                        decoration: BoxDecoration(
+                                          color: AppColors.surfaceVariant,
+                                          borderRadius: BorderRadius.circular(12),
+                                          border: Border.all(
+                                            color: AppColors.gray.withOpacity(0.4),
+                                            width: 0.5,
+                                          ),
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: Colors.black.withOpacity(0.08),
+                                              blurRadius: 8,
+                                              offset: const Offset(0, 2),
+                                            ),
+                                          ],
+                                          image: DecorationImage(
+                                            image: AssetImage('assets/images/image_sample.png'),
+                                            fit: BoxFit.cover,
+                                          ),
+                                        ),
+                                        child: Material(
+                                          color: Colors.transparent,
+                                          child: InkWell(
+                                            borderRadius: BorderRadius.circular(12),
+                                            onTap: () => _showFullScreenImage(
+                                              context,
+                                              'assets/images/image_sample.png',
+                                            ),
+                                            child: Align(
+                                              alignment: Alignment.bottomRight,
+                                              child: Container(
+                                                margin: const EdgeInsets.all(4),
+                                                padding: const EdgeInsets.all(4),
+                                                decoration: BoxDecoration(
+                                                  color: Colors.black54,
+                                                  shape: BoxShape.circle,
+                                                ),
+                                                child: const Icon(
+                                                  Icons.fullscreen,
+                                                  color: Colors.white,
+                                                  size: 12,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 16),
+                                  Flexible(
+                                    child: Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
-                                        Text(vm.title, style: AppTextStyles.titleL(context).copyWith(fontWeight: FontWeight.w700, color: AppColors.textDark)),
-                                        Text(vm.category, style: AppTextStyles.labelM(context).copyWith(color: AppColors.primary)),
+                                        Text(
+                                          vm.title,
+                                          style: AppTextStyles.titleL(context).copyWith(
+                                            fontWeight: FontWeight.w700,
+                                            color: AppColors.textDark,
+                                          ),
+                                        ),
                                         const SizedBox(height: 4),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 2,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: AppColors.primary.withOpacity(0.1),
+                                            borderRadius: BorderRadius.circular(12),
+                                          ),
+                                          child: Text(
+                                            vm.category,
+                                            style: AppTextStyles.labelM(context).copyWith(
+                                              color: AppColors.primary,
+                                              fontWeight: FontWeight.w500,
+                                            ),
+                                          ),
+                                        ),
                                       ],
                                     ),
-                                    IconButton(
-                                      tooltip: vm.isPublic ? 'Make Private' : 'Make Public',
-                                      onPressed: vm.togglePublic,
-                                      icon: Icon(vm.isPublic ? Icons.lock_open : Icons.lock_outline, color: AppColors.primary),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 24),
+                              
+                              // Content Section with TTS - This will fill remaining space
+                              Expanded(
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 300),
+                                  padding: const EdgeInsets.all(20),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.surfaceVariant,
+                                    borderRadius: BorderRadius.circular(16),
+                                    border: Border.all(
+                                      color: vm.ttsPlaying
+                                          ? AppColors.primary.withOpacity(0.3)
+                                          : Colors.transparent,
+                                      width: 1.5,
                                     ),
-                                  ],
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      // TTS Button Row
+                                      Material(
+                                        color: Colors.transparent,
+                                        child: InkWell(
+                                          borderRadius: BorderRadius.circular(24),
+                                          onTap: vm.toggleTts,
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              AnimatedContainer(
+                                                duration: const Duration(milliseconds: 200),
+                                                decoration: BoxDecoration(
+                                                  color: vm.ttsPlaying
+                                                      ? AppColors.primary
+                                                      : AppColors.primary.withOpacity(0.12),
+                                                  shape: BoxShape.circle,
+                                                ),
+                                                padding: const EdgeInsets.all(8),
+                                                child: Icon(
+                                                  vm.ttsPlaying ? Icons.stop : Icons.volume_up,
+                                                  color: vm.ttsPlaying
+                                                      ? Colors.white
+                                                      : AppColors.primary,
+                                                  size: 20,
+                                                ),
+                                              ),
+                                              const SizedBox(width: 10),
+                                              Text(
+                                                vm.ttsPlaying
+                                                    ? 'Stop Listening'
+                                                    : 'Listen to Summary',
+                                                style: AppTextStyles.labelM(context).copyWith(
+                                                  color: AppColors.primary,
+                                                  fontWeight: FontWeight.w500,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 16),
+                                
+                                      // Summarized Text label
+                                      Row(
+                                        children: [
+                                          Icon(
+                                            Icons.article_outlined,
+                                            size: 18,
+                                            color: AppColors.textDark.withOpacity(0.7),
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            'Summarized Text',
+                                            style: AppTextStyles.titleS(context).copyWith(
+                                              color: AppColors.textDark,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 12),
+                                
+                                      // Scrollable summarized text - This will fill remaining space
+                                      Expanded(
+                                        child: Scrollbar(
+                                          thumbVisibility: true,
+                                          child: SingleChildScrollView(
+                                            child: AnimatedDefaultTextStyle(
+                                              duration: const Duration(milliseconds: 200),
+                                              style: AppTextStyles.bodyM(context).copyWith(
+                                                color: AppColors.textDark,
+                                                height: 1.5,
+                                              ),
+                                              child: Text(vm.content),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                              ],
-                            ),
-                          )
-                        ],
-                      ),
-                      const SizedBox(height: 24),
-                      // Content + TTS
-                      Container(
-                        padding: const EdgeInsets.all(20),
-                        decoration: BoxDecoration(
-                          color: AppColors.surfaceVariant,
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('Summarized Text', style: AppTextStyles.titleS(context).copyWith(color: AppColors.textDark, fontWeight: FontWeight.w600)),
-                            const SizedBox(height: 12),
-                            Text(vm.content, style: AppTextStyles.bodyM(context).copyWith(color: AppColors.textDark)),
-                            const SizedBox(height: 16),
-                            Align(
-                              alignment: Alignment.centerRight,
-                              child: FilledButton.icon(
-                                onPressed: vm.toggleTts,
-                                icon: Icon(vm.ttsPlaying ? Icons.stop : Icons.volume_up),
-                                label: Text(vm.ttsPlaying ? 'Stop TTS' : 'Play TTS'),
                               ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          SliderTheme(
-                            data: SliderTheme.of(context).copyWith(
-                              trackHeight: 5,
-                              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5),
-                            ),
-                            child: SizedBox(
-                              width: double.infinity,
-                              child: Slider(
-                                value: vm.audioProgress,
-                                onChanged: (v) => vm.seekAudio(v),
-                                activeColor: AppColors.primary,
-                                inactiveColor: AppColors.gray.withOpacity(0.3),
-                              ),
-                            ),
-                          ),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(vm.audioPositionText, style: AppTextStyles.labelS(context).copyWith(color: AppColors.gray)),
-                              Text(vm.audioDurationText, style: AppTextStyles.labelS(context).copyWith(color: AppColors.gray)),
+                              const SizedBox(height: 32),
                             ],
                           ),
-                          const SizedBox(height: 8),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
+                        ),
+                      ),
+                      
+                      // Sticky Bottom Section
+                      SafeArea(
+                        top: false,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(35, 16, 35, 25),
+                          child: Column(
                             children: [
-                              IconButton(
-                                icon: const Icon(Icons.replay_10),
-                                color: AppColors.primary,
-                                onPressed: () {
-                                  final newPos = vm.audioPosition - const Duration(seconds: 10);
-                                  final totalMs = vm.audioDuration.inMilliseconds;
-                                  if (totalMs > 0) {
-                                    final clamped = newPos < Duration.zero ? Duration.zero : newPos;
-                                    final progress = clamped.inMilliseconds / totalMs;
-                                    vm.seekAudio(progress);
-                                  }
-                                },
+                              // Audio Player Controls
+                              Column(
+                                children: [
+                                  // Progress Bar
+                                  SliderTheme(
+                                    data: SliderTheme.of(context).copyWith(
+                                      trackHeight: 4,
+                                      thumbShape: const RoundSliderThumbShape(
+                                        enabledThumbRadius: 6,
+                                      ),
+                                      overlayShape: const RoundSliderOverlayShape(
+                                        overlayRadius: 8,
+                                      ),
+                                    ),
+                                    child: Slider(
+                                      value: vm.audioProgress,
+                                      onChanged: (v) => vm.seekAudio(v),
+                                      activeColor: AppColors.primary,
+                                      inactiveColor: AppColors.gray.withOpacity(0.2),
+                                    ),
+                                  ),
+                                  
+                                  // Time Labels
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                                    child: Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Text(
+                                          vm.audioPositionText,
+                                          style: AppTextStyles.labelS(context).copyWith(
+                                            color: AppColors.gray,
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                        ),
+                                        Text(
+                                          vm.audioDurationText,
+                                          style: AppTextStyles.labelS(context).copyWith(
+                                            color: AppColors.gray,
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  
+                                  const SizedBox(height: 20),
+                                  
+                                  // Playback Controls
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      _buildControlButton(
+                                        icon: Icons.replay_10,
+                                        onPressed: () => _seekBackward(vm),
+                                      ),
+                                      const SizedBox(width: 24),
+                                      _buildPlayPauseButton(vm),
+                                      const SizedBox(width: 24),
+                                      _buildControlButton(
+                                        icon: Icons.forward_10,
+                                        onPressed: () => _seekForward(vm),
+                                      ),
+                                    ],
+                                  ),
+                                ],
                               ),
-                              const SizedBox(width: 50),
-                              IconButton.filled(
-                                style: IconButton.styleFrom(
-                                  backgroundColor: AppColors.primary,
-                                  foregroundColor: Colors.white,
+                              
+                              const SizedBox(height: 42),
+                              
+                              // View Result Button
+                              SizedBox(
+                                height: 52,
+                                width: double.infinity,
+                                child: ElevatedButton(
+                                  onPressed: () {
+                                    showModalBottomSheet(
+                                      context: context,
+                                      isScrollControlled: true,
+                                      backgroundColor: Colors.white,
+                                      shape: const RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.vertical(
+                                          top: Radius.circular(28),
+                                        ),
+                                      ),
+                                      builder: (_) => SessionFeedbackBottomSheet(
+                                        rating: vm.rating,
+                                      ),
+                                    );
+                                  },
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: AppColors.primary,
+                                    foregroundColor: Colors.white,
+                                    elevation: 2,
+                                    shadowColor: AppColors.primary.withOpacity(0.3),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      const Icon(Icons.insights, size: 20),
+                                      const SizedBox(width: 8),
+                                      const Text(
+                                        'View Result',
+                                        style: TextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                                onPressed: vm.toggleAudio,
-                                icon: Icon(vm.audioPlaying ? Icons.pause : Icons.play_arrow, size: 28),
-                              ),
-                              const SizedBox(width: 50),
-                              IconButton(
-                                icon: const Icon(Icons.forward_10),
-                                color: AppColors.primary,
-                                onPressed: () {
-                                  final newPos = vm.audioPosition + const Duration(seconds: 10);
-                                  final totalMs = vm.audioDuration.inMilliseconds;
-                                  if (totalMs > 0) {
-                                    final clamped = newPos > vm.audioDuration ? vm.audioDuration : newPos;
-                                    final progress = clamped.inMilliseconds / totalMs;
-                                    vm.seekAudio(progress);
-                                  }
-                                },
                               ),
                             ],
                           ),
-                        ],
+                        ),
                       ),
-                      const SizedBox(height: 120), // spacer for sticky button
                     ],
                   ),
                 ),
-      bottomNavigationBar: SafeArea(
-        minimum: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-        child: SizedBox(
-          height: 60,
-          child: ElevatedButton(
-            onPressed: () {
-              showModalBottomSheet(
-                context: context,
-                isScrollControlled: true,
-                backgroundColor: Colors.white,
-                shape: const RoundedRectangleBorder(
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+    );
+  }
+
+  Widget _buildControlButton({
+    required IconData icon,
+    required VoidCallback onPressed,
+  }) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onPressed,
+        child: Icon(
+          icon,
+          color: AppColors.primary,
+          size: 35,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPlayPauseButton(SelectedSessionViewModel vm) {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(50),
+          onTap: vm.toggleAudio,
+          child: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AppColors.primary,
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.primary.withOpacity(0.3),
+                  blurRadius: 8,
+                  offset: const Offset(0, 4),
                 ),
-                builder: (_) {
-                  final rating = vm.rating;
-                  final feedback = _generateFeedback(rating);
-                  return Padding(
-                    padding: EdgeInsets.only(
-                      left: 28,
-                      right: 28,
-                      top: 24,
-                      bottom: MediaQuery.of(context).viewInsets.bottom + 32,
+              ],
+            ),
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 200),
+              child: vm.audioBuffering
+                  ? SizedBox(
+                      width: 28,
+                      height: 28,
+                      child: CircularProgressIndicator(
+                        color: Colors.white,
+                        strokeWidth: 2.5,
+                      ),
+                    )
+                  : Icon(
+                      vm.audioPlaying ? Icons.pause : Icons.play_arrow,
+                      color: Colors.white,
+                      size: 28,
+                      key: ValueKey(vm.audioPlaying),
                     ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        Container(
-                          width: 44,
-                          height: 5,
-                          decoration: BoxDecoration(color: AppColors.gray.withOpacity(0.3), borderRadius: BorderRadius.circular(3)),
-                        ),
-                        const SizedBox(height: 24),
-                        Text('Session Result', style: AppTextStyles.titleM(context).copyWith(fontWeight: FontWeight.w700, color: AppColors.textDark)),
-                        const SizedBox(height: 24),
-                        DonutRating(value: rating),
-                        const SizedBox(height: 24),
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(18),
-                          decoration: BoxDecoration(
-                            color: AppColors.surfaceVariant,
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          child: Text(feedback, style: AppTextStyles.bodyM(context).copyWith(color: AppColors.textDark)),
-                        ),
-                        const SizedBox(height: 28),
-                      ],
-                    ),
-                  );
-                },
-              );
-            },
-            style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(55)),
-            child: const Text('View Result'),
+            ),
           ),
         ),
       ),
     );
   }
-}
 
-String _generateFeedback(double rating) {
-  if (rating >= 0.85) return 'Excellent progress! Keep reinforcing advanced concepts.';
-  if (rating >= 0.7) return 'Strong performance. A quick review of tricky areas could push you higher.';
-  if (rating >= 0.5) return 'Decent effort. Revisit key sections to build confidence.';
-  if (rating >= 0.3) return 'Early stage. Focus on fundamentals and short, frequent reviews.';
-  return 'Getting started. Set a small daily goal to build momentum.';
+  void _seekBackward(SelectedSessionViewModel vm) {
+    final newPos = vm.audioPosition - const Duration(seconds: 10);
+    final totalMs = vm.audioDuration.inMilliseconds;
+    if (totalMs > 0) {
+      final clamped = newPos < Duration.zero ? Duration.zero : newPos;
+      final progress = clamped.inMilliseconds / totalMs;
+      vm.seekAudio(progress);
+    }
+  }
+
+  void _seekForward(SelectedSessionViewModel vm) {
+    final newPos = vm.audioPosition + const Duration(seconds: 10);
+    final totalMs = vm.audioDuration.inMilliseconds;
+    if (totalMs > 0) {
+      final clamped = newPos > vm.audioDuration ? vm.audioDuration : newPos;
+      final progress = clamped.inMilliseconds / totalMs;
+      vm.seekAudio(progress);
+    }
+  }
+
+  void _showShareBottomSheet(BuildContext context, SelectedSessionViewModel vm) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => ChangeNotifierProvider.value(
+        value: vm,
+        child: const ShareSessionBottomSheet(),
+      ),
+    );
+  }
 }

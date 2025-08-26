@@ -1,88 +1,138 @@
-import 'dart:async';
 import 'package:flutter/foundation.dart';
-import 'dart:io';
-import 'package:record/record.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:audio_waveforms/audio_waveforms.dart';
+import 'package:just_audio/just_audio.dart';
 
 class ExplainViewModel extends ChangeNotifier {
-  final AudioRecorder _recorder = AudioRecorder();
-  final PlayerController _playerController = PlayerController();
-  PlayerController get playerController => _playerController;
-  bool _isRecording = false;
-  bool get isRecording => _isRecording;
-  bool _isPaused = false; bool get isPaused => _isPaused;
-  String? _filePath; String? get filePath => _filePath;
-  Duration _elapsed = Duration.zero; Duration get elapsed => _elapsed;
-  Timer? _ticker;
+  final RecorderController recorderController = RecorderController();
+  final AudioPlayer _audioPlayer = AudioPlayer();
+
+  bool isRecording = false;
+  bool isPaused = false;
+  bool isPlaying = false;
+  String? filePath;
+  Duration elapsed = Duration.zero;
 
   Future<void> start() async {
-    if (_isRecording) return;
-  final hasPerm = await _recorder.hasPermission();
-    if (!hasPerm) return; // TODO: expose error message if needed
-    final tempPath = '${Directory.systemTemp.path}/explanation_${DateTime.now().millisecondsSinceEpoch}.m4a';
-    await _recorder.start(
-      const RecordConfig(encoder: AudioEncoder.aacLc, bitRate: 128000, sampleRate: 44100),
-      path: tempPath,
-    );
-    _filePath = tempPath; // optimistic; will confirm on stop
-    _isRecording = true;
-    _isPaused = false;
-    _elapsed = Duration.zero;
-    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-      _elapsed += const Duration(seconds: 1);
-      notifyListeners();
-    });
+    final hasPermission = await recorderController.checkPermission();
+    if (!hasPermission) return;
+    await recorderController.record();
+    isRecording = true;
+    isPaused = false;
+    elapsed = Duration.zero;
     notifyListeners();
+    _startTimer();
   }
 
   Future<void> pause() async {
-    if (!_isRecording || _isPaused) return;
-    await _recorder.pause();
-    _isPaused = true;
-    _ticker?.cancel();
+    await recorderController.pause();
+    isPaused = true;
     notifyListeners();
+    _stopTimer();
   }
 
   Future<void> resume() async {
-    if (!_isRecording || !_isPaused) return;
-    await _recorder.resume();
-    _isPaused = false;
-    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-      _elapsed += const Duration(seconds: 1);
-      notifyListeners();
-    });
+    await recorderController.record();
+    isPaused = false;
     notifyListeners();
+    _startTimer();
   }
 
   Future<void> stop() async {
-    if (!_isRecording) return;
-  final path = await _recorder.stop();
-    _isRecording = false;
-    _isPaused = false;
-    _ticker?.cancel();
-    _ticker = null;
-    if (path != null) {
-      _filePath = path;
-      await _playerController.preparePlayer(path: path);
-    }
+    filePath = await recorderController.stop();
+    isRecording = false;
+    isPaused = false;
+    notifyListeners();
+    _stopTimer();
+  }
+
+  void reset() {
+    isRecording = false;
+    isPaused = false;
+    filePath = null;
+    elapsed = Duration.zero;
+    recorderController.reset();
+    _audioPlayer.stop();
+    isPlaying = false;
     notifyListeners();
   }
 
-  Future<void> playBack() async {
-    if (_filePath == null) return;
-    if (_playerController.playerState.isPlaying) {
-      await _playerController.pausePlayer();
-    } else {
-  await _playerController.startPlayer();
-    }
+  // Timer for elapsed time
+  Duration _elapsedInternal = Duration.zero;
+  Ticker? _timer;
+  void _startTimer() {
+    _elapsedInternal = elapsed;
+    _timer?.dispose();
+    _timer = Ticker(_onTick)..start();
+  }
+
+  void _stopTimer() {
+    _timer?.dispose();
+    _timer = null;
+  }
+
+  void _onTick(Duration d) {
+    elapsed = _elapsedInternal + d;
     notifyListeners();
+  }
+
+  // Playback logic
+  Future<void> playPlayback() async {
+    if (filePath == null) return;
+    await _audioPlayer.setFilePath(filePath!);
+    await _audioPlayer.play();
+    isPlaying = true;
+    notifyListeners();
+    _audioPlayer.playerStateStream.listen((state) {
+      if (state.processingState == ProcessingState.completed) {
+        isPlaying = false;
+        notifyListeners();
+      }
+    });
+  }
+
+  Future<void> pausePlayback() async {
+    await _audioPlayer.pause();
+    isPlaying = false;
+    notifyListeners();
+  }
+
+  Future<void> replayRecording() async {
+    if (filePath == null) return;
+    await _audioPlayer.stop();
+    await _audioPlayer.setFilePath(filePath!);
+    await _audioPlayer.seek(Duration.zero);
+    await _audioPlayer.play();
+    isPlaying = true;
+    notifyListeners();
+    _audioPlayer.playerStateStream.listen((state) {
+      if (state.processingState == ProcessingState.completed) {
+        isPlaying = false;
+        notifyListeners();
+      }
+    });
+  }
+
+  // Simulate AI analysis
+  Future<FeedbackModel> analyzeRecording() async {
+    await Future.delayed(const Duration(seconds: 2));
+    return FeedbackModel(
+      score: 87,
+      feedback: "Great job! You explained the main concepts clearly and gave relevant examples. Next time, try to elaborate a bit more on the relationships between ideas.",
+    );
   }
 
   @override
   void dispose() {
-    _ticker?.cancel();
-  _recorder.dispose();
-    _playerController.dispose();
+    _timer?.dispose();
+    recorderController.dispose();
+    _audioPlayer.dispose();
     super.dispose();
   }
+}
+
+class FeedbackModel {
+  final int score;
+  final String feedback;
+  FeedbackModel({required this.score, required this.feedback});
 }
