@@ -86,7 +86,6 @@ class AuthService {
     return response == null;
   }
 
-
   Future<Map<String, dynamic>?> getUserProfile() async {
     try {
       final user = _client.auth.currentUser;
@@ -113,10 +112,9 @@ class AuthService {
   // Check if user is authenticated
   bool get isAuthenticated => _client.auth.currentUser != null;
 
-
   Future<bool> isEmailAvailable(String email) async {
     try {
-      // Since your profiles table doesn't have email column, 
+      // Since your profiles table doesn't have email column,
       // we'll use a different approach - try to send a password reset
       // If email exists, reset will succeed; if not, it will fail
       await _client.auth.resetPasswordForEmail(email);
@@ -142,13 +140,58 @@ class AuthService {
     }
   }
 
-
   Future<bool> logOut() async {
     try {
       await _client.auth.signOut();
       return true;
     } catch (e) {
       throw Exception('LogOut failed: $e');
+    }
+  }
+
+  // Forgot Password functionality
+  Future<void> sendPasswordResetEmail(String email) async {
+    try {
+      await _client.auth.resetPasswordForEmail(
+        email,
+        redirectTo: 'io.supabase.flutterdemo://reset-callback/',
+      );
+    } catch (e) {
+      throw Exception('Failed to send reset email: $e');
+    }
+  }
+
+  Future<AuthResponse> verifyPasswordResetOTP(
+      String email, String token) async {
+    try {
+      return await _client.auth.verifyOTP(
+        type: OtpType.recovery,
+        email: email,
+        token: token,
+      );
+    } catch (e) {
+      throw Exception('Failed to verify reset code: $e');
+    }
+  }
+
+  Future<UserResponse> updatePassword(String newPassword) async {
+    try {
+      return await _client.auth.updateUser(
+        UserAttributes(password: newPassword),
+      );
+    } catch (e) {
+      throw Exception('Failed to update password: $e');
+    }
+  }
+
+  Future<void> resendPasswordResetOTP(String email) async {
+    try {
+      await _client.auth.resend(
+        type: OtpType.recovery,
+        email: email,
+      );
+    } catch (e) {
+      throw Exception('Failed to resend reset code: $e');
     }
   }
 }

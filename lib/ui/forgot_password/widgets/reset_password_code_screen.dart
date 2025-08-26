@@ -11,7 +11,8 @@ class ResetPasswordCodeScreen extends StatefulWidget {
   const ResetPasswordCodeScreen({super.key});
 
   @override
-  State<ResetPasswordCodeScreen> createState() => _ResetPasswordCodeScreenState();
+  State<ResetPasswordCodeScreen> createState() =>
+      _ResetPasswordCodeScreenState();
 }
 
 class _ResetPasswordCodeScreenState extends State<ResetPasswordCodeScreen> {
@@ -21,9 +22,9 @@ class _ResetPasswordCodeScreenState extends State<ResetPasswordCodeScreen> {
   String _code() => _ctls.map((c) => c.text.trim()).join();
 
   @override
-  void dispose(){
-    for(final c in _ctls) c.dispose();
-    for(final n in _nodes) n.dispose();
+  void dispose() {
+    for (final c in _ctls) c.dispose();
+    for (final n in _nodes) n.dispose();
     super.dispose();
   }
 
@@ -45,15 +46,14 @@ class _ResetPasswordCodeScreenState extends State<ResetPasswordCodeScreen> {
           ),
 
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 35.0, vertical: 100.0),
+            padding:
+                const EdgeInsets.symmetric(horizontal: 35.0, vertical: 100.0),
             child: Column(
               children: [
-                Text(
-                  'Forgot Password?', 
-                  style: AppTextStyles.h4(context).copyWith(
-                    color: AppColors.primary,
-                  )
-                ),
+                Text('Forgot Password?',
+                    style: AppTextStyles.h4(context).copyWith(
+                      color: AppColors.primary,
+                    )),
                 const SizedBox(height: 12),
                 RichText(
                   textAlign: TextAlign.center,
@@ -63,7 +63,8 @@ class _ResetPasswordCodeScreenState extends State<ResetPasswordCodeScreen> {
                       const TextSpan(text: 'Enter the 6-digit code sent to\n'),
                       TextSpan(
                         text: vm.email,
-                        style: AppTextStyles.bodyM(context).copyWith(color: AppColors.primary),
+                        style: AppTextStyles.bodyM(context)
+                            .copyWith(color: AppColors.primary),
                       ),
                     ],
                   ),
@@ -71,15 +72,16 @@ class _ResetPasswordCodeScreenState extends State<ResetPasswordCodeScreen> {
                 const SizedBox(height: 50),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: List.generate(6, (i){
+                  children: List.generate(6, (i) {
                     return SizedBox(
                       width: 44,
                       child: Focus(
-                        onKeyEvent: (node, event){
-                          if(event.logicalKey.keyLabel=='Backspace' && event is KeyDownEvent){
-                            if(_ctls[i].text.isEmpty && i>0){
-                              _ctls[i-1].clear();
-                              _nodes[i-1].requestFocus();
+                        onKeyEvent: (node, event) {
+                          if (event.logicalKey.keyLabel == 'Backspace' &&
+                              event is KeyDownEvent) {
+                            if (_ctls[i].text.isEmpty && i > 0) {
+                              _ctls[i - 1].clear();
+                              _nodes[i - 1].requestFocus();
                               return KeyEventResult.handled;
                             }
                           }
@@ -90,25 +92,36 @@ class _ResetPasswordCodeScreenState extends State<ResetPasswordCodeScreen> {
                           focusNode: _nodes[i],
                           textAlign: TextAlign.center,
                           keyboardType: TextInputType.number,
-                          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly
+                          ],
                           maxLength: 1,
                           decoration: InputDecoration(
                             counterText: '',
                             enabledBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(8),
-                              borderSide: BorderSide(color: vm.hasError ? Colors.red : Theme.of(context).colorScheme.outlineVariant),
+                              borderSide: BorderSide(
+                                  color: vm.hasError
+                                      ? Colors.red
+                                      : Theme.of(context)
+                                          .colorScheme
+                                          .outlineVariant),
                             ),
                             focusedBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(8),
-                              borderSide: BorderSide(color: vm.hasError ? Colors.red : Theme.of(context).colorScheme.primary, width: 2),
+                              borderSide: BorderSide(
+                                  color: vm.hasError
+                                      ? Colors.red
+                                      : Theme.of(context).colorScheme.primary,
+                                  width: 2),
                             ),
                           ),
-                          onChanged: (v){
-                            if(vm.hasError) vm.setError(false);
-                            if(v.isEmpty && i>0){
-                              _nodes[i-1].requestFocus();
-                            } else if(v.isNotEmpty && i<5){
-                              _nodes[i+1].requestFocus();
+                          onChanged: (v) {
+                            if (vm.hasError) vm.setError(false);
+                            if (v.isEmpty && i > 0) {
+                              _nodes[i - 1].requestFocus();
+                            } else if (v.isNotEmpty && i < 5) {
+                              _nodes[i + 1].requestFocus();
                             }
                           },
                         ),
@@ -120,55 +133,67 @@ class _ResetPasswordCodeScreenState extends State<ResetPasswordCodeScreen> {
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
-                    onPressed: vm.isBusy ? null : () async {
-                      final c = _code();
-                      if(c.length!=6){ vm.setError(true); return; }
-                      final ok = await vm.verify(c);
-                      if(ok && context.mounted){
-                        context.go(AppRoutes.resetPasswordNew);
-                      }
-                    },
-                    child: vm.isBusy ? const SizedBox(height:16,width:16,child:CircularProgressIndicator(strokeWidth:2)) : const Text('Verify'),
+                    onPressed: vm.isBusy
+                        ? null
+                        : () async {
+                            final c = _code();
+                            if (c.length != 6) {
+                              vm.setError(true);
+                              return;
+                            }
+                            final ok = await vm.verify(c);
+                            if (ok && context.mounted) {
+                              // Pass the session to the next screen
+                              context.go(AppRoutes.resetPasswordNew,
+                                  extra: vm.session);
+                            }
+                          },
+                    child: vm.isBusy
+                        ? const SizedBox(
+                            height: 16,
+                            width: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Text('Verify'),
                   ),
                 ),
                 const SizedBox(height: 30),
               ],
             ),
           ),
-            Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Text(
-                  "Didn't receive OTP? ",
-                  style: AppTextStyles.bodyM(context),
+          Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Text(
+                "Didn't receive OTP? ",
+                style: AppTextStyles.bodyM(context),
+              ),
+              TextButton(
+                onPressed: vm.isBusy
+                    ? null
+                    : () async {
+                        for (final c in _ctls) c.clear();
+                        vm.setError(false);
+                        if (_nodes.isNotEmpty) {
+                          _nodes.first.requestFocus();
+                        }
+                        await vm.resend();
+                      },
+                style: TextButton.styleFrom(
+                  padding: EdgeInsets.zero,
+                  minimumSize: const Size(0, 0),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
-                TextButton(
-                  onPressed: vm.isBusy
-                      ? null
-                      : () {
-                          for (final c in _ctls) c.clear();
-                          vm.setError(false);
-                          if (_nodes.isNotEmpty) {
-                            _nodes.first.requestFocus();
-                          }
-                          // TODO: trigger resend code action
-                        },
-                  style: TextButton.styleFrom(
-                    padding: EdgeInsets.zero,
-                    minimumSize: const Size(0, 0),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  child: Text(
-                    'Resend code',
-                    style: AppTextStyles.labelL(context).copyWith(
-                      color: AppColors.primary,
-                      decoration: TextDecoration.underline,
-                    ),
+                child: Text(
+                  'Resend code',
+                  style: AppTextStyles.labelL(context).copyWith(
+                    color: AppColors.primary,
+                    decoration: TextDecoration.underline,
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
+          ),
         ],
       ),
     );

@@ -63,7 +63,7 @@ final goRouter = GoRouter(
     GoRoute(
       path: AppRoutes.forgotPassword,
       builder: (context, state) => ChangeNotifierProvider(
-        create: (_) => ForgotPasswordViewModel(),
+        create: (_) => ForgotPasswordViewModel(authService: AuthService()),
         child: const EdgeSwipeBack(child: ForgotPasswordScreen()),
       ),
     ),
@@ -80,10 +80,12 @@ final goRouter = GoRouter(
     ),
     GoRoute(
       path: AppRoutes.resetPasswordNew,
-      builder: (context, state) => ChangeNotifierProvider(
-        create: (_) => ResetPasswordNewViewModel(),
-        child: const EdgeSwipeBack(child: ResetPasswordNewScreen()),
-      ),
+      builder: (context, state) {
+        return ChangeNotifierProvider(
+          create: (_) => ResetPasswordNewViewModel(authService: AuthService()),
+          child: const EdgeSwipeBack(child: ResetPasswordNewScreen()),
+        );
+      },
     ),
     GoRoute(
       path: AppRoutes.resetPasswordSuccess,
@@ -197,24 +199,24 @@ final goRouter = GoRouter(
         ),
       ],
     ),
-		// Standalone scan route (modal/page outside tabs)
-		GoRoute(
-			path: AppRoutes.scan,
-			builder: (context, state) => ChangeNotifierProvider(
-				create: (_) => ScanViewModel(),
-				child: const ScanScreen(),
-			),
-		),
-		// Session detail
-		GoRoute(
-			path: AppRoutes.sessionDetail,
-			builder: (context, state) {
-				final id = state.pathParameters['id'] ?? '0';
-				return SelectedSessionScreen(sessionId: id);
-			},
-		),
-		// Explain (Test My Understanding)
-GoRoute(
+    // Standalone scan route (modal/page outside tabs)
+    GoRoute(
+      path: AppRoutes.scan,
+      builder: (context, state) => ChangeNotifierProvider(
+        create: (_) => ScanViewModel(),
+        child: const ScanScreen(),
+      ),
+    ),
+    // Session detail
+    GoRoute(
+      path: AppRoutes.sessionDetail,
+      builder: (context, state) {
+        final id = state.pathParameters['id'] ?? '0';
+        return SelectedSessionScreen(sessionId: id);
+      },
+    ),
+    // Explain (Test My Understanding)
+    GoRoute(
   path: AppRoutes.explain,
   builder: (context, state) {
     print('\n[Router] Building ExplainScreen route');
@@ -224,7 +226,6 @@ GoRoute(
     // Check if summary is available in service
     final scanDataService = ScanDataService();
     final summary = scanDataService.currentSummary;
-    print('[Router] Summary from service: "$summary" (length: ${summary.length})');
     
     return ChangeNotifierProvider(
       create: (_) {
@@ -235,15 +236,15 @@ GoRoute(
     );
   },
 ),
-		// Terms
-		GoRoute(
-			path: AppRoutes.terms,
-			builder: (context, state) => const TermsOfServiceScreen(),
-		),
-		// Privacy
-		GoRoute(
-			path: AppRoutes.privacy,
-			builder: (context, state) => const PrivacyPolicyScreen(),
-		),
-	],
+    // Terms
+    GoRoute(
+      path: AppRoutes.terms,
+      builder: (context, state) => const TermsOfServiceScreen(),
+    ),
+    // Privacy
+    GoRoute(
+      path: AppRoutes.privacy,
+      builder: (context, state) => const PrivacyPolicyScreen(),
+    ),
+  ],
 );
