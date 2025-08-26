@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:flutter/services.dart';
 import 'dart:async';
+import '../../core/themes/colors.dart';
 
 /// ViewModel for a selected session detail.
 /// Handles: loading the content, text-to-speech (placeholder), simple audio player state.
@@ -82,6 +84,32 @@ class SelectedSessionViewModel extends ChangeNotifier {
   _loading = false;
   _safeNotify();
     }
+  }
+
+  void copyShareLink(BuildContext context) {
+    final shareLink = "https://agapai.app/session/$sessionId";
+    Clipboard.setData(ClipboardData(text: shareLink));
+    Navigator.of(context).pop();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Row(
+          children: [
+            const Icon(
+              Icons.check_circle,
+              color: Colors.white,
+              size: 20,
+            ),
+            const SizedBox(width: 8),
+            const Text("Share link copied!"),
+          ],
+        ),
+        backgroundColor: AppColors.primary,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+        ),
+      ),
+    );
   }
 
   Future<void> _initTts() async {
@@ -192,9 +220,15 @@ class SelectedSessionViewModel extends ChangeNotifier {
     }
   }
 
+  void setPublic(bool value) {
+    if (_isPublic != value) {
+      _isPublic = value;
+      notifyListeners();
+    }
+  }
+
   void togglePublic() {
-    _isPublic = !_isPublic;
-    notifyListeners();
+    setPublic(!_isPublic);
   }
 
   String _formatDuration(Duration d) {

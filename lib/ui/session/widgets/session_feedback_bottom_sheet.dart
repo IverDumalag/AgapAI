@@ -1,0 +1,134 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:agapai/ui/core/themes/text_styles.dart';
+import 'package:agapai/ui/core/themes/colors.dart';
+import 'package:agapai/ui/session/widgets/donut_rating.dart';
+import 'package:agapai/ui/session/view_model/session_feedback_view_model.dart';
+
+class SessionFeedbackBottomSheet extends StatelessWidget {
+  final double rating;
+  const SessionFeedbackBottomSheet({super.key, required this.rating});
+
+  @override
+  Widget build(BuildContext context) {
+    return ChangeNotifierProvider(
+      create: (_) => SessionFeedbackViewModel(rating),
+      child: Consumer<SessionFeedbackViewModel>(
+        builder: (context, vm, _) => Padding(
+          padding: EdgeInsets.only(
+            left: 28,
+            right: 28,
+            top: 24,
+            bottom: MediaQuery.of(context).viewInsets.bottom + 32,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Container(
+                width: 44,
+                height: 5,
+                decoration: BoxDecoration(
+                  color: AppColors.gray.withOpacity(0.3),
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              ),
+              const SizedBox(height: 24),
+              Text(
+                'Session Result',
+                style: AppTextStyles.titleM(context).copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textDark,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                "Here's how you did in this session.",
+                style: AppTextStyles.bodyS(context).copyWith(
+                  color: AppColors.gray,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 24),
+              DonutRating(value: rating),
+              const SizedBox(height: 16),
+              Text(
+                "Your Score",
+                style: AppTextStyles.labelL(context).copyWith(
+                  color: AppColors.primary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 24),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceVariant,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      "Feedback",
+                      style: AppTextStyles.labelM(context).copyWith(
+                        color: AppColors.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      vm.feedback,
+                      style: AppTextStyles.bodyM(context).copyWith(color: AppColors.textDark),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 18),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.lightbulb_outline, color: AppColors.primary, size: 20),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      "Tip: Review your mistakes and try again to improve your score!",
+                      style: AppTextStyles.bodyS(context).copyWith(color: AppColors.gray),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 28),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  icon: const Icon(Icons.replay),
+                  label: const Text("Retake Session"),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size.fromHeight(48),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                    // TODO: Implement retake session logic
+                  },
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text("Close"),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -139,10 +139,18 @@ class _ScanScreenState extends State<ScanScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text('Scan', style: AppTextStyles.titleM(context).copyWith(color: AppColors.textDark)),
+        title: Text('Scan', style: AppTextStyles.titleM(context).copyWith(color: AppColors.primary)),
+        centerTitle: true,
         backgroundColor: Colors.white,
         foregroundColor: AppColors.textDark,
         elevation: 0,
+        scrolledUnderElevation: 0,
+        surfaceTintColor: Colors.transparent,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new),
+          color: AppColors.primary,
+          onPressed: () => Navigator.of(context).maybePop(),
+        ),
       ),
       body: Stack(
         fit: StackFit.expand,
