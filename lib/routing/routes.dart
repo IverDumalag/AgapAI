@@ -23,8 +23,15 @@ class AppRoutes {
   // Scan
   static const String scan = '/scan';
 
-  // Session detail
-  static const String sessionDetail = '/session/:id';
+	// Session detail
+	static const String sessionDetail = '/session/:id';
+
+	// Explain (Test My Understanding)
+	static const String explain = '/explain';
+
+	// Legal
+	static const String terms = '/legal/terms';
+	static const String privacy = '/legal/privacy';
 }
 
 // Navigation keys

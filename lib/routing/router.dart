@@ -23,6 +23,10 @@ import 'package:agapai/ui/core/widgets/scaffold_with_nav.dart';
 import 'package:agapai/ui/scan/widgets/scan_screen.dart';
 import 'package:agapai/ui/scan/view_model/scan_view_model.dart';
 import 'package:agapai/ui/session/widgets/selected_session_screen.dart';
+import 'package:agapai/ui/explain/widgets/explain_screen.dart';
+import 'package:agapai/ui/explain/view_model/explain_view_model.dart';
+import 'package:agapai/ui/legal/widgets/terms_of_service_screen.dart';
+import 'package:agapai/ui/legal/widgets/privacy_policy_screen.dart';
 
 // ViewModels
 import 'package:agapai/ui/landing_screen/view_model/landing_view_model.dart';
@@ -188,22 +192,39 @@ final goRouter = GoRouter(
         ),
       ],
     ),
-
-    // Standalone scan route (modal/page outside tabs)
-    GoRoute(
-      path: AppRoutes.scan,
-      builder: (context, state) => ChangeNotifierProvider(
-        create: (_) => ScanViewModel(),
-        child: const ScanScreen(),
-      ),
-    ),
-    // Session detail
-    GoRoute(
-      path: AppRoutes.sessionDetail,
-      builder: (context, state) {
-        final id = state.pathParameters['id'] ?? '0';
-        return SelectedSessionScreen(sessionId: id);
-      },
-    ),
-  ],
+		// Standalone scan route (modal/page outside tabs)
+		GoRoute(
+			path: AppRoutes.scan,
+			builder: (context, state) => ChangeNotifierProvider(
+				create: (_) => ScanViewModel(),
+				child: const ScanScreen(),
+			),
+		),
+		// Session detail
+		GoRoute(
+			path: AppRoutes.sessionDetail,
+			builder: (context, state) {
+				final id = state.pathParameters['id'] ?? '0';
+				return SelectedSessionScreen(sessionId: id);
+			},
+		),
+		// Explain (Test My Understanding)
+		GoRoute(
+			path: AppRoutes.explain,
+			builder: (context, state) => ChangeNotifierProvider(
+				create: (_) => ExplainViewModel(),
+				child: const ExplainScreen(),
+			),
+		),
+		// Terms
+		GoRoute(
+			path: AppRoutes.terms,
+			builder: (context, state) => const TermsOfServiceScreen(),
+		),
+		// Privacy
+		GoRoute(
+			path: AppRoutes.privacy,
+			builder: (context, state) => const PrivacyPolicyScreen(),
+		),
+	],
 );
