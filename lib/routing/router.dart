@@ -22,6 +22,7 @@ import 'package:agapai/ui/profile/widgets/profile_tab_screen.dart';
 import 'package:agapai/ui/core/widgets/scaffold_with_nav.dart';
 import 'package:agapai/ui/scan/widgets/scan_screen.dart';
 import 'package:agapai/ui/scan/view_model/scan_view_model.dart';
+import 'package:agapai/ui/scan/view_model/scan_result_view_model.dart';
 import 'package:agapai/ui/session/widgets/selected_session_screen.dart';
 import 'package:agapai/ui/explain/widgets/explain_screen.dart';
 import 'package:agapai/ui/explain/view_model/explain_view_model.dart';
@@ -40,6 +41,10 @@ import 'package:agapai/ui/verify/view_model/check_mail_view_model.dart';
 import 'package:agapai/ui/forgot_password/view_model/reset_password_code_view_model.dart';
 import 'package:agapai/ui/forgot_password/view_model/reset_password_new_view_model.dart';
 import 'package:agapai/ui/forgot_password/view_model/reset_password_success_view_model.dart';
+
+
+//Service 
+import 'package:agapai/services/scan_data_service.dart';
 
 export 'package:agapai/routing/routes.dart' show rootNavigatorKey;
 
@@ -209,13 +214,27 @@ final goRouter = GoRouter(
 			},
 		),
 		// Explain (Test My Understanding)
-		GoRoute(
-			path: AppRoutes.explain,
-			builder: (context, state) => ChangeNotifierProvider(
-				create: (_) => ExplainViewModel(),
-				child: const ExplainScreen(),
-			),
-		),
+GoRoute(
+  path: AppRoutes.explain,
+  builder: (context, state) {
+    print('\n[Router] Building ExplainScreen route');
+    print('[Router] Route path: ${AppRoutes.explain}');
+    print('[Router] State extra: ${state.extra}');
+    
+    // Check if summary is available in service
+    final scanDataService = ScanDataService();
+    final summary = scanDataService.currentSummary;
+    print('[Router] Summary from service: "$summary" (length: ${summary.length})');
+    
+    return ChangeNotifierProvider(
+      create: (_) {
+        print('[Router] Creating ExplainViewModel');
+        return ExplainViewModel();
+      },
+      child: const ExplainScreen(),
+    );
+  },
+),
 		// Terms
 		GoRoute(
 			path: AppRoutes.terms,
