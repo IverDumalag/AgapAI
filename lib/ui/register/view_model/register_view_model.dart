@@ -101,8 +101,8 @@ class RegisterViewModel extends ChangeNotifier {
         // Optionally create profile row explicitly if not done via trigger
         try {
           await _auth.createUserProfile(response.user!.id, response.user!.email ?? _email, _username, firstName: _firstName, lastName: _lastName);
-        } catch (_) {
-          // Swallow profile creation errors; metadata still stored in auth
+        } catch (e) {
+          print('Profile creation error: $e');
         }
         return true;
       } else {
@@ -111,9 +111,11 @@ class RegisterViewModel extends ChangeNotifier {
       }
     } on AuthException catch (e) {
       _error = e.message;
+      print(e.message);
       return false;
     } catch (e) {
       _error = 'Unexpected error occurred';
+      print(e);
       return false;
     } finally {
       _isBusy = false;
