@@ -48,6 +48,9 @@ dependencies:
   audio_waveforms: ^1.1.1
   record: ^6.1.0
   flutter_dotenv: ^6.0.0
+  http: ^1.5.0
+  path_provider: ^2.0.0
+  path: ^1.8.0
 
 dev_dependencies:
   flutter_test:
