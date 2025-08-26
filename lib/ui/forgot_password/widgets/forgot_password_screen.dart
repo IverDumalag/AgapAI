@@ -61,14 +61,15 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 onPressed: () => context.go(AppRoutes.login),
               ),
             ),
-            
+
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 35.0, vertical: 100.0),
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 35.0, vertical: 100.0),
               child: Column(
                 children: [
                   // Title
                   Text(
-                  'Forgot Password?',
+                    'Forgot Password?',
                     style: AppTextStyles.h4(context).copyWith(
                       color: AppColors.primary,
                     ),
@@ -97,7 +98,11 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       child: ElevatedButton(
                         onPressed: vm.isBusy ? null : () => _submit(vm),
                         child: vm.isBusy
-                            ? const SizedBox(height: 16, width: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                            ? const SizedBox(
+                                height: 16,
+                                width: 16,
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2))
                             : const Text('Send code'),
                       ),
                     ),
@@ -117,6 +122,24 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                         decoration: TextDecoration.underline,
                       ),
                     ),
+                  ),
+                  // Error message
+                  Consumer<ForgotPasswordViewModel>(
+                    builder: (context, vm, _) {
+                      if (vm.error != null) {
+                        return Padding(
+                          padding: const EdgeInsets.only(top: 16),
+                          child: Text(
+                            vm.error!,
+                            style: AppTextStyles.labelS(context).copyWith(
+                              color: Colors.red,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                        );
+                      }
+                      return const SizedBox.shrink();
+                    },
                   ),
                 ],
               ),
