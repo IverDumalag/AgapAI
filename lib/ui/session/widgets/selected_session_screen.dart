@@ -106,7 +106,6 @@ class _SelectedSessionBodyState extends State<_SelectedSessionBody>
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<SelectedSessionViewModel>();
-    final screenHeight = MediaQuery.of(context).size.height;
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -167,8 +166,9 @@ class _SelectedSessionBodyState extends State<_SelectedSessionBody>
                   opacity: _fadeAnimation,
                   child: Column(
                     children: [
+                      // Scrollable content area
                       Expanded(
-                        child: SingleChildScrollView(
+                        child: Padding(
                           padding: EdgeInsets.fromLTRB(35, 10, 35, 0),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -272,95 +272,104 @@ class _SelectedSessionBodyState extends State<_SelectedSessionBody>
                               ),
                               const SizedBox(height: 24),
                               
-                              // Content Section with TTS
-                              AnimatedContainer(
-                                duration: const Duration(milliseconds: 300),
-                                padding: const EdgeInsets.all(20),
-                                decoration: BoxDecoration(
-                                  color: AppColors.surfaceVariant,
-                                  borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(
-                                    color: vm.ttsPlaying 
-                                        ? AppColors.primary.withOpacity(0.3)
-                                        : Colors.transparent,
-                                    width: 1.5,
-                                  ),
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    // TTS Button
-                                    Material(
-                                      color: Colors.transparent,
-                                      child: InkWell(
-                                        borderRadius: BorderRadius.circular(24),
-                                        onTap: vm.toggleTts,
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            AnimatedContainer(
-                                              duration: const Duration(milliseconds: 200),
-                                              decoration: BoxDecoration(
-                                                color: vm.ttsPlaying
-                                                    ? AppColors.primary
-                                                    : AppColors.primary.withOpacity(0.12),
-                                                shape: BoxShape.circle,
-                                              ),
-                                              padding: const EdgeInsets.all(8),
-                                              child: Icon(
-                                                vm.ttsPlaying ? Icons.stop : Icons.volume_up,
-                                                color: vm.ttsPlaying 
-                                                    ? Colors.white 
-                                                    : AppColors.primary,
-                                                size: 20,
-                                              ),
-                                            ),
-                                            const SizedBox(width: 10),
-                                            Text(
-                                              vm.ttsPlaying 
-                                                  ? 'Stop Listening' 
-                                                  : 'Listen to Summary',
-                                              style: AppTextStyles.labelM(context).copyWith(
-                                                color: AppColors.primary,
-                                                fontWeight: FontWeight.w500,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
+                              // Content Section with TTS - This will fill remaining space
+                              Expanded(
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 300),
+                                  padding: const EdgeInsets.all(20),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.surfaceVariant,
+                                    borderRadius: BorderRadius.circular(16),
+                                    border: Border.all(
+                                      color: vm.ttsPlaying
+                                          ? AppColors.primary.withOpacity(0.3)
+                                          : Colors.transparent,
+                                      width: 1.5,
                                     ),
-                                    const SizedBox(height: 16),
-                                    
-                                    // Summarized Text label
-                                    Row(
-                                      children: [
-                                        Icon(
-                                          Icons.article_outlined,
-                                          size: 18,
-                                          color: AppColors.textDark.withOpacity(0.7),
-                                        ),
-                                        const SizedBox(width: 6),
-                                        Text(
-                                          'Summarized Text',
-                                          style: AppTextStyles.titleS(context).copyWith(
-                                            color: AppColors.textDark,
-                                            fontWeight: FontWeight.w600,
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      // TTS Button Row
+                                      Material(
+                                        color: Colors.transparent,
+                                        child: InkWell(
+                                          borderRadius: BorderRadius.circular(24),
+                                          onTap: vm.toggleTts,
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              AnimatedContainer(
+                                                duration: const Duration(milliseconds: 200),
+                                                decoration: BoxDecoration(
+                                                  color: vm.ttsPlaying
+                                                      ? AppColors.primary
+                                                      : AppColors.primary.withOpacity(0.12),
+                                                  shape: BoxShape.circle,
+                                                ),
+                                                padding: const EdgeInsets.all(8),
+                                                child: Icon(
+                                                  vm.ttsPlaying ? Icons.stop : Icons.volume_up,
+                                                  color: vm.ttsPlaying
+                                                      ? Colors.white
+                                                      : AppColors.primary,
+                                                  size: 20,
+                                                ),
+                                              ),
+                                              const SizedBox(width: 10),
+                                              Text(
+                                                vm.ttsPlaying
+                                                    ? 'Stop Listening'
+                                                    : 'Listen to Summary',
+                                                style: AppTextStyles.labelM(context).copyWith(
+                                                  color: AppColors.primary,
+                                                  fontWeight: FontWeight.w500,
+                                                ),
+                                              ),
+                                            ],
                                           ),
                                         ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 12),
-                                    
-                                    // Content Text
-                                    AnimatedDefaultTextStyle(
-                                      duration: const Duration(milliseconds: 200),
-                                      style: AppTextStyles.bodyM(context).copyWith(
-                                        color: AppColors.textDark,
-                                        height: 1.5,
                                       ),
-                                      child: Text(vm.content),
-                                    ),
-                                  ],
+                                      const SizedBox(height: 16),
+                                
+                                      // Summarized Text label
+                                      Row(
+                                        children: [
+                                          Icon(
+                                            Icons.article_outlined,
+                                            size: 18,
+                                            color: AppColors.textDark.withOpacity(0.7),
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            'Summarized Text',
+                                            style: AppTextStyles.titleS(context).copyWith(
+                                              color: AppColors.textDark,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 12),
+                                
+                                      // Scrollable summarized text - This will fill remaining space
+                                      Expanded(
+                                        child: Scrollbar(
+                                          thumbVisibility: true,
+                                          child: SingleChildScrollView(
+                                            child: AnimatedDefaultTextStyle(
+                                              duration: const Duration(milliseconds: 200),
+                                              style: AppTextStyles.bodyM(context).copyWith(
+                                                color: AppColors.textDark,
+                                                height: 1.5,
+                                              ),
+                                              child: Text(vm.content),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                               const SizedBox(height: 32),
@@ -377,72 +386,72 @@ class _SelectedSessionBodyState extends State<_SelectedSessionBody>
                           child: Column(
                             children: [
                               // Audio Player Controls
-                                Column(
-                                  children: [
-                                    // Progress Bar
-                                    SliderTheme(
-                                      data: SliderTheme.of(context).copyWith(
-                                        trackHeight: 4,
-                                        thumbShape: const RoundSliderThumbShape(
-                                          enabledThumbRadius: 6,
-                                        ),
-                                        overlayShape: const RoundSliderOverlayShape(
-                                          overlayRadius: 8,
-                                        ),
+                              Column(
+                                children: [
+                                  // Progress Bar
+                                  SliderTheme(
+                                    data: SliderTheme.of(context).copyWith(
+                                      trackHeight: 4,
+                                      thumbShape: const RoundSliderThumbShape(
+                                        enabledThumbRadius: 6,
                                       ),
-                                      child: Slider(
-                                        value: vm.audioProgress,
-                                        onChanged: (v) => vm.seekAudio(v),
-                                        activeColor: AppColors.primary,
-                                        inactiveColor: AppColors.gray.withOpacity(0.2),
+                                      overlayShape: const RoundSliderOverlayShape(
+                                        overlayRadius: 8,
                                       ),
                                     ),
-                                    
-                                    // Time Labels
-                                    Padding(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                                      child: Row(
-                                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                        children: [
-                                          Text(
-                                            vm.audioPositionText,
-                                            style: AppTextStyles.labelS(context).copyWith(
-                                              color: AppColors.gray,
-                                              fontWeight: FontWeight.w500,
-                                            ),
-                                          ),
-                                          Text(
-                                            vm.audioDurationText,
-                                            style: AppTextStyles.labelS(context).copyWith(
-                                              color: AppColors.gray,
-                                              fontWeight: FontWeight.w500,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
+                                    child: Slider(
+                                      value: vm.audioProgress,
+                                      onChanged: (v) => vm.seekAudio(v),
+                                      activeColor: AppColors.primary,
+                                      inactiveColor: AppColors.gray.withOpacity(0.2),
                                     ),
-                                    
-                                    const SizedBox(height: 20),
-                                    
-                                    // Playback Controls
-                                    Row(
-                                      mainAxisAlignment: MainAxisAlignment.center,
+                                  ),
+                                  
+                                  // Time Labels
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                                    child: Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                       children: [
-                                        _buildControlButton(
-                                          icon: Icons.replay_10,
-                                          onPressed: () => _seekBackward(vm),
+                                        Text(
+                                          vm.audioPositionText,
+                                          style: AppTextStyles.labelS(context).copyWith(
+                                            color: AppColors.gray,
+                                            fontWeight: FontWeight.w500,
+                                          ),
                                         ),
-                                        const SizedBox(width: 24),
-                                        _buildPlayPauseButton(vm),
-                                        const SizedBox(width: 24),
-                                        _buildControlButton(
-                                          icon: Icons.forward_10,
-                                          onPressed: () => _seekForward(vm),
+                                        Text(
+                                          vm.audioDurationText,
+                                          style: AppTextStyles.labelS(context).copyWith(
+                                            color: AppColors.gray,
+                                            fontWeight: FontWeight.w500,
+                                          ),
                                         ),
                                       ],
                                     ),
-                                  ],
-                                ),
+                                  ),
+                                  
+                                  const SizedBox(height: 20),
+                                  
+                                  // Playback Controls
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      _buildControlButton(
+                                        icon: Icons.replay_10,
+                                        onPressed: () => _seekBackward(vm),
+                                      ),
+                                      const SizedBox(width: 24),
+                                      _buildPlayPauseButton(vm),
+                                      const SizedBox(width: 24),
+                                      _buildControlButton(
+                                        icon: Icons.forward_10,
+                                        onPressed: () => _seekForward(vm),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
                               
                               const SizedBox(height: 42),
                               
