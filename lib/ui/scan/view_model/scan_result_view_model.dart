@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
+import 'package:flutter_tts/flutter_tts.dart';
 import 'package:agapai/services/nlp_summary_service.dart';
 
 class ScanResultViewModel extends ChangeNotifier {
@@ -19,6 +20,12 @@ class ScanResultViewModel extends ChangeNotifier {
   String _summary = '';
   String get summary => _summary;
 
+  // TTS for summary
+  final FlutterTts _tts = FlutterTts();
+  bool _ttsInitialized = false;
+  bool _ttsPlaying = false;
+  bool get ttsPlaying => _ttsPlaying;
+
   ScanResultViewModel(this.image) {
     _process();
   }
@@ -30,11 +37,45 @@ class ScanResultViewModel extends ChangeNotifier {
   // Try remote NLP summary first; fallback to local
   final remote = await _nlp.summarize(_rawText);
   _summary = remote ?? _summarize(_rawText);
+      await _initTts();
     } catch (e) {
       _error = 'OCR failed';
     } finally {
       _loading = false;
       notifyListeners();
+    }
+  }
+
+  Future<void> _initTts() async {
+    try {
+      await _tts.setLanguage('en-US');
+      await _tts.setSpeechRate(0.48);
+      await _tts.setVolume(1.0);
+      await _tts.setPitch(1.0);
+      _tts.setStartHandler(() {
+        _ttsPlaying = true;
+        notifyListeners();
+      });
+      _tts.setCompletionHandler(() {
+        _ttsPlaying = false;
+        notifyListeners();
+      });
+      _tts.setCancelHandler(() {
+        _ttsPlaying = false;
+        notifyListeners();
+      });
+      _ttsInitialized = true;
+    } catch (_) {
+      // ignore init errors
+    }
+  }
+
+  Future<void> toggleTts() async {
+    if (!_ttsInitialized || _summary.isEmpty) return;
+    if (_ttsPlaying) {
+      await _tts.stop();
+    } else {
+      await _tts.speak(_summary);
     }
   }
 
@@ -85,6 +126,7 @@ class ScanResultViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _recognizer.close();
+  _tts.stop();
     super.dispose();
   }
 }

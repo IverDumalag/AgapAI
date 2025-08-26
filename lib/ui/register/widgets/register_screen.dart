@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
@@ -21,6 +22,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _confirmCtl = TextEditingController();
   bool _showPassword = false;
   bool _showConfirm = false;
+  bool _agree = false; // terms acceptance
+
+  // Inline legal modal removed; dedicated screens now handle full legal text.
 
   String? _validateUsername(String? value) {
     final v = value?.trim() ?? '';
@@ -227,7 +231,62 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       validator: _validateConfirm,
                       onChanged: vm.setConfirmPassword,
                     ),
-                    const SizedBox(height: 40),
+                    const SizedBox(height: 20),
+                    // Terms & Privacy checkbox (with validation via FormField)
+                    FormField<bool>(
+                      initialValue: _agree,
+                      validator: (v) => (v ?? false) ? null : 'You must agree before signing up',
+                      builder: (state) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Checkbox(
+                                  value: state.value ?? false,
+                                  onChanged: (val) {
+                                    setState(() {
+                                      _agree = val ?? false;
+                                      state.didChange(_agree);
+                                    });
+                                  },
+                                ),
+                                const SizedBox(width: 4),
+                                Expanded(
+                                  child: RichText(
+                                    text: TextSpan(
+                                      style: AppTextStyles.bodyM(context).copyWith(color: AppColors.textDark),
+                                      children: [
+                                        const TextSpan(text: 'I have read and agree to the '),
+                                        TextSpan(
+                                          text: 'Terms of Service',
+                                          style: const TextStyle(color: AppColors.primary, decoration: TextDecoration.underline, fontWeight: FontWeight.w600),
+                                          recognizer: TapGestureRecognizer()..onTap = () => context.push(AppRoutes.terms),
+                                        ),
+                                        const TextSpan(text: ' and '),
+                                        TextSpan(
+                                          text: 'Privacy Policy',
+                                          style: const TextStyle(color: AppColors.primary, decoration: TextDecoration.underline, fontWeight: FontWeight.w600),
+                                          recognizer: TapGestureRecognizer()..onTap = () => context.push(AppRoutes.privacy),
+                                        ),
+                                        const TextSpan(text: '.'),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            if (state.hasError)
+                              Padding(
+                                padding: const EdgeInsets.only(left: 12, top: 4),
+                                child: Text(state.errorText!, style: AppTextStyles.labelS(context).copyWith(color: Colors.red)),
+                              ),
+                          ],
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 28),
                                 
                     // Create account button
                     SizedBox(
