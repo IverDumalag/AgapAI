@@ -16,131 +16,153 @@ class ScanScreen extends StatefulWidget {
 
 class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
   CameraController? _controller;
-  Future<void>? _initFuture;
+  List<CameraDescription>? _cameras;
+  bool _isInitializing = true;
   bool _cameraError = false;
   bool _permissionDenied = false;
   bool _flashOn = false;
   bool _isCapturing = false;
-  bool _isPaused = false; // Track if camera is paused
+  bool _isDisposed = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _initCamera();
+    _initializeCamera();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (_isDisposed) return;
+    
     final CameraController? cameraController = _controller;
-
-    // App state changed before we got the chance to initialize
+    
     if (cameraController == null || !cameraController.value.isInitialized) {
       return;
     }
 
     if (state == AppLifecycleState.inactive) {
-      _pauseCamera();
-    } else if (state == AppLifecycleState.resumed && !_isPaused) {
-      _resumeCamera();
+      cameraController.pausePreview();
+    } else if (state == AppLifecycleState.resumed) {
+      _onNewCameraSelected(cameraController.description);
     }
   }
 
-  Future<void> _initCamera() async {
-    // Request permissions first
-    final camStatus = await Permission.camera.request();
+  Future<void> _initializeCamera() async {
+    if (_isDisposed) return;
     
-    if (!camStatus.isGranted) {
-      if (mounted) {
-        setState(() => _permissionDenied = true);
+    setState(() {
+      _isInitializing = true;
+      _cameraError = false;
+      _permissionDenied = false;
+    });
+
+    // Request camera permission
+    final status = await Permission.camera.request();
+    
+    if (!status.isGranted) {
+      if (mounted && !_isDisposed) {
+        setState(() {
+          _permissionDenied = true;
+          _isInitializing = false;
+        });
       }
       return;
     }
 
     try {
-      final cams = await availableCameras();
-      if (cams.isEmpty) {
-        if (mounted) {
-          setState(() => _cameraError = true);
+      // Get available cameras
+      _cameras = await availableCameras();
+      
+      if (_cameras == null || _cameras!.isEmpty) {
+        if (mounted && !_isDisposed) {
+          setState(() {
+            _cameraError = true;
+            _isInitializing = false;
+          });
         }
         return;
       }
 
-      final back = cams.firstWhere(
-        (c) => c.lensDirection == CameraLensDirection.back,
-        orElse: () => cams.first,
+      // Select back camera or first available
+      final camera = _cameras!.firstWhere(
+        (camera) => camera.lensDirection == CameraLensDirection.back,
+        orElse: () => _cameras!.first,
       );
 
-      _controller = CameraController(
-        back,
-        ResolutionPreset.medium,
-        enableAudio: false,
-        imageFormatGroup: ImageFormatGroup.jpeg,
-      );
-
-      _initFuture = _controller!.initialize().then((_) {
-        if (!mounted) return;
-        // Set initial flash mode
-        _controller?.setFlashMode(FlashMode.off);
-      }).catchError((e) {
-        if (mounted) {
-          setState(() => _cameraError = true);
-        }
-      });
-
-      if (mounted) {
-        setState(() {});
-      }
+      await _onNewCameraSelected(camera);
+      
     } catch (e) {
       print('Camera initialization error: $e');
-      if (mounted) {
-        setState(() => _cameraError = true);
+      if (mounted && !_isDisposed) {
+        setState(() {
+          _cameraError = true;
+          _isInitializing = false;
+        });
       }
     }
   }
 
-  Future<void> _pauseCamera() async {
-    if (_controller != null && _controller!.value.isInitialized) {
-      try {
-        await _controller!.pausePreview();
-        if (_flashOn) {
-          await _controller!.setFlashMode(FlashMode.off);
-        }
-        _isPaused = true;
-      } catch (e) {
-        print('Error pausing camera: $e');
+  Future<void> _onNewCameraSelected(CameraDescription cameraDescription) async {
+    if (_isDisposed) return;
+    
+    // Dispose existing controller
+    final previousCameraController = _controller;
+    if (previousCameraController != null) {
+      // Changing camera, so dispose previous controller
+      _controller = null;
+      await previousCameraController.dispose();
+    }
+
+    // Create new controller
+    final CameraController cameraController = CameraController(
+      cameraDescription,
+      ResolutionPreset.high,
+      enableAudio: false,
+      imageFormatGroup: ImageFormatGroup.jpeg,
+    );
+
+    _controller = cameraController;
+
+    // If the controller is disposed, don't proceed
+    if (_isDisposed) {
+      return;
+    }
+
+    try {
+      await cameraController.initialize();
+      await cameraController.setFlashMode(FlashMode.off);
+    } catch (e) {
+      print('Error initializing camera: $e');
+      if (mounted && !_isDisposed) {
+        setState(() {
+          _cameraError = true;
+          _isInitializing = false;
+        });
       }
+      return;
+    }
+
+    if (mounted && !_isDisposed) {
+      setState(() {
+        _isInitializing = false;
+      });
     }
   }
 
-  Future<void> _resumeCamera() async {
-    if (_controller != null && 
-        _controller!.value.isInitialized && 
-        _isPaused) {
-      try {
-        await _controller!.resumePreview();
-        if (_flashOn) {
-          await _controller!.setFlashMode(FlashMode.torch);
-        }
-        _isPaused = false;
-      } catch (e) {
-        print('Error resuming camera: $e');
-        // Try to reinitialize if resume fails
-        _initCamera();
-      }
-    }
+  @override
+  void dispose() {
+    _isDisposed = true;
+    WidgetsBinding.instance.removeObserver(this);
+    _disposeCamera();
+    super.dispose();
   }
 
   Future<void> _disposeCamera() async {
     final controller = _controller;
-    _controller = null;
-    
     if (controller != null) {
+      _controller = null;
       try {
-        // Turn off flash before disposing
-        if (_flashOn) {
-          await controller.setFlashMode(FlashMode.off);
-        }
         await controller.pausePreview();
         await controller.dispose();
       } catch (e) {
@@ -149,498 +171,312 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
     }
   }
 
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    _disposeCamera();
-    super.dispose();
-  }
-
   Future<void> _captureAndNavigate() async {
     if (_isCapturing || 
         _controller == null || 
-        !_controller!.value.isInitialized) return;
+        !_controller!.value.isInitialized ||
+        _isDisposed) return;
 
     setState(() => _isCapturing = true);
 
     try {
-      // Take the picture first
-      final file = await _controller!.takePicture();
+      final XFile file = await _controller!.takePicture();
       
-      if (!mounted) return;
-
-      // Pause camera before navigation to free resources
-      await _pauseCamera();
+      if (!mounted || _isDisposed) return;
 
       // Navigate to result screen
-      await Navigator.of(context).push(
+      final result = await Navigator.of(context).push(
         MaterialPageRoute(
           builder: (_) => ScanResultScreen(file: File(file.path)),
         ),
       );
 
-      // Resume camera when returning
-      if (mounted) {
+      // Re-initialize camera when returning
+      if (mounted && !_isDisposed) {
         setState(() => _isCapturing = false);
-        await _resumeCamera();
+        // Small delay to ensure smooth transition
+        await Future.delayed(const Duration(milliseconds: 300));
+        if (!_isDisposed && _controller != null) {
+          await _controller!.resumePreview();
+        }
       }
 
     } catch (e) {
       print('Capture error: $e');
-      if (mounted) {
+      if (mounted && !_isDisposed) {
         setState(() => _isCapturing = false);
-        _showErrorDialog('Failed to capture image. Please try again.');
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Failed to capture image')),
+        );
       }
     }
   }
 
-  Future<void> _pickAndNavigate(ImageSource source) async {
-    if (_isCapturing) return;
-
-    // Check permissions
-    if (Platform.isIOS) {
-      final photos = await Permission.photos.status;
-      if (!photos.isGranted) {
-        final res = await Permission.photos.request();
-        if (!res.isGranted) {
-          _showPermissionDialog('Photos permission required to pick images.');
-          return;
-        }
-      }
-    } else if (Platform.isAndroid) {
-      // For Android 13+ (API 33+), we need photo picker permission
-      final deviceInfo = await Permission.photos.status;
-      if (!deviceInfo.isGranted) {
-        final res = await Permission.photos.request();
-        if (!res.isGranted) {
-          _showPermissionDialog('Media permission required to pick images.');
-          return;
-        }
-      }
-    }
+  Future<void> _pickFromGallery() async {
+    if (_isCapturing || _isDisposed) return;
 
     setState(() => _isCapturing = true);
 
     try {
-      // Pause camera before opening picker to free resources
-      await _pauseCamera();
-
-      final picker = ImagePicker();
-      final picked = await picker.pickImage(
-        source: source,
-        maxWidth: 1920, // Limit image size to prevent memory issues
+      final ImagePicker picker = ImagePicker();
+      final XFile? image = await picker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1920,
         maxHeight: 1920,
         imageQuality: 90,
       );
-      
-      if (picked == null) {
+
+      if (image == null) {
         setState(() => _isCapturing = false);
-        await _resumeCamera();
         return;
       }
 
-      if (!mounted) return;
+      if (!mounted || _isDisposed) return;
 
       // Navigate to result screen
       await Navigator.of(context).push(
         MaterialPageRoute(
-          builder: (_) => ScanResultScreen(file: File(picked.path)),
+          builder: (_) => ScanResultScreen(file: File(image.path)),
         ),
       );
 
-      // Resume camera when returning
-      if (mounted) {
+      if (mounted && !_isDisposed) {
         setState(() => _isCapturing = false);
-        await _resumeCamera();
       }
 
     } catch (e) {
-      print('Pick image error: $e');
-      if (mounted) {
+      print('Gallery pick error: $e');
+      if (mounted && !_isDisposed) {
         setState(() => _isCapturing = false);
-        await _resumeCamera();
-        _showErrorDialog('Failed to pick image. Please try again.');
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Failed to pick image')),
+        );
       }
     }
   }
 
   Future<void> _toggleFlash() async {
-    if (_controller == null || 
-        !_controller!.value.isInitialized || 
-        _isPaused) return;
+    if (_controller == null || !_controller!.value.isInitialized || _isDisposed) {
+      return;
+    }
 
     try {
-      _flashOn = !_flashOn;
+      setState(() => _flashOn = !_flashOn);
       await _controller!.setFlashMode(_flashOn ? FlashMode.torch : FlashMode.off);
-      if (mounted) {
-        setState(() {});
-      }
     } catch (e) {
       print('Flash toggle error: $e');
-      // Flash toggle failed, revert state
-      if (mounted) {
-        setState(() => _flashOn = !_flashOn);
-      }
+      setState(() => _flashOn = !_flashOn); // Revert on error
     }
-  }
-
-  void _onViewFinderTap(TapDownDetails details, BoxConstraints constraints) {
-    if (_controller == null || 
-        !_controller!.value.isInitialized || 
-        _isPaused) return;
-
-    final offset = Offset(
-      details.localPosition.dx / constraints.maxWidth,
-      details.localPosition.dy / constraints.maxHeight,
-    );
-
-    try {
-      _controller!.setFocusPoint(offset);
-      _controller!.setExposurePoint(offset);
-    } catch (e) {
-      print('Focus/exposure error: $e');
-    }
-  }
-
-  void _showPermissionDialog(String message) {
-    if (!mounted) return;
-    
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => AlertDialog(
-        title: const Text('Permission Needed'),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () async {
-              Navigator.of(context).pop();
-              await openAppSettings();
-              // Try to reinitialize camera when returning from settings
-              if (mounted) {
-                _initCamera();
-              }
-            },
-            child: const Text('Open Settings'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showErrorDialog(String message) {
-    if (!mounted) return;
-    
-    showDialog(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Error'),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('OK'),
-          ),
-        ],
-      ),
-    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.black,
-      appBar: AppBar(
-        title: Row(
+    return WillPopScope(
+      onWillPop: () async {
+        await _disposeCamera();
+        return true;
+      },
+      child: Scaffold(
+        backgroundColor: Colors.black,
+        appBar: AppBar(
+          title: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: AppColors.primary.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(
+              'Step 1 of 4',
+              style: AppTextStyles.labelS(context).copyWith(
+                color: AppColors.primary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          centerTitle: true,
+          backgroundColor: Colors.black,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back_ios_new),
+            onPressed: () async {
+              await _disposeCamera();
+              if (mounted) {
+                Navigator.of(context).pop();
+              }
+            },
+          ),
+        ),
+        body: Stack(
+          children: [
+            // Camera preview or error states
+            if (_permissionDenied)
+              _buildPermissionDeniedWidget()
+            else if (_cameraError)
+              _buildCameraErrorWidget()
+            else if (_isInitializing)
+              const Center(child: CircularProgressIndicator(color: Colors.white))
+            else if (_controller != null && _controller!.value.isInitialized)
+              _buildCameraPreview()
+            else
+              const Center(child: CircularProgressIndicator(color: Colors.white)),
+
+            // Bottom controls
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: _buildBottomControls(),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCameraPreview() {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        CameraPreview(_controller!),
+        
+        // Scanning overlay
+        Container(
+          margin: const EdgeInsets.all(40),
+          decoration: BoxDecoration(
+            border: Border.all(
+              color: AppColors.primary.withOpacity(0.5),
+              width: 2,
+            ),
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+
+        // Flash button
+        Positioned(
+          top: 20,
+          right: 20,
+          child: IconButton(
+            style: IconButton.styleFrom(
+              backgroundColor: _flashOn ? AppColors.primary : Colors.black45,
+            ),
+            onPressed: _toggleFlash,
+            icon: Icon(
+              _flashOn ? Icons.flash_on : Icons.flash_off,
+              color: Colors.white,
+            ),
+          ),
+        ),
+
+        // Instructions
+        Positioned(
+          top: 100,
+          left: 20,
+          right: 20,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            decoration: BoxDecoration(
+              color: Colors.black54,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Text(
+              'Position text within the frame',
+              textAlign: TextAlign.center,
+              style: AppTextStyles.bodyM(context).copyWith(color: Colors.white),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPermissionDeniedWidget() {
+    return Container(
+      color: Colors.white,
+      child: Center(
+        child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: AppColors.primary.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(12),
+            const Icon(Icons.camera_alt_outlined, size: 64, color: Colors.grey),
+            const SizedBox(height: 16),
+            const Text('Camera permission required'),
+            const SizedBox(height: 24),
+            ElevatedButton(
+              onPressed: () => openAppSettings(),
+              child: const Text('Open Settings'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCameraErrorWidget() {
+    return Container(
+      color: Colors.white,
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.error_outline, size: 64, color: Colors.red),
+            const SizedBox(height: 16),
+            const Text('Camera error'),
+            const SizedBox(height: 24),
+            ElevatedButton(
+              onPressed: _initializeCamera,
+              child: const Text('Retry'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBottomControls() {
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.bottomCenter,
+          end: Alignment.topCenter,
+          colors: [
+            Colors.black.withOpacity(0.7),
+            Colors.transparent,
+          ],
+        ),
+      ),
+      child: SafeArea(
+        child: Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: (_isCapturing || _permissionDenied) ? null : _pickFromGallery,
+                icon: const Icon(Icons.photo_library),
+                label: const Text('Gallery'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.white,
+                  side: const BorderSide(color: Colors.white70),
+                  minimumSize: const Size.fromHeight(50),
+                ),
               ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.document_scanner, size: 16, color: AppColors.primary),
-                  const SizedBox(width: 4),
-                  Text(
-                    'Step 1 of 4',
-                    style: AppTextStyles.labelS(context).copyWith(
-                      color: AppColors.primary,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: ElevatedButton.icon(
+                onPressed: (_isCapturing || _permissionDenied || !(_controller?.value.isInitialized ?? false)) 
+                    ? null 
+                    : _captureAndNavigate,
+                icon: const Icon(Icons.camera_alt),
+                label: const Text('Scan'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size.fromHeight(50),
+                ),
               ),
             ),
           ],
         ),
-        centerTitle: true,
-        backgroundColor: Colors.black,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        surfaceTintColor: Colors.transparent,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new),
-          color: Colors.white,
-          onPressed: () async {
-            // Dispose camera before navigating back
-            await _disposeCamera();
-            if (mounted) {
-              Navigator.of(context).maybePop();
-            }
-          },
-        ),
-      ),
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (_permissionDenied)
-            Container(
-              color: Colors.white,
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 32),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.lock_outline, size: 64, color: Colors.grey.shade600),
-                      const SizedBox(height: 16),
-                      Text(
-                        'Camera permission denied',
-                        style: AppTextStyles.titleS(context).copyWith(
-                          color: AppColors.textDark,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Enable camera access in system settings to scan documents.',
-                        textAlign: TextAlign.center,
-                        style: AppTextStyles.bodyM(context).copyWith(
-                          color: AppColors.gray,
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      ElevatedButton.icon(
-                        onPressed: () async {
-                          await openAppSettings();
-                          // Try to reinitialize when returning
-                          if (mounted) {
-                            setState(() => _permissionDenied = false);
-                            _initCamera();
-                          }
-                        },
-                        icon: const Icon(Icons.settings),
-                        label: const Text('Open Settings'),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            )
-          else if (_cameraError)
-            Container(
-              color: Colors.white,
-              child: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.camera_alt_outlined, size: 64, color: Colors.red.shade300),
-                    const SizedBox(height: 16),
-                    Text(
-                      'Camera unavailable',
-                      style: AppTextStyles.titleS(context).copyWith(color: Colors.red),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Please check camera permissions and try again.',
-                      style: AppTextStyles.bodyM(context).copyWith(color: AppColors.gray),
-                    ),
-                    const SizedBox(height: 20),
-                    ElevatedButton.icon(
-                      onPressed: () {
-                        setState(() => _cameraError = false);
-                        _initCamera();
-                      },
-                      icon: const Icon(Icons.refresh),
-                      label: const Text('Retry'),
-                    ),
-                  ],
-                ),
-              ),
-            )
-          else if (_initFuture == null)
-            const Center(child: CircularProgressIndicator(color: Colors.white))
-          else
-            FutureBuilder(
-              future: _initFuture,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.done) {
-                  if (_controller != null && _controller!.value.isInitialized) {
-                    return LayoutBuilder(
-                      builder: (context, constraints) => GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTapDown: (d) => _onViewFinderTap(d, constraints),
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            CameraPreview(_controller!),
-                            
-                            // Scanning overlay
-                            Container(
-                              decoration: BoxDecoration(
-                                border: Border.all(
-                                  color: Colors.white.withOpacity(0.3),
-                                  width: 2,
-                                ),
-                              ),
-                              margin: const EdgeInsets.all(40),
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  border: Border.all(
-                                    color: AppColors.primary,
-                                    width: 2,
-                                  ),
-                                ),
-                                margin: const EdgeInsets.all(20),
-                              ),
-                            ),
-
-                            // Flash toggle
-                            Positioned(
-                              top: 20,
-                              right: 20,
-                              child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 200),
-                                child: IconButton(
-                                  style: IconButton.styleFrom(
-                                    backgroundColor: _flashOn 
-                                        ? AppColors.primary 
-                                        : Colors.black45,
-                                  ),
-                                  onPressed: _toggleFlash,
-                                  icon: Icon(
-                                    _flashOn ? Icons.flash_on : Icons.flash_off,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ),
-                            ),
-
-                            // Instructions
-                            Positioned(
-                              top: 100,
-                              left: 20,
-                              right: 20,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 8,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.black54,
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Text(
-                                  'Position text within the frame and tap Scan',
-                                  textAlign: TextAlign.center,
-                                  style: AppTextStyles.bodyM(context).copyWith(
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  }
-                }
-                return const Center(child: CircularProgressIndicator(color: Colors.white));
-              },
-            ),
-
-          // Bottom controls
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(24, 24, 24, 40),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.bottomCenter,
-                  end: Alignment.topCenter,
-                  colors: [
-                    Colors.black.withOpacity(0.7),
-                    Colors.black.withOpacity(0.0),
-                  ],
-                ),
-              ),
-              child: SafeArea(
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.white,
-                          side: const BorderSide(color: Colors.white70),
-                          backgroundColor: Colors.white.withOpacity(0.15),
-                          minimumSize: const Size.fromHeight(50),
-                        ),
-                        onPressed: (_permissionDenied || _isCapturing) 
-                            ? null 
-                            : () => _pickAndNavigate(ImageSource.gallery),
-                        icon: _isCapturing 
-                            ? const SizedBox(
-                                width: 16,
-                                height: 16,
-                                child: CircularProgressIndicator(
-                                  color: Colors.white,
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Icon(Icons.photo_library),
-                        label: Text(_isCapturing ? 'Loading...' : 'Gallery'),
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed: (_permissionDenied || _isCapturing) 
-                            ? null 
-                            : _captureAndNavigate,
-                        icon: _isCapturing 
-                            ? const SizedBox(
-                                width: 16,
-                                height: 16,
-                                child: CircularProgressIndicator(
-                                  color: Colors.white,
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Icon(Icons.camera_alt),
-                        label: Text(_isCapturing ? 'Capturing...' : 'Scan'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primary,
-                          foregroundColor: Colors.white,
-                          minimumSize: const Size.fromHeight(50),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }
