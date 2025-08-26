@@ -8,16 +8,14 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:audio_waveforms/audio_waveforms.dart';
 import 'dart:ui';
+import 'package:agapai/services/scan_data_service.dart'; // Add this import
 
 class ExplainScreen extends StatelessWidget {
   const ExplainScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider(
-      create: (_) => ExplainViewModel(),
-      child: const _ExplainBody(),
-    );
+    return const _ExplainBody();
   }
 }
 
@@ -32,6 +30,8 @@ class _ExplainBodyState extends State<_ExplainBody> with SingleTickerProviderSta
   late AnimationController _pulseController;
   late Animation<double> _pulseAnimation;
   bool _showSummary = false;
+  final ScanDataService _scanDataService = ScanDataService();
+  late String summaryText;
 
   @override
   void initState() {
@@ -43,6 +43,11 @@ class _ExplainBodyState extends State<_ExplainBody> with SingleTickerProviderSta
     _pulseAnimation = Tween<double>(begin: 1.0, end: 1.05).animate(
       CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut)
     );
+    
+    // Get summary from service
+    summaryText = _scanDataService.currentSummary;
+    print('[ExplainScreen] Retrieved summary from service: $summaryText');
+    print('[ExplainScreen] Summary length: ${summaryText.length}');
   }
 
   @override
@@ -110,6 +115,9 @@ class _ExplainBodyState extends State<_ExplainBody> with SingleTickerProviderSta
           // Main content
           Column(
             children: [
+              // Debug info at top - Remove in production
+
+              
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.all(24),
@@ -142,7 +150,8 @@ class _ExplainBodyState extends State<_ExplainBody> with SingleTickerProviderSta
                           return Transform.scale(
                             scale: vm.isRecording && !vm.isPaused ? _pulseAnimation.value : 1.0,
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                              padding: const EdgeInsets.symmetric(horizontal: 24,
+                              vertical: 16),
                               decoration: BoxDecoration(
                                 color: vm.isRecording && !vm.isPaused
                                     ? AppColors.primary.withOpacity(0.1)
@@ -244,7 +253,92 @@ class _ExplainBodyState extends State<_ExplainBody> with SingleTickerProviderSta
                     onPressed: vm.filePath != null && !vm.isRecording
                         ? () async {
                             HapticFeedback.lightImpact();
-                            _showAnalysisDialog(context, vm);
+                            
+                            print('[ExplainScreen] Analyze button pressed');
+                            print('[ExplainScreen] Summary text to send: "$summaryText"');
+                            print('[ExplainScreen] Audio file path: ${vm.filePath}');
+                            
+                            if (summaryText.isEmpty) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('No summary text available. Please go back and scan a document.'),
+                                  backgroundColor: Colors.red,
+                                  duration: Duration(seconds: 3),
+                                ),
+                              );
+                              return;
+                            }
+                            
+                            showDialog(
+                              context: context,
+                              barrierDismissible: false,
+                              builder: (context) => AlertDialog(
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                                content: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const CircularProgressIndicator(color: AppColors.primary),
+                                    const SizedBox(height: 16),
+                                    Text(
+                                      'Analyzing your explanation...',
+                                      style: AppTextStyles.bodyM(context).copyWith(
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                            
+                            try {
+                              final result = await vm.analyzeRecordingWithApi(summaryText: summaryText);
+                              print('[ExplainScreen] API Response: $result');
+                              
+                              if (!context.mounted) return;
+                              Navigator.pop(context); // Close loading dialog
+                              
+                              // Show result dialog
+                              showDialog(
+                                context: context,
+                                builder: (_) => AlertDialog(
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                                  title: Text(
+                                    result['status'] == 'success' ? 'Analysis Complete' : 'Error',
+                                    style: AppTextStyles.titleS(context).copyWith(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  content: SingleChildScrollView(
+                                    child: Text(
+                                      result['status'] == 'success'
+                                          ? result['data'].toString()
+                                          : 'Error: ${result['code'] ?? result['message'] ?? "Unknown error"}',
+                                      style: AppTextStyles.bodyM(context),
+                                    ),
+                                  ),
+                                  actions: [
+                                    TextButton(
+                                      onPressed: () => Navigator.pop(context),
+                                      child: Text(
+                                        'OK',
+                                        style: TextStyle(color: AppColors.primary),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            } catch (e) {
+                              print('[ExplainScreen] Error: $e');
+                              if (!context.mounted) return;
+                              Navigator.pop(context); // Close loading dialog
+                              
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text('Error analyzing recording: $e'),
+                                  backgroundColor: Colors.red,
+                                ),
+                              );
+                            }
                           }
                         : null,
                     icon: const Icon(Icons.insights, size: 20),
@@ -293,7 +387,7 @@ class _ExplainBodyState extends State<_ExplainBody> with SingleTickerProviderSta
                       children: [
                         Row(
                           children: [
-                            Icon(Icons.article, color: AppColors.primary, size: 24),
+                            const Icon(Icons.article, color: AppColors.primary, size: 24),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
@@ -319,10 +413,55 @@ class _ExplainBodyState extends State<_ExplainBody> with SingleTickerProviderSta
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                _buildSummaryPoint('Key Concept 1', 'Brief explanation of the first main concept you should cover'),
-                                _buildSummaryPoint('Key Concept 2', 'Brief explanation of the second main concept you should cover'),
-                                _buildSummaryPoint('Key Concept 3', 'Brief explanation of the third main concept you should cover'),
-                                const SizedBox(height: 16),
+                                if (summaryText.isNotEmpty) ...[
+                                  Text(
+                                    'Summary to explain:',
+                                    style: AppTextStyles.bodyM(context).copyWith(
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.textDark,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Container(
+                                    padding: const EdgeInsets.all(12),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.gray.withOpacity(0.1),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Text(
+                                      summaryText,
+                                      style: AppTextStyles.bodyS(context).copyWith(
+                                        color: AppColors.textDark,
+                                        height: 1.5,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 16),
+                                ] else ...[
+                                  Container(
+                                    padding: const EdgeInsets.all(12),
+                                    decoration: BoxDecoration(
+                                      color: Colors.orange.withOpacity(0.1),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Icon(Icons.warning_amber_rounded, 
+                                             color: Colors.orange.shade700, size: 20),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            'No summary available. Please scan a document first.',
+                                            style: AppTextStyles.bodyS(context).copyWith(
+                                              color: Colors.orange.shade700,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(height: 16),
+                                ],
                                 Container(
                                   padding: const EdgeInsets.all(12),
                                   decoration: BoxDecoration(
@@ -331,7 +470,7 @@ class _ExplainBodyState extends State<_ExplainBody> with SingleTickerProviderSta
                                   ),
                                   child: Row(
                                     children: [
-                                      Icon(Icons.tips_and_updates, 
+                                      const Icon(Icons.tips_and_updates, 
                                            color: AppColors.primary, size: 16),
                                       const SizedBox(width: 8),
                                       Expanded(
@@ -356,32 +495,6 @@ class _ExplainBodyState extends State<_ExplainBody> with SingleTickerProviderSta
                 ),
               ),
             ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSummaryPoint(String title, String description) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: AppTextStyles.bodyM(context).copyWith(
-              fontWeight: FontWeight.w600,
-              color: AppColors.textDark,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            description,
-            style: AppTextStyles.bodyS(context).copyWith(
-              color: AppColors.gray,
-              height: 1.4,
-            ),
-          ),
         ],
       ),
     );
@@ -482,7 +595,7 @@ class _ExplainBodyState extends State<_ExplainBody> with SingleTickerProviderSta
                 backgroundColor: Colors.red.shade50,
                 foregroundColor: Colors.red.shade700,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(12),
                 ),
               ),
             ),
@@ -540,40 +653,6 @@ class _ExplainBodyState extends State<_ExplainBody> with SingleTickerProviderSta
     }
 
     return const SizedBox.shrink();
-  }
-
-  void _showAnalysisDialog(BuildContext context, ExplainViewModel vm) {
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            CircularProgressIndicator(color: AppColors.primary),
-            const SizedBox(height: 16),
-            Text(
-              'Analyzing your explanation...',
-              style: AppTextStyles.bodyM(context).copyWith(
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-
-    vm.analyzeRecording().then((feedback) {
-      Navigator.pop(context);
-      if (mounted) {
-        Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => FeedbackScreen(feedback: feedback),
-          ),
-        );
-      }
-    });
   }
 
   String _formatDuration(Duration duration) {
