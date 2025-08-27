@@ -5,6 +5,7 @@ import 'package:agapai/ui/core/themes/text_styles.dart';
 import 'package:agapai/ui/core/themes/colors.dart';
 import 'package:agapai/routing/routes.dart';
 import 'package:agapai/ui/forgot_password/view_model/forgot_password_view_model.dart';
+import 'package:agapai/ui/core/widgets/success_dialog.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
@@ -38,8 +39,18 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     await vm.sendReset(_emailCtl.text.trim());
     if (!mounted) return;
     if (vm.sent) {
-      // Navigate to code entry screen with email
-      context.go(AppRoutes.resetPasswordCode, extra: _emailCtl.text.trim());
+      // Show success dialog with option to continue
+      await SuccessDialog.show(
+        context,
+        title: 'Code Sent!',
+        message:
+            'We\'ve sent a 6-digit verification code to ${_emailCtl.text.trim()}. Please check your email.',
+        icon: Icons.mark_email_read,
+        onOk: () {
+          // Navigate to code entry screen with email
+          context.go(AppRoutes.resetPasswordCode, extra: _emailCtl.text.trim());
+        },
+      );
     }
   }
 

@@ -180,7 +180,7 @@ class AuthService {
         UserAttributes(password: newPassword),
       );
     } catch (e) {
-      throw Exception('Failed to update password: $e');
+      throw Exception('Failed to update password');
     }
   }
 
