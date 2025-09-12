@@ -24,6 +24,11 @@ class RecentSessions extends StatelessWidget {
           durationSeconds: it.sessionLength,
           rating: it.sessionRating,
           donutSize: 60,
+          description: it.description,
+          isBookmarked: i == 0, // Make first item bookmarked for demo
+          onBookmarkTap: () {
+            // TODO: Handle bookmark toggle
+          },
           onTap: () => context.push('/session/${it.id}'),
         );
       },
