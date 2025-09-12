@@ -26,6 +26,9 @@ class AppRoutes {
 	// Session detail
 	static const String sessionDetail = '/session/:id';
 
+	// Category detail
+	static const String categoryDetail = '/category/:categoryName';
+
 	// Explain (Test My Understanding)
 	static const String explain = '/explain';
 

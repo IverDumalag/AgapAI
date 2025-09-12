@@ -28,6 +28,8 @@ import 'package:agapai/ui/explain/widgets/explain_screen.dart';
 import 'package:agapai/ui/explain/view_model/explain_view_model.dart';
 import 'package:agapai/ui/legal/widgets/terms_of_service_screen.dart';
 import 'package:agapai/ui/legal/widgets/privacy_policy_screen.dart';
+import 'package:agapai/ui/category/widgets/category_details_screen.dart';
+import 'package:agapai/ui/category/view_model/category_view_model.dart';
 
 // ViewModels
 import 'package:agapai/ui/landing_screen/view_model/landing_view_model.dart';
@@ -149,6 +151,23 @@ final goRouter = GoRouter(
                   child: const HomeTabScreen(),
                 ),
               ),
+              routes: [
+                // Category details as a sub-route of home
+                GoRoute(
+                  path: 'category/:categoryId',
+                  builder: (context, state) {
+                    final categoryId = state.pathParameters['categoryId'] ?? '';
+                    final categoryName = Uri.decodeComponent(state.uri.queryParameters['name'] ?? '');
+                    return ChangeNotifierProvider(
+                      create: (_) => CategoryViewModel(categoryId, categoryName),
+                      child: CategoryDetailsScreen(
+                        categoryId: categoryId,
+                        categoryName: categoryName,
+                      ),
+                    );
+                  },
+                ),
+              ],
             ),
           ],
         ),

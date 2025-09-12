@@ -37,23 +37,41 @@ class ProfileHeader extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Hello,',
-                  style: AppTextStyles.bodyM(context)
-                      .copyWith(color: AppColors.textDark)),
+              Text(
+                'Hello,',
+                style: AppTextStyles.bodyM(context).copyWith(
+                  color: AppColors.textDark,
+                  fontSize: 16,
+                ),
+              ),
               Text(
                 '${homeVM.firstName.isNotEmpty ? homeVM.firstName : username}!',
                 style: AppTextStyles.titleL(context).copyWith(
-                  color: AppColors.primary,
+                  color: AppColors.textDark,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 20,
                 ),
               ),
             ],
           ),
         ),
-        IconButton(
-          icon: const Icon(Icons.notifications,
-              size: 24, color: AppColors.primary),
-          onPressed: onBellTap,
-          tooltip: 'Notifications',
+        Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: AppColors.surfaceVariant,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: IconButton(
+            icon: const Icon(
+              Icons.notifications_outlined,
+              size: 20,
+              color: AppColors.textDark,
+            ),
+            onPressed: onBellTap,
+            tooltip: 'Notifications',
+            padding: EdgeInsets.zero,
+          ),
         ),
       ],
     );
