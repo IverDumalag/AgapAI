@@ -3,14 +3,10 @@ import 'routing/router.dart';
 import 'ui/core/themes/theme.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
-
+import 'services/init_service.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await dotenv.load(fileName: ".env");
-  final supabaseUrl = dotenv.env['SUPABASE_URL']!;
-  final supabaseKey = dotenv.env['SUPABASE_KEY']!;
-  print('Supabase URL: $supabaseUrl');
-  await Supabase.initialize(url: supabaseUrl, anonKey: supabaseKey);
+  await initializeAppServices();
   runApp(const MyApp());
 }
 
