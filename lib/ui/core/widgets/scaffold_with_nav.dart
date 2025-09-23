@@ -5,7 +5,8 @@ import 'package:agapai/ui/core/themes/colors.dart';
 class ScaffoldWithNestedNavigation extends StatelessWidget {
   final StatefulNavigationShell navigationShell;
 
-  const ScaffoldWithNestedNavigation({super.key, required this.navigationShell});
+  const ScaffoldWithNestedNavigation(
+      {super.key, required this.navigationShell});
 
   // Explicit bottom navigation bar height (excluding safe area bottom padding)
   static const double _bottomNavBarHeight = 75;
@@ -15,12 +16,30 @@ class ScaffoldWithNestedNavigation extends StatelessWidget {
     return Scaffold(
       body: navigationShell,
       floatingActionButton: navigationShell.currentIndex != 4
-          ? FloatingActionButton(
-              backgroundColor: AppColors.primary,
-              onPressed: () {
-                context.push('/scan');
-              },
-              child: const Icon(Icons.document_scanner, color: Colors.white),
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Plus button for session management
+                FloatingActionButton(
+                  heroTag: "session_management",
+                  backgroundColor: AppColors.primary,
+                  onPressed: () {
+                    context.push('/session-management');
+                  },
+                  child: const Icon(Icons.add, color: Colors.white),
+                ),
+                const SizedBox(height: 16),
+                // Scan button
+                FloatingActionButton(
+                  heroTag: "scan",
+                  backgroundColor: AppColors.primary,
+                  onPressed: () {
+                    context.push('/scan');
+                  },
+                  child:
+                      const Icon(Icons.document_scanner, color: Colors.white),
+                ),
+              ],
             )
           : null,
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
@@ -29,9 +48,11 @@ class ScaffoldWithNestedNavigation extends StatelessWidget {
         child: Container(
           decoration: BoxDecoration(
             border: Border(
-              top: BorderSide(color: AppColors.gray.withOpacity(0.25), width: 1),
+              top:
+                  BorderSide(color: AppColors.gray.withOpacity(0.25), width: 1),
             ),
-            color: Theme.of(context).bottomNavigationBarTheme.backgroundColor ?? Theme.of(context).colorScheme.surface,
+            color: Theme.of(context).bottomNavigationBarTheme.backgroundColor ??
+                Theme.of(context).colorScheme.surface,
           ),
           child: SizedBox(
             height: _bottomNavBarHeight,

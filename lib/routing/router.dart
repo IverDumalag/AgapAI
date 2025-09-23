@@ -28,6 +28,12 @@ import 'package:agapai/ui/scan/view_model/scan_view_model.dart';
 import 'package:agapai/ui/session/widgets/selected_session_screen.dart';
 import 'package:agapai/ui/explain/widgets/explain_screen.dart';
 import 'package:agapai/ui/explain/view_model/explain_view_model.dart';
+import 'package:agapai/ui/session_management/widgets/session_management_screen.dart';
+import 'package:agapai/ui/session_management/widgets/session_create_screen.dart';
+import 'package:agapai/ui/session_management/widgets/session_edit_screen.dart';
+import 'package:agapai/ui/session_management/view_model/session_management_view_model.dart';
+import 'package:agapai/ui/session_management/view_model/session_create_view_model.dart';
+import 'package:agapai/ui/session_management/view_model/session_edit_view_model.dart';
 import 'package:agapai/ui/legal/widgets/terms_of_service_screen.dart';
 import 'package:agapai/ui/legal/widgets/privacy_policy_screen.dart';
 import 'package:agapai/ui/category/widgets/category_details_screen.dart';
@@ -190,11 +196,7 @@ final goRouter = GoRouter(
               path: AppRoutes.home,
               pageBuilder: (context, state) => NoTransitionPage(
                 child: ChangeNotifierProvider(
-                  create: (_) {
-                    final vm = HomeTabViewModel(AuthService());
-                    vm.loadUserProfile();
-                    return vm;
-                  },
+                  create: (_) => HomeTabViewModel(AuthService()),
                   child: const HomeTabScreen(),
                 ),
               ),
@@ -289,6 +291,31 @@ final goRouter = GoRouter(
         create: (_) => ScanViewModel(),
         child: const ScanScreen(),
       ),
+    ),
+    // Session Management routes
+    GoRoute(
+      path: AppRoutes.sessionManagement,
+      builder: (context, state) => ChangeNotifierProvider(
+        create: (_) => SessionManagementViewModel(),
+        child: const SessionManagementScreen(),
+      ),
+    ),
+    GoRoute(
+      path: AppRoutes.sessionCreate,
+      builder: (context, state) => ChangeNotifierProvider(
+        create: (_) => SessionCreateViewModel(),
+        child: const SessionCreateScreen(),
+      ),
+    ),
+    GoRoute(
+      path: AppRoutes.sessionEdit,
+      builder: (context, state) {
+        final id = state.pathParameters['id'] ?? '0';
+        return ChangeNotifierProvider(
+          create: (_) => SessionEditViewModel(int.tryParse(id) ?? 0),
+          child: const SessionEditScreen(),
+        );
+      },
     ),
     // Session detail
     GoRoute(
