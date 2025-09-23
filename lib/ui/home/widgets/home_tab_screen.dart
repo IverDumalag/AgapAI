@@ -32,7 +32,7 @@ class _HomeTabScreenState extends State<HomeTabScreen> {
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
-        toolbarHeight: 70, 
+        toolbarHeight: 70,
         title: ProfileHeader(
           username: vm.firstName.isNotEmpty ? vm.firstName : vm.username,
           avatarUrl: vm.avatarUrl,
@@ -89,7 +89,6 @@ class _HomeTabScreenState extends State<HomeTabScreen> {
                     ),
                   ),
                   const SizedBox(width: 5),
-                  
                   Image.asset(
                     'assets/images/image_question.png',
                     width: 120,
@@ -160,28 +159,39 @@ class _HomeTabScreenState extends State<HomeTabScreen> {
   }
 
   Widget _buildCategoriesGrid() {
-    final categories = [
-      CategoryData('Chemistry', Icons.science, const Color(0xFF4285F4), 15),
-      CategoryData('Biology', Icons.biotech, const Color(0xFF4CAF50), 12),
-      CategoryData('English', Icons.menu_book, const Color(0xFFFF6B35), 8),
-      CategoryData('History', Icons.account_balance, const Color(0xFFE91E63), 10),
-      CategoryData('Technology', Icons.computer, const Color(0xFF00BCD4), 7),
-      CategoryData('Laws', Icons.gavel, const Color(0xFF9C27B0), 11),
-    ];
+    final vm = context.watch<HomeTabViewModel>();
+
+    if (vm.categoriesLoading) {
+      return const SizedBox(
+        height: 100,
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    if (vm.categories.isEmpty) {
+      return const SizedBox(
+        height: 100,
+        child: Center(
+          child: Text('No categories available'),
+        ),
+      );
+    }
 
     return SizedBox(
       height: 100,
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
-        itemCount: categories.length,
+        itemCount: vm.categories.length,
         itemBuilder: (context, index) {
-          final category = categories[index];
+          final category = vm.categories[index];
           return Padding(
-            padding: EdgeInsets.only(right: index == categories.length - 1 ? 0 : 16),
+            padding: EdgeInsets.only(
+                right: index == vm.categories.length - 1 ? 0 : 16),
             child: GestureDetector(
               onTap: () {
                 final categoryId = category.name.toLowerCase();
-                context.push('/home/category/$categoryId?name=${Uri.encodeComponent(category.name)}');
+                context.push(
+                    '/home/category/$categoryId?name=${Uri.encodeComponent(category.name)}');
               },
               child: Column(
                 children: [
@@ -222,5 +232,3 @@ class _HomeTabScreenState extends State<HomeTabScreen> {
     );
   }
 }
-
-

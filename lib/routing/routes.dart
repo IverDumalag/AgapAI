@@ -31,6 +31,11 @@ class AppRoutes {
   // Session detail
   static const String sessionDetail = '/session/:id';
 
+  // Session Management CRUD
+  static const String sessionManagement = '/session-management';
+  static const String sessionCreate = '/session-management/create';
+  static const String sessionEdit = '/session-management/edit/:id';
+
   // Category detail
   static const String categoryDetail = '/category/:categoryName';
 
