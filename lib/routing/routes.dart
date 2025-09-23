@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 
 // Route paths
 class AppRoutes {
-  static const String login = '/';
+  static const String splash = '/';
+  static const String login = '/login';
   static const String landing = '/landing';
   static const String register = '/register';
   static const String forgotPassword = '/forgot-password';
@@ -27,18 +28,18 @@ class AppRoutes {
   // Scan
   static const String scan = '/scan';
 
-	// Session detail
-	static const String sessionDetail = '/session/:id';
+  // Session detail
+  static const String sessionDetail = '/session/:id';
 
-	// Category detail
-	static const String categoryDetail = '/category/:categoryName';
+  // Category detail
+  static const String categoryDetail = '/category/:categoryName';
 
-	// Explain (Test My Understanding)
-	static const String explain = '/explain';
+  // Explain (Test My Understanding)
+  static const String explain = '/explain';
 
-	// Legal
-	static const String terms = '/legal/terms';
-	static const String privacy = '/legal/privacy';
+  // Legal
+  static const String terms = '/legal/terms';
+  static const String privacy = '/legal/privacy';
 }
 
 // Navigation keys

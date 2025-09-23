@@ -26,7 +26,8 @@ class _ExplainBody extends StatefulWidget {
   State<_ExplainBody> createState() => _ExplainBodyState();
 }
 
-class _ExplainBodyState extends State<_ExplainBody> with SingleTickerProviderStateMixin {
+class _ExplainBodyState extends State<_ExplainBody>
+    with SingleTickerProviderStateMixin {
   late AnimationController _pulseController;
   late Animation<double> _pulseAnimation;
   bool _showSummary = false;
@@ -41,9 +42,8 @@ class _ExplainBodyState extends State<_ExplainBody> with SingleTickerProviderSta
       vsync: this,
     );
     _pulseAnimation = Tween<double>(begin: 1.0, end: 1.05).animate(
-      CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut)
-    );
-    
+        CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut));
+
     // Get summary from service
     summaryText = _scanDataService.currentSummary;
     print('[ExplainScreen] Retrieved summary from service: $summaryText');
@@ -117,7 +117,6 @@ class _ExplainBodyState extends State<_ExplainBody> with SingleTickerProviderSta
             children: [
               // Debug info at top - Remove in production
 
-              
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.all(24),
@@ -142,16 +141,18 @@ class _ExplainBodyState extends State<_ExplainBody> with SingleTickerProviderSta
                         textAlign: TextAlign.center,
                       ),
                       const SizedBox(height: 40),
-                      
+
                       // Timer with recording indicator
                       AnimatedBuilder(
                         animation: _pulseAnimation,
                         builder: (context, child) {
                           return Transform.scale(
-                            scale: vm.isRecording && !vm.isPaused ? _pulseAnimation.value : 1.0,
+                            scale: vm.isRecording && !vm.isPaused
+                                ? _pulseAnimation.value
+                                : 1.0,
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 24,
-                              vertical: 16),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 24, vertical: 16),
                               decoration: BoxDecoration(
                                 color: vm.isRecording && !vm.isPaused
                                     ? AppColors.primary.withOpacity(0.1)
@@ -181,9 +182,11 @@ class _ExplainBodyState extends State<_ExplainBody> with SingleTickerProviderSta
                                   Text(
                                     durationStr,
                                     style: AppTextStyles.h6(context).copyWith(
-                                      fontFeatures: const [FontFeature.tabularFigures()],
-                                      color: vm.isRecording && !vm.isPaused 
-                                          ? AppColors.primary 
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures()
+                                      ],
+                                      color: vm.isRecording && !vm.isPaused
+                                          ? AppColors.primary
                                           : AppColors.textDark,
                                       fontWeight: FontWeight.w700,
                                       fontSize: 28,
@@ -195,20 +198,20 @@ class _ExplainBodyState extends State<_ExplainBody> with SingleTickerProviderSta
                           );
                         },
                       ),
-                      
+
                       const SizedBox(height: 32),
-                      
+
                       // Waveform
                       Container(
                         height: 80,
                         width: double.infinity,
                         decoration: BoxDecoration(
-                          color: vm.isRecording 
+                          color: vm.isRecording
                               ? AppColors.primary.withOpacity(0.05)
                               : AppColors.gray.withOpacity(0.1),
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(
-                            color: vm.isRecording 
+                            color: vm.isRecording
                                 ? AppColors.primary.withOpacity(0.3)
                                 : AppColors.gray.withOpacity(0.2),
                           ),
@@ -228,21 +231,21 @@ class _ExplainBodyState extends State<_ExplainBody> with SingleTickerProviderSta
                           ),
                         ),
                       ),
-                      
+
                       const SizedBox(height: 24),
-                      
+
                       // Status
                       _buildStatusText(vm),
-                      
+
                       const SizedBox(height: 32),
-                      
+
                       // Controls
                       _buildControls(vm),
                     ],
                   ),
                 ),
               ),
-              
+
               // Bottom button
               Container(
                 padding: const EdgeInsets.all(24),
@@ -253,35 +256,41 @@ class _ExplainBodyState extends State<_ExplainBody> with SingleTickerProviderSta
                     onPressed: vm.filePath != null && !vm.isRecording
                         ? () async {
                             HapticFeedback.lightImpact();
-                            
+
                             print('[ExplainScreen] Analyze button pressed');
-                            print('[ExplainScreen] Summary text to send: "$summaryText"');
-                            print('[ExplainScreen] Audio file path: ${vm.filePath}');
-                            
+                            print(
+                                '[ExplainScreen] Summary text to send: "$summaryText"');
+                            print(
+                                '[ExplainScreen] Audio file path: ${vm.filePath}');
+
                             if (summaryText.isEmpty) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(
-                                  content: Text('No summary text available. Please go back and scan a document.'),
+                                  content: Text(
+                                      'No summary text available. Please go back and scan a document.'),
                                   backgroundColor: Colors.red,
                                   duration: Duration(seconds: 3),
                                 ),
                               );
                               return;
                             }
-                            
+
                             showDialog(
                               context: context,
                               barrierDismissible: false,
                               builder: (context) => AlertDialog(
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                                shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(16)),
                                 content: Column(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    const CircularProgressIndicator(color: AppColors.primary),
+                                    const CircularProgressIndicator(
+                                        color: AppColors.primary),
                                     const SizedBox(height: 16),
                                     Text(
                                       'Analyzing your explanation...',
-                                      style: AppTextStyles.bodyM(context).copyWith(
+                                      style:
+                                          AppTextStyles.bodyM(context).copyWith(
                                         fontWeight: FontWeight.w600,
                                       ),
                                     ),
@@ -289,22 +298,27 @@ class _ExplainBodyState extends State<_ExplainBody> with SingleTickerProviderSta
                                 ),
                               ),
                             );
-                            
+
                             try {
-                              final result = await vm.analyzeRecordingWithApi(summaryText: summaryText);
+                              final result = await vm.analyzeRecordingWithApi(
+                                  summaryText: summaryText);
                               print('[ExplainScreen] API Response: $result');
-                              
+
                               if (!context.mounted) return;
                               Navigator.pop(context); // Close loading dialog
-                              
+
                               // Show result dialog
                               showDialog(
                                 context: context,
                                 builder: (_) => AlertDialog(
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(16)),
                                   title: Text(
-                                    result['status'] == 'success' ? 'Analysis Complete' : 'Error',
-                                    style: AppTextStyles.titleS(context).copyWith(
+                                    result['status'] == 'success'
+                                        ? 'Analysis Complete'
+                                        : 'Error',
+                                    style:
+                                        AppTextStyles.titleS(context).copyWith(
                                       fontWeight: FontWeight.w700,
                                     ),
                                   ),
@@ -321,7 +335,8 @@ class _ExplainBodyState extends State<_ExplainBody> with SingleTickerProviderSta
                                       onPressed: () => Navigator.pop(context),
                                       child: Text(
                                         'OK',
-                                        style: TextStyle(color: AppColors.primary),
+                                        style:
+                                            TextStyle(color: AppColors.primary),
                                       ),
                                     ),
                                   ],
@@ -331,10 +346,11 @@ class _ExplainBodyState extends State<_ExplainBody> with SingleTickerProviderSta
                               print('[ExplainScreen] Error: $e');
                               if (!context.mounted) return;
                               Navigator.pop(context); // Close loading dialog
-                              
+
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
-                                  content: Text('Error analyzing recording: $e'),
+                                  content:
+                                      Text('Error analyzing recording: $e'),
                                   backgroundColor: Colors.red,
                                 ),
                               );
@@ -344,7 +360,8 @@ class _ExplainBodyState extends State<_ExplainBody> with SingleTickerProviderSta
                     icon: const Icon(Icons.insights, size: 20),
                     label: const Text(
                       'Analyze & Get Feedback',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                      style:
+                          TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
                     ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: vm.filePath != null && !vm.isRecording
@@ -360,7 +377,7 @@ class _ExplainBodyState extends State<_ExplainBody> with SingleTickerProviderSta
               ),
             ],
           ),
-          
+
           // Summary overlay
           if (_showSummary)
             Positioned.fill(
@@ -387,7 +404,8 @@ class _ExplainBodyState extends State<_ExplainBody> with SingleTickerProviderSta
                       children: [
                         Row(
                           children: [
-                            const Icon(Icons.article, color: AppColors.primary, size: 24),
+                            const Icon(Icons.article,
+                                color: AppColors.primary, size: 24),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
@@ -416,7 +434,8 @@ class _ExplainBodyState extends State<_ExplainBody> with SingleTickerProviderSta
                                 if (summaryText.isNotEmpty) ...[
                                   Text(
                                     'Summary to explain:',
-                                    style: AppTextStyles.bodyM(context).copyWith(
+                                    style:
+                                        AppTextStyles.bodyM(context).copyWith(
                                       fontWeight: FontWeight.w600,
                                       color: AppColors.textDark,
                                     ),
@@ -430,7 +449,8 @@ class _ExplainBodyState extends State<_ExplainBody> with SingleTickerProviderSta
                                     ),
                                     child: Text(
                                       summaryText,
-                                      style: AppTextStyles.bodyS(context).copyWith(
+                                      style:
+                                          AppTextStyles.bodyS(context).copyWith(
                                         color: AppColors.textDark,
                                         height: 1.5,
                                       ),
@@ -446,13 +466,15 @@ class _ExplainBodyState extends State<_ExplainBody> with SingleTickerProviderSta
                                     ),
                                     child: Row(
                                       children: [
-                                        Icon(Icons.warning_amber_rounded, 
-                                             color: Colors.orange.shade700, size: 20),
+                                        Icon(Icons.warning_amber_rounded,
+                                            color: Colors.orange.shade700,
+                                            size: 20),
                                         const SizedBox(width: 8),
                                         Expanded(
                                           child: Text(
                                             'No summary available. Please scan a document first.',
-                                            style: AppTextStyles.bodyS(context).copyWith(
+                                            style: AppTextStyles.bodyS(context)
+                                                .copyWith(
                                               color: Colors.orange.shade700,
                                             ),
                                           ),
@@ -470,13 +492,14 @@ class _ExplainBodyState extends State<_ExplainBody> with SingleTickerProviderSta
                                   ),
                                   child: Row(
                                     children: [
-                                      const Icon(Icons.tips_and_updates, 
-                                           color: AppColors.primary, size: 16),
+                                      const Icon(Icons.tips_and_updates,
+                                          color: AppColors.primary, size: 16),
                                       const SizedBox(width: 8),
                                       Expanded(
                                         child: Text(
                                           'Tip: Use your own words to explain these concepts',
-                                          style: AppTextStyles.labelM(context).copyWith(
+                                          style: AppTextStyles.labelM(context)
+                                              .copyWith(
                                             color: AppColors.primary,
                                             fontWeight: FontWeight.w500,
                                           ),
@@ -595,7 +618,7 @@ class _ExplainBodyState extends State<_ExplainBody> with SingleTickerProviderSta
                 backgroundColor: Colors.red.shade50,
                 foregroundColor: Colors.red.shade700,
                 shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(12),
                 ),
               ),
             ),

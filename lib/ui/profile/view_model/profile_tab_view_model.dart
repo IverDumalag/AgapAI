@@ -1,0 +1,310 @@
+import 'package:flutter/foundation.dart';
+import 'package:agapai/data/services/auth_service.dart';
+import 'package:agapai/data/services/profile_services.dart';
+import 'package:agapai/data/services/session_history_services.dart';
+import 'package:agapai/data/services/session_history_score_services.dart';
+import 'package:agapai/domain/models/profile_model.dart';
+
+class ProfileTabViewModel extends ChangeNotifier {
+  final AuthService _authService;
+  final ProfileService _profileService;
+  final SessionHistoryService _sessionHistoryService;
+  final SessionHistoryScoreService _sessionHistoryScoreService;
+
+  ProfileTabViewModel(this._authService)
+      : _profileService = ProfileService(),
+        _sessionHistoryService = SessionHistoryService(),
+        _sessionHistoryScoreService = SessionHistoryScoreService();
+
+  ProfileModel? _profile;
+  bool _isLoading = true;
+  String? _error;
+
+  // Statistics cache
+  Map<String, dynamic>? _sessionStats;
+  Map<String, dynamic>? _scoreStats;
+  Map<String, dynamic>? _trendStats;
+  String? _mostActiveCategory;
+
+  // Profile getters
+  ProfileModel? get profile => _profile;
+  bool get isLoading => _isLoading;
+  String? get error => _error;
+
+  // User info getters with fallbacks
+  String get username => _profile?.username ?? '';
+  String get firstName => _profile?.firstName ?? '';
+  String get lastName => _profile?.lastName ?? '';
+  String get fullName => _profile?.fullName ?? '';
+  String? get avatarUrl => _profile?.avatarUrl;
+  int get totalPoints => _profile?.totalPoints ?? 0;
+  int get currentStreak => _profile?.currentStreak ?? 0;
+  int get highestStreak => _profile?.highestStreak ?? 0;
+  DateTime? get lastActivityDate => _profile?.lastActivityDate;
+
+  // Statistics data - calculated from session/play data
+  int get totalSessions => _sessionStats?['totalSessions'] ?? 0;
+  int get totalPlays => _sessionStats?['totalPlays'] ?? 0;
+  int get avgAccuracy => (_scoreStats?['avgAccuracy'] ?? 0.0).round();
+  DateTime get joinDate =>
+      DateTime(2023, 9, 15); // TODO: Get from auth.users created_at
+  int get recentSessions => _sessionStats?['recentSessions'] ?? 0;
+  String get mostActiveCategory => _mostActiveCategory ?? 'No Category';
+  int get categorySessionCount => 15; // TODO: Calculate from category sessions
+  int get bestAccuracyScore =>
+      (_scoreStats?['bestAccuracyScore'] ?? 0.0).round();
+  String get bestAccuracySubject => 'No Subject'; // TODO: Get from best session
+  String get topPlayedSession => ''; // Empty until we have session data
+  int get topSessionPlays => 0; // 0 until we have session data
+  int get savedCategories => 0; // TODO: Calculate from bookmarked categories
+  int get accuracyTrend => _calculateAccuracyTrend();
+
+  String get joinDateFormatted {
+    final months = [
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December'
+    ];
+    return 'Joined ${months[joinDate.month - 1]} ${joinDate.year}';
+  }
+
+  /// Load user profile from Supabase
+  Future<void> loadUserProfile() async {
+    _isLoading = true;
+    _error = null;
+    notifyListeners();
+
+    try {
+      // Load profile data
+      _profile = await _profileService.getUserProfile();
+      if (_profile == null) {
+        _error = 'Profile not found';
+      } else {
+        // Load statistics data in parallel
+        await _loadStatistics();
+      }
+    } catch (e) {
+      _error = 'Failed to load profile: ${e.toString()}';
+      print('Error loading user profile: $e');
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  /// Load user statistics from session services
+  Future<void> _loadStatistics() async {
+    try {
+      // Load statistics in parallel
+      final futures = await Future.wait([
+        _sessionHistoryService.getUserSessionStats(),
+        _sessionHistoryScoreService.getUserScoreStats(),
+        _sessionHistoryScoreService.getMostActiveCategory(),
+        _sessionHistoryScoreService.getAccuracyTrend(),
+      ]);
+
+      _sessionStats = futures[0] as Map<String, dynamic>;
+      _scoreStats = futures[1] as Map<String, dynamic>;
+      _mostActiveCategory = futures[2] as String;
+      _trendStats = futures[3] as Map<String, dynamic>;
+
+      print(
+          'ProfileTabViewModel: Loaded statistics - Sessions: $_sessionStats, Scores: $_scoreStats, Category: $_mostActiveCategory, Trend: $_trendStats');
+    } catch (e) {
+      print('Error loading statistics: $e');
+      // Initialize with empty stats if loading fails
+      _sessionStats = {
+        'totalSessions': 0,
+        'totalPlays': 0,
+        'recentSessions': 0,
+      };
+      _scoreStats = {
+        'avgAccuracy': 0.0,
+        'bestAccuracyScore': 0.0,
+        'avgOverallScore': 0.0,
+        'bestOverallScore': 0.0,
+        'totalScoreEntries': 0,
+      };
+      _mostActiveCategory = 'No Category';
+      _trendStats = {
+        'recentAvgAccuracy': 0.0,
+        'historicalAvgAccuracy': 0.0,
+        'trendPercentage': 0,
+        'hasEnoughData': false,
+      };
+    }
+  }
+
+  /// Calculate accuracy trend based on recent vs historical performance
+  /// Returns percentage change: positive = improving, negative = declining
+  int _calculateAccuracyTrend() {
+    try {
+      // Use the trend data from the service
+      final trendData = _trendStats;
+      if (trendData == null) {
+        return 0; // No data available
+      }
+
+      final hasEnoughData = trendData['hasEnoughData'] as bool? ?? false;
+      if (!hasEnoughData) {
+        return 0; // Not enough data for reliable trend
+      }
+
+      // Return the calculated trend percentage from the service
+      return (trendData['trendPercentage'] as num?)?.toInt() ?? 0;
+    } catch (e) {
+      print('Error calculating accuracy trend: $e');
+      return 0;
+    }
+  }
+
+  /// Update profile information
+  Future<bool> updateProfile({
+    String? firstName,
+    String? lastName,
+    String? username,
+  }) async {
+    try {
+      _isLoading = true;
+      notifyListeners();
+
+      // Check username availability if username is being changed
+      if (username != null && username != _profile?.username) {
+        final isAvailable = await _profileService.isUsernameAvailable(username);
+        if (!isAvailable) {
+          _error = 'Username is already taken';
+          _isLoading = false;
+          notifyListeners();
+          return false;
+        }
+      }
+
+      final updatedProfile = await _profileService.updateProfile(
+        firstName: firstName,
+        lastName: lastName,
+        username: username,
+      );
+
+      if (updatedProfile != null) {
+        _profile = updatedProfile;
+        _error = null;
+        _isLoading = false;
+        notifyListeners();
+        return true;
+      } else {
+        _error = 'Failed to update profile';
+        _isLoading = false;
+        notifyListeners();
+        return false;
+      }
+    } catch (e) {
+      _error = 'Error updating profile: ${e.toString()}';
+      _isLoading = false;
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Update avatar
+  Future<bool> updateAvatar() async {
+    try {
+      _isLoading = true;
+      notifyListeners();
+
+      // Pick image from gallery
+      final imageFile = await _profileService.pickImageFromGallery();
+      if (imageFile == null) {
+        _isLoading = false;
+        notifyListeners();
+        return false; // User cancelled
+      }
+
+      // Upload and update profile
+      final avatarUrl = await _profileService.uploadAvatar(imageFile);
+      if (avatarUrl != null) {
+        // Reload profile to get updated data
+        await loadUserProfile();
+        return true;
+      } else {
+        _error = 'Failed to upload avatar';
+        _isLoading = false;
+        notifyListeners();
+        return false;
+      }
+    } catch (e) {
+      _error = 'Error updating avatar: ${e.toString()}';
+      _isLoading = false;
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Add points to user profile
+  Future<void> addPoints(int points) async {
+    try {
+      final updatedProfile = await _profileService.addPoints(points);
+      if (updatedProfile != null) {
+        _profile = updatedProfile;
+        notifyListeners();
+      }
+    } catch (e) {
+      print('Error adding points: $e');
+    }
+  }
+
+  /// Update streak
+  Future<void> updateStreak(int streak) async {
+    try {
+      final updatedProfile = await _profileService.updateStreak(streak);
+      if (updatedProfile != null) {
+        _profile = updatedProfile;
+        notifyListeners();
+      }
+    } catch (e) {
+      print('Error updating streak: $e');
+    }
+  }
+
+  /// Logout user
+  Future<bool> logout() async {
+    try {
+      final success = await _authService.logOut();
+      if (success) {
+        _profile = null;
+        _isLoading = true;
+        _error = null;
+        notifyListeners();
+      }
+      return success;
+    } catch (e) {
+      _error = 'Logout failed: ${e.toString()}';
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Refresh user statistics only
+  Future<void> refreshStatistics() async {
+    try {
+      await _loadStatistics();
+      notifyListeners();
+    } catch (e) {
+      print('Error refreshing statistics: $e');
+    }
+  }
+
+  /// Clear error
+  void clearError() {
+    _error = null;
+    notifyListeners();
+  }
+}

@@ -87,7 +87,8 @@ class HomeTabViewModel extends ChangeNotifier {
     NotificationItem(
       id: '1',
       title: 'Congratulations!',
-      message: 'You completed the Physics session "Newton\'s Laws" with 95% accuracy!',
+      message:
+          'You completed the Physics session "Newton\'s Laws" with 95% accuracy!',
       timestamp: DateTime.now().subtract(const Duration(minutes: 30)),
       isRead: false,
       type: NotificationType.achievement,
@@ -95,7 +96,8 @@ class HomeTabViewModel extends ChangeNotifier {
     NotificationItem(
       id: '2',
       title: 'New Session Available',
-      message: 'A new Chemistry session "Chemical Bonds" has been added to your favorites.',
+      message:
+          'A new Chemistry session "Chemical Bonds" has been added to your favorites.',
       timestamp: DateTime.now().subtract(const Duration(hours: 2)),
       isRead: false,
       type: NotificationType.update,
@@ -135,11 +137,14 @@ class HomeTabViewModel extends ChangeNotifier {
   int get streakDays => _streakDays;
   int get points => _points;
   bool get isLoading => _isLoading;
-  
+
   List<NotificationItem> get notifications => _notifications;
-  List<NotificationItem> get newNotifications => _notifications.where((n) => !n.isRead).toList();
-  List<NotificationItem> get earlierNotifications => _notifications.where((n) => n.isRead).toList();
-  int get unreadNotificationCount => _notifications.where((n) => !n.isRead).length;
+  List<NotificationItem> get newNotifications =>
+      _notifications.where((n) => !n.isRead).toList();
+  List<NotificationItem> get earlierNotifications =>
+      _notifications.where((n) => n.isRead).toList();
+  int get unreadNotificationCount =>
+      _notifications.where((n) => !n.isRead).length;
 
   Future<void> loadUserProfile() async {
     _isLoading = true;
@@ -232,7 +237,8 @@ class HomeTabViewModel extends ChangeNotifier {
   ];
   List<CategoryItem> get categories => _categories;
 
-  List<RecentSessionItem> get recentSessions => _recentSessions.take(3).toList();
+  List<RecentSessionItem> get recentSessions =>
+      _recentSessions.take(3).toList();
   // Mock recent sessions
   final List<RecentSessionItem> _recentSessions = [
     RecentSessionItem(
@@ -242,7 +248,8 @@ class HomeTabViewModel extends ChangeNotifier {
       dateCreated: DateTime(2025, 1, 25),
       sessionLength: 12 * 60, // 12 minutes
       sessionRating: 0.85,
-      description: 'You just make sure the number of atoms is equal on both sides. For H₂ + O₂ → H₂O, we need 2H₂ + O₂ → 2H₂O.',
+      description:
+          'You just make sure the number of atoms is equal on both sides. For H₂ + O₂ → H₂O, we need 2H₂ + O₂ → 2H₂O.',
       uploader: 'Dr. Sarah Chen',
     ),
     RecentSessionItem(
@@ -252,7 +259,8 @@ class HomeTabViewModel extends ChangeNotifier {
       dateCreated: DateTime(2025, 1, 25),
       sessionLength: 13 * 60, // 13 minutes
       sessionRating: 0.71,
-      description: 'Ionic bonds happen when electrons transfer, like NaCl. Covalent is sharing, like H₂O.',
+      description:
+          'Ionic bonds happen when electrons transfer, like NaCl. Covalent is sharing, like H₂O.',
       uploader: 'Prof. Michael Rodriguez',
     ),
     RecentSessionItem(
@@ -262,7 +270,8 @@ class HomeTabViewModel extends ChangeNotifier {
       dateCreated: DateTime(2025, 1, 24),
       sessionLength: 15 * 60, // 15 minutes
       sessionRating: 0.88,
-      description: 'Mitosis has phases—prophase, metaphase, anaphase, telophase. It\'s how cells duplicate for growth.',
+      description:
+          'Mitosis has phases—prophase, metaphase, anaphase, telophase. It\'s how cells duplicate for growth.',
       uploader: 'Dr. Lisa Thompson',
     ),
     RecentSessionItem(
@@ -272,7 +281,8 @@ class HomeTabViewModel extends ChangeNotifier {
       dateCreated: DateTime(2025, 1, 23),
       sessionLength: 18 * 60, // 18 minutes
       sessionRating: 0.92,
-      description: 'DNA is shaped like a twisted ladder. The steps are base pairs: A with T, and C with G.',
+      description:
+          'DNA is shaped like a twisted ladder. The steps are base pairs: A with T, and C with G.',
       uploader: 'Prof. James Wilson',
     ),
     RecentSessionItem(
@@ -282,7 +292,8 @@ class HomeTabViewModel extends ChangeNotifier {
       dateCreated: DateTime(2025, 1, 22),
       sessionLength: 10 * 60, // 10 minutes
       sessionRating: 0.79,
-      description: 'The subject and verb must match in number. We say \'She runs\' not \'She run\'.',
+      description:
+          'The subject and verb must match in number. We say \'She runs\' not \'She run\'.',
       uploader: 'Ms. Amanda Davis',
     ),
     RecentSessionItem(
@@ -292,7 +303,8 @@ class HomeTabViewModel extends ChangeNotifier {
       dateCreated: DateTime(2025, 1, 21),
       sessionLength: 14 * 60, // 14 minutes
       sessionRating: 0.83,
-      description: 'A simile compares using \'like\' or \'as\'—for example, \'as brave as a lion\'.',
+      description:
+          'A simile compares using \'like\' or \'as\'—for example, \'as brave as a lion\'.',
       uploader: 'Dr. Robert Johnson',
     ),
     RecentSessionItem(
@@ -302,7 +314,8 @@ class HomeTabViewModel extends ChangeNotifier {
       dateCreated: DateTime(2025, 1, 20),
       sessionLength: 22 * 60, // 22 minutes
       sessionRating: 0.86,
-      description: 'The people overthrew the monarchy in 1789 because of inequality and high taxes.',
+      description:
+          'The people overthrew the monarchy in 1789 because of inequality and high taxes.',
       uploader: 'Prof. Marie Dubois',
     ),
     RecentSessionItem(
@@ -312,7 +325,8 @@ class HomeTabViewModel extends ChangeNotifier {
       dateCreated: DateTime(2025, 1, 19),
       sessionLength: 25 * 60, // 25 minutes
       sessionRating: 0.89,
-      description: 'The Cold War wasn\'t fought directly—it was about tension between the US and USSR with proxy wars and nuclear threats.',
+      description:
+          'The Cold War wasn\'t fought directly—it was about tension between the US and USSR with proxy wars and nuclear threats.',
       uploader: 'Dr. Vladimir Petrov',
     ),
     RecentSessionItem(
@@ -322,7 +336,8 @@ class HomeTabViewModel extends ChangeNotifier {
       dateCreated: DateTime(2025, 1, 18),
       sessionLength: 18 * 60, // 18 minutes
       sessionRating: 0.91,
-      description: 'AI is about teaching machines to learn from data. A simple example is how Netflix suggests shows you might like.',
+      description:
+          'AI is about teaching machines to learn from data. A simple example is how Netflix suggests shows you might like.',
       uploader: 'Dr. Alex Park',
     ),
     RecentSessionItem(
@@ -332,7 +347,8 @@ class HomeTabViewModel extends ChangeNotifier {
       dateCreated: DateTime(2025, 1, 17),
       sessionLength: 16 * 60, // 16 minutes
       sessionRating: 0.87,
-      description: 'IoT connects everyday devices—like smart bulbs and watches—so they can share data and work together.',
+      description:
+          'IoT connects everyday devices—like smart bulbs and watches—so they can share data and work together.',
       uploader: 'Prof. Emma Zhang',
     ),
     RecentSessionItem(
@@ -342,7 +358,8 @@ class HomeTabViewModel extends ChangeNotifier {
       dateCreated: DateTime(2025, 1, 16),
       sessionLength: 24 * 60, // 24 minutes
       sessionRating: 0.88,
-      description: 'The Constitution is the supreme law that establishes government structure and protects fundamental rights.',
+      description:
+          'The Constitution is the supreme law that establishes government structure and protects fundamental rights.',
       uploader: 'Judge Patricia Moore',
     ),
     RecentSessionItem(
@@ -352,7 +369,8 @@ class HomeTabViewModel extends ChangeNotifier {
       dateCreated: DateTime(2025, 1, 15),
       sessionLength: 21 * 60, // 21 minutes
       sessionRating: 0.85,
-      description: 'A valid contract requires offer, acceptance, consideration, and legal capacity. Both parties must agree to terms.',
+      description:
+          'A valid contract requires offer, acceptance, consideration, and legal capacity. Both parties must agree to terms.',
       uploader: 'Attorney David Miller',
     ),
   ];
@@ -506,89 +524,4 @@ class CategoryData {
   final int sessionCount;
 
   CategoryData(this.name, this.icon, this.color, this.sessionCount);
-}
-
-class ProfileTabViewModel extends ChangeNotifier {
-  final AuthService _authService;
-
-  ProfileTabViewModel(this._authService);
-
-  String _username = '';
-  String _firstName = 'Samantha';
-  String _lastName = 'Madrunio';
-  String? _avatarUrl;
-  bool _isLoading = true;
-
-  // Statistics data
-  int _totalSessions = 42;
-  int _totalPlays = 156;
-  int _avgAccuracy = 87;
-  DateTime _joinDate = DateTime(2023, 9, 15);
-  int _recentSessions = 8;
-  String _mostActiveCategory = 'Physics';
-  int _categorySessionCount = 15;
-  int _bestAccuracyScore = 95;
-  String _bestAccuracySubject = 'Mathematics';
-  String _topPlayedSession = 'Newton\'s Laws R...';
-  int _topSessionPlays = 24;
-  int _savedCategories = 6;
-  int _accuracyTrend = 5;
-
-  String get username => _username;
-  String get firstName => _firstName;
-  String get lastName => _lastName;
-  String get fullName => '$_firstName $_lastName'.trim();
-  String? get avatarUrl => _avatarUrl;
-  bool get isLoading => _isLoading;
-
-  // Statistics getters
-  int get totalSessions => _totalSessions;
-  int get totalPlays => _totalPlays;
-  int get avgAccuracy => _avgAccuracy;
-  DateTime get joinDate => _joinDate;
-  int get recentSessions => _recentSessions;
-  String get mostActiveCategory => _mostActiveCategory;
-  int get categorySessionCount => _categorySessionCount;
-  int get bestAccuracyScore => _bestAccuracyScore;
-  String get bestAccuracySubject => _bestAccuracySubject;
-  String get topPlayedSession => _topPlayedSession;
-  int get topSessionPlays => _topSessionPlays;
-  int get savedCategories => _savedCategories;
-  int get accuracyTrend => _accuracyTrend;
-
-  String get joinDateFormatted {
-    const months = ['January', 'February', 'March', 'April', 'May', 'June',
-                   'July', 'August', 'September', 'October', 'November', 'December'];
-    return 'Joined since ${months[_joinDate.month - 1]} ${_joinDate.day}, ${_joinDate.year}';
-  }
-
-  Future<void> loadUserProfile() async {
-    _isLoading = true;
-    notifyListeners();
-
-    try {
-      final profileData = await _authService.getUserProfile();
-      if (profileData != null) {
-        _username = profileData['username'] ?? '';
-        _firstName = profileData['first_name'] ?? '';
-        _lastName = profileData['last_name'] ?? '';
-        _avatarUrl = profileData['avatar_url'];
-      }
-    } catch (e) {
-      print('Error loading user profile: $e');
-    } finally {
-      _isLoading = false;
-      notifyListeners();
-    }
-  }
-
-  Future<bool> logout() async {
-    try {
-      await _authService.logOut();
-      return true;
-    } catch (e) {
-      print('Error during logout: $e');
-      return false;
-    }
-  }
 }
