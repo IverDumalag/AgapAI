@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:go_router/go_router.dart';
 import 'package:agapai/ui/home/view_model/home_view_models.dart';
 import 'package:agapai/ui/core/themes/colors.dart';
 import 'package:agapai/ui/core/themes/text_styles.dart';
+import 'package:agapai/routing/routes.dart';
 
 class ProfileTabScreen extends StatelessWidget {
   const ProfileTabScreen({super.key});
@@ -59,10 +61,18 @@ class ProfileTabScreen extends StatelessWidget {
                 ),
               );
               if (confirm == true && context.mounted) {
-                // Handle logout - you might want to navigate to login screen
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Logged out successfully')),
-                );
+                final success = await vm.logout();
+                if (success) {
+                  if (context.mounted) {
+                    context.go(AppRoutes.login);
+                  }
+                } else {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Logout failed. Please try again.')),
+                    );
+                  }
+                }
               }
             },
           ),

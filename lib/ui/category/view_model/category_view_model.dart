@@ -74,6 +74,7 @@ class CategoryViewModel extends ChangeNotifier {
         dateCreated: DateTime(2025, 1, 25),
         sessionLength: 12 * 60,
         sessionRating: 0.85,
+        uploader: 'Dr. Sarah Chen',
         description:
             'You just make sure the number of atoms is equal on both sides. For H₂ + O₂ → H₂O, we need 2H₂ + O₂ → 2H₂O.',
       ),
@@ -84,6 +85,7 @@ class CategoryViewModel extends ChangeNotifier {
         dateCreated: DateTime(2025, 1, 24),
         sessionLength: 13 * 60,
         sessionRating: 0.71,
+        uploader: 'Prof. Michael Rodriguez',
         description:
             'Ionic bonds happen when electrons transfer, like NaCl. Covalent is sharing, like H₂O.',
       ),
@@ -94,6 +96,7 @@ class CategoryViewModel extends ChangeNotifier {
         dateCreated: DateTime(2025, 1, 23),
         sessionLength: 15 * 60,
         sessionRating: 0.89,
+        uploader: 'Dr. Emily Watson',
         description:
             'Elements are arranged by atomic number. Properties like electronegativity increase across periods.',
       ),
@@ -104,6 +107,7 @@ class CategoryViewModel extends ChangeNotifier {
         dateCreated: DateTime(2025, 1, 24),
         sessionLength: 15 * 60,
         sessionRating: 0.88,
+        uploader: 'Prof. David Thompson',
         description:
             'Mitosis has phases—prophase, metaphase, anaphase, telophase. It\'s how cells duplicate for growth.',
       ),
@@ -114,6 +118,7 @@ class CategoryViewModel extends ChangeNotifier {
         dateCreated: DateTime(2025, 1, 23),
         sessionLength: 18 * 60,
         sessionRating: 0.92,
+        uploader: 'Dr. Lisa Park',
         description:
             'DNA is shaped like a twisted ladder. The steps are base pairs: A with T, and C with G.',
       ),
@@ -124,6 +129,7 @@ class CategoryViewModel extends ChangeNotifier {
         dateCreated: DateTime(2025, 1, 22),
         sessionLength: 10 * 60,
         sessionRating: 0.79,
+        uploader: 'Prof. Jennifer Liu',
         description:
             'The subject and verb must match in number. We say \'She runs\' not \'She run\'.',
       ),
@@ -134,6 +140,7 @@ class CategoryViewModel extends ChangeNotifier {
         dateCreated: DateTime(2025, 1, 21),
         sessionLength: 14 * 60,
         sessionRating: 0.83,
+        uploader: 'Dr. Robert Kim',
         description:
             'A simile compares using \'like\' or \'as\'—for example, \'as brave as a lion\'.',
       ),
@@ -144,6 +151,7 @@ class CategoryViewModel extends ChangeNotifier {
         dateCreated: DateTime(2025, 1, 20),
         sessionLength: 22 * 60,
         sessionRating: 0.86,
+        uploader: 'Prof. Maria Gonzalez',
         description:
             'The people overthrew the monarchy in 1789 because of inequality and high taxes.',
       ),
@@ -154,6 +162,7 @@ class CategoryViewModel extends ChangeNotifier {
         dateCreated: DateTime(2025, 1, 19),
         sessionLength: 25 * 60,
         sessionRating: 0.89,
+        uploader: 'Dr. James Wilson',
         description:
             'The Cold War wasn\'t fought directly—it was about tension between the US and USSR with proxy wars and nuclear threats.',
       ),
@@ -164,6 +173,7 @@ class CategoryViewModel extends ChangeNotifier {
         dateCreated: DateTime(2025, 1, 18),
         sessionLength: 18 * 60,
         sessionRating: 0.91,
+        uploader: 'Prof. Alex Patel',
         description:
             'AI is about teaching machines to learn from data. A simple example is how Netflix suggests shows you might like.',
       ),
@@ -174,6 +184,7 @@ class CategoryViewModel extends ChangeNotifier {
         dateCreated: DateTime(2025, 1, 17),
         sessionLength: 16 * 60,
         sessionRating: 0.87,
+        uploader: 'Dr. Kevin Zhang',
         description:
             'IoT connects everyday devices—like smart bulbs and watches—so they can share data and work together.',
       ),
@@ -184,6 +195,7 @@ class CategoryViewModel extends ChangeNotifier {
         dateCreated: DateTime(2025, 1, 16),
         sessionLength: 24 * 60,
         sessionRating: 0.88,
+        uploader: 'Attorney Sarah Johnson',
         description:
             'The Constitution is the supreme law that establishes government structure and protects fundamental rights.',
       ),
@@ -194,6 +206,7 @@ class CategoryViewModel extends ChangeNotifier {
         dateCreated: DateTime(2025, 1, 15),
         sessionLength: 21 * 60,
         sessionRating: 0.85,
+        uploader: 'Prof. Thomas Brown',
         description:
             'A valid contract requires offer, acceptance, consideration, and legal capacity. Both parties must agree to terms.',
       ),
@@ -204,6 +217,7 @@ class CategoryViewModel extends ChangeNotifier {
           dateCreated: DateTime(2025, 1, 14),
           sessionLength: 20 * 60,
           sessionRating: 0.84,
+          uploader: 'Dr. Amanda Davis',
           description:
               'Acid-base reactions involve the transfer of protons (H+) between reactants. They are fundamental to many chemical processes.')
     ];

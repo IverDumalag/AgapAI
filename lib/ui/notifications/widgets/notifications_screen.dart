@@ -1,0 +1,301 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:agapai/ui/core/themes/text_styles.dart';
+import 'package:agapai/ui/core/themes/colors.dart';
+import 'package:agapai/ui/home/view_model/home_view_models.dart';
+import 'package:go_router/go_router.dart';
+
+class NotificationsScreen extends StatelessWidget {
+  const NotificationsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final vm = context.watch<HomeTabViewModel>();
+    
+    return Scaffold(
+      backgroundColor: Colors.white,
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        elevation: 0,
+        leading: IconButton(
+          onPressed: () => context.pop(),
+          icon: Icon(
+            Icons.arrow_back_ios_new,
+            color: AppColors.textDark,
+          ),
+        ),
+        title: Text(
+          'Notifications',
+          style: AppTextStyles.titleL(context).copyWith(
+            color: AppColors.textDark,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              // Mark all as read functionality
+              _showMarkAllReadDialog(context, vm);
+            },
+            child: Text(
+              'Mark all read',
+              style: AppTextStyles.bodyM(context).copyWith(
+                color: AppColors.primary,
+              ),
+            ),
+          ),
+        ],
+      ),
+      body: vm.notifications.isEmpty
+          ? _buildEmptyState(context)
+          : SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: 20),
+                  
+                  // New notifications section
+                  if (vm.newNotifications.isNotEmpty) ...[
+                    Text(
+                      'New',
+                      style: AppTextStyles.titleM(context).copyWith(
+                        color: AppColors.textDark,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    ...vm.newNotifications.map((notification) => 
+                        _buildNotificationCard(context, notification, true)),
+                    const SizedBox(height: 20),
+                  ],
+                  
+                  // Earlier notifications section
+                  if (vm.earlierNotifications.isNotEmpty) ...[
+                    Text(
+                      'Earlier',
+                      style: AppTextStyles.titleM(context).copyWith(
+                        color: AppColors.textDark,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    ...vm.earlierNotifications.map((notification) => 
+                        _buildNotificationCard(context, notification, false)),
+                    const SizedBox(height: 20),
+                  ],
+                ],
+              ),
+            ),
+    );
+  }
+
+  Widget _buildNotificationCard(BuildContext context, NotificationItem notification, bool isNew) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: isNew ? AppColors.primary.withOpacity(0.02) : Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: isNew ? AppColors.primary.withOpacity(0.1) : AppColors.gray.withOpacity(0.2),
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Notification icon based on type
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: _getNotificationColor(notification.type).withOpacity(0.1),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(
+              _getNotificationIcon(notification.type),
+              color: _getNotificationColor(notification.type),
+              size: 20,
+            ),
+          ),
+          const SizedBox(width: 12),
+          
+          // Notification content
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        notification.title,
+                        style: AppTextStyles.titleS(context).copyWith(
+                          color: AppColors.textDark,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    if (isNew)
+                      Container(
+                        width: 10,
+                        height: 10,
+                        decoration: BoxDecoration(
+                          color: AppColors.primary,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  notification.message,
+                  style: AppTextStyles.bodyS(context).copyWith(
+                    color: AppColors.textDark,
+                    height: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  _formatTimestamp(notification.timestamp),
+                  style: AppTextStyles.labelS(context).copyWith(
+                    color: AppColors.gray,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEmptyState(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(40),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.notifications_none_outlined,
+              size: 80,
+              color: AppColors.gray.withOpacity(0.5),
+            ),
+            const SizedBox(height: 24),
+            Text(
+              'No notifications yet',
+              style: AppTextStyles.titleM(context).copyWith(
+                color: AppColors.textDark,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'When you have notifications, they\'ll appear here',
+              style: AppTextStyles.bodyM(context).copyWith(
+                color: AppColors.gray,
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showMarkAllReadDialog(BuildContext context, HomeTabViewModel vm) {
+    if (vm.unreadNotificationCount == 0) return;
+    
+    showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: Text(
+            'Mark all as read?',
+            style: AppTextStyles.titleM(context).copyWith(
+              color: AppColors.textDark,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          content: Text(
+            'This will mark all ${vm.unreadNotificationCount} notifications as read.',
+            style: AppTextStyles.bodyM(context).copyWith(
+              color: AppColors.gray,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(
+                'Cancel',
+                style: AppTextStyles.bodyM(context).copyWith(
+                  color: AppColors.gray,
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: () {
+                vm.markAllNotificationsAsRead();
+                Navigator.of(context).pop();
+              },
+              child: Text(
+                'Mark all read',
+                style: AppTextStyles.bodyM(context).copyWith(
+                  color: AppColors.primary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  IconData _getNotificationIcon(NotificationType type) {
+    switch (type) {
+      case NotificationType.achievement:
+        return Icons.emoji_events_outlined;
+      case NotificationType.sessionComplete:
+        return Icons.check_circle_outline;
+      case NotificationType.reminder:
+        return Icons.access_time_outlined;
+      case NotificationType.update:
+        return Icons.system_update_outlined;
+      case NotificationType.social:
+        return Icons.people_outline;
+    }
+  }
+
+  Color _getNotificationColor(NotificationType type) {
+    switch (type) {
+      case NotificationType.achievement:
+        return const Color(0xFFFFB800); // Gold
+      case NotificationType.sessionComplete:
+        return const Color(0xFF4CAF50); // Green
+      case NotificationType.reminder:
+        return const Color(0xFF2196F3); // Blue
+      case NotificationType.update:
+        return const Color(0xFF9C27B0); // Purple
+      case NotificationType.social:
+        return const Color(0xFFFF5722); // Orange
+    }
+  }
+
+  String _formatTimestamp(DateTime timestamp) {
+    final now = DateTime.now();
+    final difference = now.difference(timestamp);
+    
+    if (difference.inMinutes < 60) {
+      return '${difference.inMinutes}m ago';
+    } else if (difference.inHours < 24) {
+      return '${difference.inHours}h ago';
+    } else if (difference.inDays < 7) {
+      return '${difference.inDays}d ago';
+    } else {
+      return '${timestamp.day}/${timestamp.month}/${timestamp.year}';
+    }
+  }
+}

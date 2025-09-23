@@ -7,77 +7,48 @@ import 'package:agapai/ui/home/widgets/recent_sessions.dart';
 import 'package:agapai/ui/home/widgets/profile_header.dart';
 import 'package:go_router/go_router.dart';
 
-class HomeTabScreen extends StatelessWidget {
+class HomeTabScreen extends StatefulWidget {
   const HomeTabScreen({super.key});
+
+  @override
+  State<HomeTabScreen> createState() => _HomeTabScreenState();
+}
+
+class _HomeTabScreenState extends State<HomeTabScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final vm = context.read<HomeTabViewModel>();
+      vm.loadUserProfile();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<HomeTabViewModel>();
     return Scaffold(
       backgroundColor: Colors.white,
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        elevation: 0,
+        toolbarHeight: 70, 
+        title: ProfileHeader(
+          username: vm.firstName.isNotEmpty ? vm.firstName : vm.username,
+          avatarUrl: vm.avatarUrl,
+          isLoading: vm.isLoading,
+          notificationCount: vm.unreadNotificationCount,
+          onNotificationTap: () {
+            context.push('/notifications');
+          },
+        ),
+        automaticallyImplyLeading: false,
+      ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 50, 20, 0),
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Profile Header with notification
-            ProfileHeader(username: 'Samantha'),
-            const SizedBox(height: 16),
-
-            // Search Bar with Filter Button
-            Row(
-              children: [
-                Expanded(
-                  child: Container(
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: AppColors.surfaceVariant,
-                      borderRadius: BorderRadius.circular(24),
-                    ),
-                    child: TextField(
-                      decoration: InputDecoration(
-                        hintText: 'Search here...',
-                        hintStyle: AppTextStyles.bodyM(context).copyWith(
-                          color: AppColors.gray,
-                        ),
-                        prefixIcon: Icon(
-                          Icons.search,
-                          color: AppColors.gray,
-                          size: 20,
-                        ),
-                        border: InputBorder.none,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 12,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: AppColors.primary,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: IconButton(
-                    onPressed: () {
-                      // TODO: Handle filter/sort action
-                    },
-                    icon: const Icon(
-                      Icons.tune,
-                      color: Colors.white,
-                      size: 20,
-                    ),
-                    padding: EdgeInsets.zero,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 24),
-
             // Ready to Learn Banner
             Container(
               padding: const EdgeInsets.all(20),
@@ -90,7 +61,7 @@ class HomeTabScreen extends StatelessWidget {
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(10),
               ),
               child: Row(
                 children: [
@@ -100,24 +71,24 @@ class HomeTabScreen extends StatelessWidget {
                       children: [
                         Text(
                           'Ready to learn something new today?',
-                          style: AppTextStyles.titleM(context).copyWith(
+                          style: AppTextStyles.titleL(context).copyWith(
                             color: AppColors.textDark,
                             fontWeight: FontWeight.w600,
-                            height: 1.2,
+                            height: 1.1,
                           ),
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          'Explore our interactive sessions to expand your knowledge.',
-                          style: AppTextStyles.bodyM(context).copyWith(
+                          'Expand your knowledge and boost your skills with AgapAI.',
+                          style: AppTextStyles.bodyS(context).copyWith(
                             color: AppColors.textDark,
-                            height: 1.3,
+                            height: 1.4,
                           ),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(width: 16),
+                  const SizedBox(width: 5),
                   
                   Image.asset(
                     'assets/images/image_question.png',
@@ -136,7 +107,7 @@ class HomeTabScreen extends StatelessWidget {
               children: [
                 Text(
                   'Browse Categories',
-                  style: AppTextStyles.titleL(context).copyWith(
+                  style: AppTextStyles.titleM(context).copyWith(
                     color: AppColors.textDark,
                     fontWeight: FontWeight.w600,
                   ),
@@ -156,7 +127,7 @@ class HomeTabScreen extends StatelessWidget {
 
             // Categories Grid
             _buildCategoriesGrid(),
-            const SizedBox(height: 24),
+            const SizedBox(height: 16),
 
             // Recent Sessions Section
             Row(
@@ -164,7 +135,7 @@ class HomeTabScreen extends StatelessWidget {
               children: [
                 Text(
                   'Recent Sessions',
-                  style: AppTextStyles.titleL(context).copyWith(
+                  style: AppTextStyles.titleM(context).copyWith(
                     color: AppColors.textDark,
                     fontWeight: FontWeight.w600,
                   ),
