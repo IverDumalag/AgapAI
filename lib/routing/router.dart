@@ -1,10 +1,12 @@
 import 'package:agapai/data/services/auth_service.dart';
+import 'package:agapai/data/services/points_services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import 'package:agapai/routing/routes.dart';
 
 // Views
+import 'package:agapai/ui/splash/widgets/splash_screen.dart';
 import 'package:agapai/ui/login/widgets/login_screen.dart';
 import 'package:agapai/ui/core/widgets/edge_swipe_back.dart';
 import 'package:agapai/ui/landing_screen/widgets/landing_screen.dart';
@@ -23,7 +25,6 @@ import 'package:agapai/ui/profile/widgets/profile_tab_screen.dart';
 import 'package:agapai/ui/core/widgets/scaffold_with_nav.dart';
 import 'package:agapai/ui/scan/widgets/scan_screen.dart';
 import 'package:agapai/ui/scan/view_model/scan_view_model.dart';
-import 'package:agapai/ui/scan/view_model/scan_result_view_model.dart';
 import 'package:agapai/ui/session/widgets/selected_session_screen.dart';
 import 'package:agapai/ui/explain/widgets/explain_screen.dart';
 import 'package:agapai/ui/explain/view_model/explain_view_model.dart';
@@ -46,23 +47,66 @@ import 'package:agapai/ui/verify/view_model/check_mail_view_model.dart';
 import 'package:agapai/ui/forgot_password/view_model/reset_password_code_view_model.dart';
 import 'package:agapai/ui/forgot_password/view_model/reset_password_new_view_model.dart';
 import 'package:agapai/ui/forgot_password/view_model/reset_password_success_view_model.dart';
+import 'package:agapai/ui/profile/view_model/profile_tab_view_model.dart';
 
-
-//Service 
+//Service
 import 'package:agapai/services/scan_data_service.dart';
 
 export 'package:agapai/routing/routes.dart' show rootNavigatorKey;
 
 final goRouter = GoRouter(
-  initialLocation: AppRoutes.landing,
+  initialLocation: AppRoutes.splash,
   navigatorKey: rootNavigatorKey,
+  redirect: (context, state) {
+    final authService = AuthService();
+    final isLoggedIn = authService.isAuthenticated;
+    final isGoingToAuth = state.matchedLocation == AppRoutes.landing ||
+        state.matchedLocation == AppRoutes.login ||
+        state.matchedLocation == AppRoutes.register ||
+        state.matchedLocation == AppRoutes.forgotPassword ||
+        state.matchedLocation == AppRoutes.resetPasswordCode ||
+        state.matchedLocation == AppRoutes.resetPasswordNew ||
+        state.matchedLocation == AppRoutes.resetPasswordSuccess ||
+        state.matchedLocation == AppRoutes.verifyEmail ||
+        state.matchedLocation == AppRoutes.checkMail;
+
+    // Allow splash screen to always load
+    if (state.matchedLocation == AppRoutes.splash) {
+      return null;
+    }
+
+    // If user is logged in and trying to access auth screens, redirect to home
+    if (isLoggedIn && isGoingToAuth) {
+      return AppRoutes.home;
+    }
+
+    // If user is not logged in and trying to access protected screens, redirect to landing
+    if (!isLoggedIn && !isGoingToAuth) {
+      return AppRoutes.landing;
+    }
+
+    // No redirect needed
+    return null;
+  },
   routes: [
+    // Splash Screen
+    GoRoute(
+      path: AppRoutes.splash,
+      builder: (context, state) => const SplashScreen(),
+    ),
     // Auth
     GoRoute(
       path: AppRoutes.landing,
       builder: (context, state) => ChangeNotifierProvider(
         create: (_) => LandingViewModel(),
         child: const EdgeSwipeBack(child: LandingScreen()),
+      ),
+    ),
+    GoRoute(
+      path: AppRoutes.login,
+      builder: (context, state) => ChangeNotifierProvider(
+        create: (_) => LoginViewModel(AuthService()),
+        child: const EdgeSwipeBack(child: LoginScreen()),
       ),
     ),
     GoRoute(
@@ -160,9 +204,11 @@ final goRouter = GoRouter(
                   path: 'category/:categoryId',
                   builder: (context, state) {
                     final categoryId = state.pathParameters['categoryId'] ?? '';
-                    final categoryName = Uri.decodeComponent(state.uri.queryParameters['name'] ?? '');
+                    final categoryName = Uri.decodeComponent(
+                        state.uri.queryParameters['name'] ?? '');
                     return ChangeNotifierProvider(
-                      create: (_) => CategoryViewModel(categoryId, categoryName),
+                      create: (_) =>
+                          CategoryViewModel(categoryId, categoryName),
                       child: CategoryDetailsScreen(
                         categoryId: categoryId,
                         categoryName: categoryName,
@@ -212,7 +258,7 @@ final goRouter = GoRouter(
               path: '/leaderboard',
               pageBuilder: (context, state) => NoTransitionPage(
                 child: ChangeNotifierProvider(
-                  create: (_) => LeaderboardViewModel(),
+                  create: (_) => LeaderboardViewModel(PointsService()),
                   child: const LeaderboardTabScreen(),
                 ),
               ),
@@ -254,25 +300,25 @@ final goRouter = GoRouter(
     ),
     // Explain (Test My Understanding)
     GoRoute(
-  path: AppRoutes.explain,
-  builder: (context, state) {
-    print('\n[Router] Building ExplainScreen route');
-    print('[Router] Route path: ${AppRoutes.explain}');
-    print('[Router] State extra: ${state.extra}');
-    
-    // Check if summary is available in service
-    final scanDataService = ScanDataService();
-    final summary = scanDataService.currentSummary;
-    
-    return ChangeNotifierProvider(
-      create: (_) {
-        print('[Router] Creating ExplainViewModel');
-        return ExplainViewModel();
+      path: AppRoutes.explain,
+      builder: (context, state) {
+        print('\n[Router] Building ExplainScreen route');
+        print('[Router] Route path: ${AppRoutes.explain}');
+        print('[Router] State extra: ${state.extra}');
+
+        // Check if summary is available in service
+        final scanDataService = ScanDataService();
+        final _ = scanDataService.currentSummary; // Available for future use
+
+        return ChangeNotifierProvider(
+          create: (_) {
+            print('[Router] Creating ExplainViewModel');
+            return ExplainViewModel();
+          },
+          child: const ExplainScreen(),
+        );
       },
-      child: const ExplainScreen(),
-    );
-  },
-),
+    ),
     // Terms
     GoRoute(
       path: AppRoutes.terms,

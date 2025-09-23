@@ -1,100 +1,242 @@
 import 'package:flutter/material.dart';
-
-class LeaderboardUser {
-  final String id;
-  final String name;
-  final int points;
-  final String avatarUrl;
-
-  LeaderboardUser({
-    required this.id,
-    required this.name,
-    required this.points,
-    required this.avatarUrl,
-  });
-
-  // Generate initials from name
-  String get initials {
-    return name.split(' ').map((word) => word.isNotEmpty ? word[0] : '').join('').toUpperCase();
-  }
-}
-
-enum LeaderboardPeriod { weekly, monthly, allTime }
+import '../../../data/services/points_services.dart';
+import '../../../data/services/auth_service.dart';
+import '../../../domain/models/leaderboard_models.dart';
 
 class LeaderboardViewModel extends ChangeNotifier {
-  LeaderboardPeriod _selectedPeriod = LeaderboardPeriod.weekly;
-  
-  LeaderboardPeriod get selectedPeriod => _selectedPeriod;
+  final PointsService _pointsService;
+  final AuthService _authService = AuthService();
 
-  void setPeriod(LeaderboardPeriod period) {
-    _selectedPeriod = period;
+  // State variables
+  bool _isLoading = false;
+  LeaderboardPeriod _selectedPeriod = LeaderboardPeriod.allTime;
+  List<LeaderboardUser> _leaderboardData = [];
+  String? _errorMessage;
+  int _userRank = -1;
+  String? _currentUserId;
+
+  // Getters
+  bool get isLoading => _isLoading;
+  LeaderboardPeriod get selectedPeriod => _selectedPeriod;
+  List<LeaderboardUser> get leaderboardData => _leaderboardData;
+  String? get errorMessage => _errorMessage;
+  int get userRank => _userRank;
+  String? get currentUserId => _currentUserId;
+
+  // Available periods
+  final List<LeaderboardPeriod> availablePeriods = [
+    LeaderboardPeriod.allTime,
+    LeaderboardPeriod.monthly,
+    LeaderboardPeriod.weekly
+  ];
+
+  LeaderboardViewModel([PointsService? pointsService])
+      : _pointsService = pointsService ?? PointsService() {
+    _initializeUser();
+  }
+
+  void _initializeUser() async {
+    final user = _authService.getCurrentUser();
+    _currentUserId = user?.id;
+    await loadLeaderboard();
+  }
+
+  void _setLoading(bool loading) {
+    _isLoading = loading;
     notifyListeners();
   }
 
-  String get periodLabel {
+  void _setError(String? error) {
+    _errorMessage = error;
+    notifyListeners();
+  }
+
+  // Change selected period and reload data
+  Future<void> changePeriod(LeaderboardPeriod period) async {
+    if (_selectedPeriod != period) {
+      _selectedPeriod = period;
+      notifyListeners();
+      await loadLeaderboard();
+    }
+  }
+
+  // Set period (for compatibility with UI)
+  Future<void> setPeriod(LeaderboardPeriod period) async {
+    await changePeriod(period);
+  }
+
+  // Load leaderboard data based on selected period
+  Future<void> loadLeaderboard() async {
+    _setLoading(true);
+    _setError(null);
+
+    try {
+      List<Map<String, dynamic>> data;
+      String rankPeriod;
+
+      switch (_selectedPeriod) {
+        case LeaderboardPeriod.weekly:
+          data = await _pointsService.getWeeklyLeaderboard();
+          rankPeriod = 'weekly';
+          break;
+        case LeaderboardPeriod.monthly:
+          data = await _pointsService.getMonthlyLeaderboard();
+          rankPeriod = 'monthly';
+          break;
+        case LeaderboardPeriod.allTime:
+          data = await _pointsService.getAllTimeLeaderboard();
+          rankPeriod = 'all-time';
+          break;
+      }
+
+      // Add ranks to the data before converting
+      for (int i = 0; i < data.length; i++) {
+        data[i]['rank'] = i + 1;
+      }
+
+      // Convert to LeaderboardUser objects
+      _leaderboardData =
+          data.map((item) => LeaderboardUser.fromMap(item)).toList();
+
+      // Get current user's rank if logged in
+      if (_currentUserId != null) {
+        _userRank =
+            await _pointsService.getUserRank(_currentUserId!, rankPeriod);
+      }
+    } catch (e) {
+      // Reset data on error but keep the period selection
+      _leaderboardData = [];
+      _userRank = -1;
+
+      // Provide more helpful error messages
+      String errorMessage = 'Failed to load leaderboard';
+      if (e.toString().contains('Could not find a relationship')) {
+        errorMessage = 'Database setup required. Please contact support.';
+      } else if (e.toString().contains('points')) {
+        errorMessage = 'Leaderboard data is being set up. Try again later.';
+      }
+
+      _setError(errorMessage);
+      print('Error loading leaderboard: $e');
+    } finally {
+      _setLoading(false);
+    }
+  }
+
+  // Refresh leaderboard data
+  Future<void> refreshLeaderboard() async {
+    await loadLeaderboard();
+  }
+
+  // Get user's position in current leaderboard
+  int getUserPositionInCurrentLeaderboard() {
+    if (_currentUserId == null) return -1;
+
+    for (int i = 0; i < _leaderboardData.length; i++) {
+      if (_leaderboardData[i].userId == _currentUserId) {
+        return i + 1;
+      }
+    }
+    return -1;
+  }
+
+  // Check if current user is in top 3
+  bool isUserInTopThree() {
+    final position = getUserPositionInCurrentLeaderboard();
+    return position > 0 && position <= 3;
+  }
+
+  // Get top 3 users
+  List<LeaderboardUser> get topThree {
+    return _leaderboardData.take(3).toList();
+  }
+
+  // Get remaining users (4th place and below)
+  List<LeaderboardUser> get remainingUsers {
+    return _leaderboardData.skip(3).toList();
+  }
+
+  // Get user's current points for selected period
+  Future<int> getCurrentUserPoints() async {
+    if (_currentUserId == null) return 0;
+
+    try {
+      switch (_selectedPeriod) {
+        case LeaderboardPeriod.allTime:
+          return await _pointsService.getUserTotalPoints(_currentUserId!);
+        case LeaderboardPeriod.monthly:
+          final monthlyData = await _pointsService.getMonthlyLeaderboard();
+          final userEntry = monthlyData.firstWhere(
+            (entry) => entry['user_id'] == _currentUserId,
+            orElse: () => {'points': 0},
+          );
+          return userEntry['points'] as int;
+        case LeaderboardPeriod.weekly:
+          final weeklyData = await _pointsService.getWeeklyLeaderboard();
+          final userEntry = weeklyData.firstWhere(
+            (entry) => entry['user_id'] == _currentUserId,
+            orElse: () => {'points': 0},
+          );
+          return userEntry['points'] as int;
+      }
+    } catch (e) {
+      print('Error getting current user points: $e');
+      return 0;
+    }
+  }
+
+  // Get period display text
+  String getPeriodDisplayText() {
     switch (_selectedPeriod) {
       case LeaderboardPeriod.weekly:
-        return 'Weekly';
+        return 'This Week';
       case LeaderboardPeriod.monthly:
-        return 'Monthly';
+        return 'This Month';
       case LeaderboardPeriod.allTime:
         return 'All Time';
     }
   }
 
-  // Mock data for leaderboard users
-  List<LeaderboardUser> get users {
-    switch (_selectedPeriod) {
-      case LeaderboardPeriod.weekly:
-        return _weeklyUsers;
-      case LeaderboardPeriod.monthly:
-        return _monthlyUsers;
-      case LeaderboardPeriod.allTime:
-        return _allTimeUsers;
+  // Format points for display
+  String formatPoints(int points) {
+    if (points >= 1000000) {
+      return '${(points / 1000000).toStringAsFixed(1)}M';
+    } else if (points >= 1000) {
+      return '${(points / 1000).toStringAsFixed(1)}K';
+    } else {
+      return points.toString();
     }
   }
 
-  // Get top 3 users for podium display
-  List<LeaderboardUser> get topThree {
-    final sortedUsers = List<LeaderboardUser>.from(users);
-    sortedUsers.sort((a, b) => b.points.compareTo(a.points));
-    return sortedUsers.take(3).toList();
+  // Get rank suffix (1st, 2nd, 3rd, 4th, etc.)
+  String getRankSuffix(int rank) {
+    if (rank == 1) return '1st';
+    if (rank == 2) return '2nd';
+    if (rank == 3) return '3rd';
+    return '${rank}th';
   }
 
-  // Get remaining users (4th place and below) for list display
-  List<LeaderboardUser> get remainingUsers {
-    final sortedUsers = List<LeaderboardUser>.from(users);
-    sortedUsers.sort((a, b) => b.points.compareTo(a.points));
-    return sortedUsers.skip(3).toList();
+  // Get medal emoji for top 3
+  String getMedalEmoji(int rank) {
+    switch (rank) {
+      case 1:
+        return '🥇';
+      case 2:
+        return '🥈';
+      case 3:
+        return '🥉';
+      default:
+        return '';
+    }
   }
 
-  final List<LeaderboardUser> _weeklyUsers = [
-    LeaderboardUser(id: '1', name: 'anonymous', points: 56, avatarUrl: ''),
-    LeaderboardUser(id: '2', name: 'anonymous', points: 45, avatarUrl: ''),
-    LeaderboardUser(id: '3', name: 'anonymous', points: 34, avatarUrl: ''),
-    LeaderboardUser(id: '4', name: 'anonymous user 1', points: 32, avatarUrl: ''),
-    LeaderboardUser(id: '5', name: 'anonymous user 2', points: 32, avatarUrl: ''),
-    LeaderboardUser(id: '6', name: 'anonymous user 3', points: 32, avatarUrl: ''),
-    LeaderboardUser(id: '7', name: 'anonymous user 4', points: 32, avatarUrl: ''),
-  ];
+  // Clear error message
+  void clearError() {
+    _setError(null);
+  }
 
-  final List<LeaderboardUser> _monthlyUsers = [
-    LeaderboardUser(id: '1', name: 'Sarah Chen', points: 245, avatarUrl: ''),
-    LeaderboardUser(id: '2', name: 'Alex Johnson', points: 230, avatarUrl: ''),
-    LeaderboardUser(id: '3', name: 'Maria Rodriguez', points: 220, avatarUrl: ''),
-    LeaderboardUser(id: '4', name: 'David Kim', points: 210, avatarUrl: ''),
-    LeaderboardUser(id: '5', name: 'Emma Wilson', points: 195, avatarUrl: ''),
-    LeaderboardUser(id: '6', name: 'James Brown', points: 185, avatarUrl: ''),
-    LeaderboardUser(id: '7', name: 'Lisa Park', points: 175, avatarUrl: ''),
-  ];
-
-  final List<LeaderboardUser> _allTimeUsers = [
-    LeaderboardUser(id: '1', name: 'Dr. Michael Chen', points: 1250, avatarUrl: ''),
-    LeaderboardUser(id: '2', name: 'Prof. Sarah Williams', points: 1180, avatarUrl: ''),
-    LeaderboardUser(id: '3', name: 'Jennifer Martinez', points: 1120, avatarUrl: ''),
-    LeaderboardUser(id: '4', name: 'Robert Johnson', points: 1050, avatarUrl: ''),
-    LeaderboardUser(id: '5', name: 'Amanda Davis', points: 980, avatarUrl: ''),
-    LeaderboardUser(id: '6', name: 'Kevin Zhang', points: 920, avatarUrl: ''),
-    LeaderboardUser(id: '7', name: 'Emily Thompson', points: 890, avatarUrl: ''),
-  ];
+  @override
+  void dispose() {
+    super.dispose();
+  }
 }
