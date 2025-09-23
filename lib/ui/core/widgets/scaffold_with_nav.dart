@@ -14,7 +14,7 @@ class ScaffoldWithNestedNavigation extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       body: navigationShell,
-      floatingActionButton: navigationShell.currentIndex != 3
+      floatingActionButton: navigationShell.currentIndex != 4
           ? FloatingActionButton(
               backgroundColor: AppColors.primary,
               onPressed: () {
@@ -52,6 +52,10 @@ class ScaffoldWithNestedNavigation extends StatelessWidget {
                 BottomNavigationBarItem(
                   icon: Icon(Icons.explore),
                   label: 'Explore',
+                ),
+                BottomNavigationBarItem(
+                  icon: Icon(Icons.leaderboard),
+                  label: 'Leader..',
                 ),
                 BottomNavigationBarItem(
                   icon: Icon(Icons.person),

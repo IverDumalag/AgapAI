@@ -39,6 +39,14 @@ class _LoginScreenState extends State<LoginScreen> {
     final vm = context.watch<LoginViewModel>();
 
     return Scaffold(
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios, color: AppColors.textDark),
+          onPressed: () => Navigator.pop(context),
+        ),
+      ),
       body: Padding(
         padding: const EdgeInsets.fromLTRB(35, 150, 35, 0),
         child: Form(
@@ -93,7 +101,6 @@ class _LoginScreenState extends State<LoginScreen> {
                   'Forgot password?',
                   style: AppTextStyles.labelM(context).copyWith(
                     color: AppColors.primary,
-                    decoration: TextDecoration.underline,
                   ),
                 ),
               ),
@@ -135,17 +142,16 @@ class _LoginScreenState extends State<LoginScreen> {
                   style: AppTextStyles.bodyM(context),
                 ),
                 TextButton(
-                  onPressed: () => context.go(AppRoutes.register),
+                  onPressed: () => context.push(AppRoutes.register),
                   style: TextButton.styleFrom(
                     padding: EdgeInsets.zero,
                     minimumSize: const Size(0, 0),
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
                   child: Text(
-                    'Sign up',
+                    'Create new account',
                     style: AppTextStyles.labelL(context).copyWith(
                       color: AppColors.primary,
-                      decoration: TextDecoration.underline,
                     ),
                   ),
                 ),

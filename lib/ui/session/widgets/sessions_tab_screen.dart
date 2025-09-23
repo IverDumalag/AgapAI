@@ -22,6 +22,9 @@ class SessionsTabScreen extends StatelessWidget {
           // Search Section
           _buildSearchSection(context, vm),
           
+          // Category Filter Tabs
+          _buildCategoryTabs(context, vm),
+          
           // Sessions List
           Expanded(
             child: Padding(
@@ -87,7 +90,7 @@ class SessionsTabScreen extends StatelessWidget {
                               padding: EdgeInsets.only(bottom: 35),
                               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                               itemCount: sessions.length,
-                              separatorBuilder: (_, __) => const SizedBox(height: 12),
+                              separatorBuilder: (_, __) => const SizedBox(height: 16),
                               itemBuilder: (_, i) {
                                 final s = sessions[i];
                                 return SessionProgressCard(
@@ -97,12 +100,13 @@ class SessionsTabScreen extends StatelessWidget {
                                   durationSeconds: s.sessionLength,
                                   rating: s.sessionRating,
                                   donutSize: 60,
-                                  description: s.description,
-                                  isBookmarked: i % 3 == 0, // Make every third item bookmarked for demo
+                                  listens: 45, 
+                                  isBookmarked: i % 3 == 0, 
                                   onBookmarkTap: () {
                                     // TODO: Handle bookmark toggle
                                   },
                                   onTap: () => context.push('/session/${s.item.id}'),
+                                  uploader: s.uploader,
                                 );
                               },
                             ),
@@ -128,7 +132,7 @@ class SessionsTabScreen extends StatelessWidget {
             height: 26,
             fit: BoxFit.contain,
           ),
-          const SizedBox(width: 12), // Space between logo and text
+          const SizedBox(width: 12),
           Text(
             'Sessions',
             style: AppTextStyles.titleL(context).copyWith(
@@ -138,11 +142,10 @@ class SessionsTabScreen extends StatelessWidget {
           ),
         ],
       ),
-      // Add bottom border
       bottom: PreferredSize(
         preferredSize: const Size.fromHeight(1.0),
         child: Container(
-          color: AppColors.gray.withOpacity(0.1), // Border color
+          color: AppColors.gray.withOpacity(0.1), 
           height: 1.0,
         ),
       ),
@@ -159,7 +162,7 @@ class SessionsTabScreen extends StatelessWidget {
               height: 48,
               decoration: BoxDecoration(
                 color: AppColors.surfaceVariant,
-                borderRadius: BorderRadius.circular(24),
+                borderRadius: BorderRadius.circular(5),
               ),
               child: TextField(
                 onChanged: vm.setQuery,
@@ -188,7 +191,7 @@ class SessionsTabScreen extends StatelessWidget {
             height: 48,
             decoration: BoxDecoration(
               color: AppColors.primary,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(5),
             ),
             child: PopupMenuButton<String>(
               icon: Icon(
@@ -211,22 +214,84 @@ class SessionsTabScreen extends StatelessWidget {
                 ),
               ],
               onSelected: (value) {
-                // Handle filter selection
                 switch (value) {
                   case 'recent':
-                    // Sort by most recent
                     break;
                   case 'popular':
-                    // Sort by most popular
                     break;
                   case 'accuracy':
-                    // Sort by best accuracy
                     break;
                 }
               },
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildCategoryTabs(BuildContext context, SessionsTabViewModel vm) {
+    final categories = [
+      'All',
+      'Chemistry',
+      'Biology',
+      'English',
+      'History',
+      'Technology',
+      'Laws',
+      'Mathematics',
+      'Physics',
+    ];
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: SizedBox(
+        height: 40,
+        child: ListView.builder(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          itemCount: categories.length,
+        itemBuilder: (context, index) {
+          final category = categories[index];
+          final isSelected = (category == 'All' && vm.selectedCategory == null) || 
+                            vm.selectedCategory == category;
+          
+          return Container(
+            margin: EdgeInsets.only(right: index < categories.length - 1 ? 12 : 0),
+            child: GestureDetector(
+              onTap: () => vm.setSelectedCategory(category == 'All' ? null : category),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  color: isSelected ? AppColors.primary : Colors.transparent,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: isSelected
+                        ? AppColors.primary
+                        : AppColors.gray.withOpacity(0.3),
+                    width: 1.5,
+                  ),
+                  boxShadow: isSelected ? [
+                    BoxShadow(
+                      color: AppColors.primary.withOpacity(0.3),
+                      blurRadius: 6,
+                      offset: const Offset(0, 2),
+                    ),
+                  ] : null,
+                ),
+                child: Text(
+                  category,
+                  style: AppTextStyles.labelM(context).copyWith(
+                    color: isSelected ? Colors.white : AppColors.gray,
+                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ),
+          );
+        },
+        ),
       ),
     );
   }

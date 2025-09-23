@@ -12,7 +12,7 @@ class ExploreTabScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<ExploreTabViewModel>();
-    
+
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: _buildAppBar(context),
@@ -30,20 +30,23 @@ class ExploreTabScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // Recommended for You Section
-                  _buildSectionHeader(context, 'Recommended for You', onViewAll: () {}),
-                  const SizedBox(height: 16),
+                  _buildSectionHeader(context, 'Recommended for You',
+                      onViewAll: () {}),
+                  const SizedBox(height: 12),
                   _buildRecommendedSessions(context, vm),
-                  const SizedBox(height: 20),
-                  
+                  const SizedBox(height: 15),
+
                   // Trending Sessions Section
-                  _buildSectionHeader(context, 'Trending Sessions', onViewAll: () {}),
-                  const SizedBox(height: 16),
+                  _buildSectionHeader(context, 'Trending Sessions',
+                      onViewAll: () {}),
+                  const SizedBox(height: 12),
                   _buildTrendingSessions(context, vm),
-                  const SizedBox(height: 20),
-                  
+                  const SizedBox(height: 15),
+
                   // Browse Categories Section
-                  _buildSectionHeader(context, 'Browse Categories', onViewAll: () {}),
-                  const SizedBox(height: 16),
+                  _buildSectionHeader(context, 'Browse Categories',
+                      onViewAll: () {}),
+                  const SizedBox(height: 12),
                   _buildBrowseCategories(context, vm),
                   const SizedBox(height: 40),
                 ],
@@ -97,7 +100,7 @@ class ExploreTabScreen extends StatelessWidget {
               height: 48,
               decoration: BoxDecoration(
                 color: AppColors.surfaceVariant,
-                borderRadius: BorderRadius.circular(24),
+                borderRadius: BorderRadius.circular(5),
               ),
               child: TextField(
                 decoration: InputDecoration(
@@ -125,7 +128,7 @@ class ExploreTabScreen extends StatelessWidget {
             height: 48,
             decoration: BoxDecoration(
               color: AppColors.primary,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(5),
             ),
             child: PopupMenuButton<String>(
               icon: Icon(
@@ -154,15 +157,17 @@ class ExploreTabScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildSectionHeader(BuildContext context, String title, {VoidCallback? onViewAll}) {
+  Widget _buildSectionHeader(BuildContext context, String title,
+      {VoidCallback? onViewAll}) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(
           title,
-          style: AppTextStyles.titleL(context).copyWith(
+          style: AppTextStyles.titleM(context).copyWith(
             color: AppColors.textDark,
             fontWeight: FontWeight.w600,
+            fontSize: 18,
           ),
         ),
         TextButton(
@@ -178,28 +183,29 @@ class ExploreTabScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildRecommendedSessions(BuildContext context, ExploreTabViewModel vm) {
+  Widget _buildRecommendedSessions(
+      BuildContext context, ExploreTabViewModel vm) {
     return SizedBox(
-      height: 240,
+      height: 120,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 20),
         itemCount: vm.recommendedSessions.length,
         separatorBuilder: (_, __) => const SizedBox(width: 16),
         itemBuilder: (context, index) {
           final session = vm.recommendedSessions[index];
           return SizedBox(
-            width: 300,
+            width: 280,
             child: SessionProgressCard(
               subject: session.subject,
               title: session.title,
               date: session.dateCreated,
               durationSeconds: session.sessionLength,
               rating: session.sessionRating,
-              description: session.description,
+              listens: 127,
               isBookmarked: false,
               onBookmarkTap: () {},
               onTap: () => context.push('/session/${session.id}'),
+              uploader: session.uploader,
             ),
           );
         },
@@ -209,26 +215,26 @@ class ExploreTabScreen extends StatelessWidget {
 
   Widget _buildTrendingSessions(BuildContext context, ExploreTabViewModel vm) {
     return SizedBox(
-      height: 240,
+      height: 120,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 20),
         itemCount: vm.trendingSessions.length,
         separatorBuilder: (_, __) => const SizedBox(width: 16),
         itemBuilder: (context, index) {
           final session = vm.trendingSessions[index];
           return SizedBox(
-            width: 300,
+            width: 280,
             child: SessionProgressCard(
               subject: session.subject,
               title: session.title,
               date: session.dateCreated,
               durationSeconds: session.sessionLength,
               rating: session.sessionRating,
-              description: session.description,
+              listens: 89,
               isBookmarked: false,
               onBookmarkTap: () {},
               onTap: () => context.push('/session/${session.id}'),
+              uploader: session.uploader,
             ),
           );
         },
@@ -237,106 +243,171 @@ class ExploreTabScreen extends StatelessWidget {
   }
 
   Widget _buildBrowseCategories(BuildContext context, ExploreTabViewModel vm) {
+    final screenWidth = MediaQuery.of(context).size.width;
+
+    final isSmallScreen = screenWidth < 360;
+    final isMediumScreen = screenWidth >= 360 && screenWidth < 600;
+
+    double aspectRatio;
+    double cardPadding;
+    double iconSize;
+    double titleFontSize;
+    double subtitleFontSize;
+
+    if (isSmallScreen) {
+      aspectRatio = 1.1;
+      cardPadding = 12;
+      iconSize = 22;
+      titleFontSize = 12;
+      subtitleFontSize = 10;
+    } else if (isMediumScreen) {
+      aspectRatio = 1.25;
+      cardPadding = 14;
+      iconSize = 24;
+      titleFontSize = 13;
+      subtitleFontSize = 10;
+    } else {
+      aspectRatio = 1.4;
+      cardPadding = 16;
+      iconSize = 26;
+      titleFontSize = 14;
+      subtitleFontSize = 11;
+    }
+
     return LayoutBuilder(
       builder: (context, constraints) {
-        // Calculate number of rows needed
-        final itemsPerRow = 2;
-        final numberOfRows = (vm.categories.length / itemsPerRow).ceil();
-        final cardHeight = 120.0; // Fixed height per card
-        final totalHeight = (numberOfRows * cardHeight) + ((numberOfRows - 1) * 16); // Include spacing
-        
-        return SizedBox(
-          height: totalHeight,
-          child: GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              mainAxisSpacing: 16,
-              crossAxisSpacing: 16,
-              childAspectRatio: 1.6, // Adjusted for better proportions
-            ),
-            itemCount: vm.categories.length,
-            itemBuilder: (context, index) {
-              final category = vm.categories[index];
-              return GestureDetector(
-                onTap: () {
-                  final categoryId = category.name.toLowerCase();
-                  context.push('/home/category/$categoryId?name=${Uri.encodeComponent(category.name)}');
-                },
-                child: Container(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [
-                        _getCategoryColor(category.name)[0],
-                        _getCategoryColor(category.name)[1],
-                      ],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    borderRadius: BorderRadius.circular(16),
-                    boxShadow: [
-                      BoxShadow(
-                        color: _getCategoryColor(category.name)[0].withOpacity(0.3),
-                        blurRadius: 8,
-                        offset: const Offset(0, 4),
-                      ),
+        return GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            mainAxisSpacing: 16,
+            crossAxisSpacing: 16,
+            childAspectRatio: aspectRatio,
+          ),
+          itemCount: vm.categories.length,
+          itemBuilder: (context, index) {
+            final category = vm.categories[index];
+            return GestureDetector(
+              onTap: () {
+                final categoryId = category.name.toLowerCase();
+                context.push(
+                    '/home/category/$categoryId?name=${Uri.encodeComponent(category.name)}');
+              },
+              child: Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      _getCategoryColor(category.name)[0],
+                      _getCategoryColor(category.name)[1],
                     ],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
                   ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Container(
-                          width: 40,
-                          height: 40,
+                  borderRadius: BorderRadius.circular(10),
+                  boxShadow: [
+                    BoxShadow(
+                      color:
+                          _getCategoryColor(category.name)[0].withOpacity(0.3),
+                      blurRadius: 8,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: Stack(
+                  children: [
+                    // Larger geometric pattern in lower right
+                    Positioned(
+                      bottom: -15,
+                      right: -15,
+                      child: Transform.rotate(
+                        angle: 0.5, // 30 degrees rotation
+                        child: Container(
+                          width: 70,
+                          height: 70,
                           decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.25),
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(12),
+                            color: Colors.white.withOpacity(0.1),
                           ),
-                          child: Icon(
-                            _getCategoryIcon(category.name),
-                            color: Colors.white,
-                            size: 20,
-                          ),
-                        ),
-                        Flexible(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
+                          child: Stack(
                             children: [
-                              Text(
-                                category.name,
-                                style: AppTextStyles.titleM(context).copyWith(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 14,
+                              Positioned(
+                                top: 10,
+                                left: 10,
+                                child: Container(
+                                  width: 20,
+                                  height: 20,
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(5),
+                                    color: Colors.white.withOpacity(0.2),
+                                  ),
                                 ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
                               ),
-                              const SizedBox(height: 2),
-                              Text(
-                                '${category.sessionCount} sessions',
-                                style: AppTextStyles.bodyS(context).copyWith(
-                                  color: Colors.white.withOpacity(0.85),
-                                  fontSize: 11,
+                              Positioned(
+                                bottom: 10,
+                                right: 10,
+                                child: Container(
+                                  width: 15,
+                                  height: 15,
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(3),
+                                    color: Colors.white.withOpacity(0.2),
+                                  ),
                                 ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
                               ),
                             ],
                           ),
                         ),
-                      ],
+                      ),
                     ),
-                  ),
+                    // Content
+                    Padding(
+                      padding: EdgeInsets.all(cardPadding),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Icon(
+                            _getCategoryIcon(category.name),
+                            color: Colors.white,
+                            size: iconSize,
+                          ),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              children: [
+                                Text(
+                                  category.name,
+                                  style: AppTextStyles.titleM(context).copyWith(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: titleFontSize,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                SizedBox(height: isSmallScreen ? 1 : 2),
+                                Text(
+                                  '${category.sessionCount} sessions',
+                                  style: AppTextStyles.bodyS(context).copyWith(
+                                    color: Colors.white.withOpacity(0.85),
+                                    fontSize: subtitleFontSize,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-              );
-            },
-          ),
+              ),
+            );
+          },
         );
       },
     );
@@ -345,17 +416,35 @@ class ExploreTabScreen extends StatelessWidget {
   List<Color> _getCategoryColor(String categoryName) {
     switch (categoryName.toLowerCase()) {
       case 'chemistry':
-        return [const Color(0xFFF06292), const Color(0xFFE91E63)]; // Pink
+        return [
+          const Color.fromARGB(255, 113, 168, 255),
+          const Color(0xFF4285F4)
+        ];
       case 'biology':
-        return [const Color(0xFF66BB6A), const Color(0xFF4CAF50)]; // Green
+        return [
+          const Color.fromARGB(255, 118, 222, 123),
+          const Color(0xFF4CAF50)
+        ];
       case 'english':
-        return [const Color(0xFF42A5F5), const Color(0xFF2196F3)]; // Blue
+        return [
+          const Color.fromARGB(255, 255, 144, 103),
+          const Color(0xFFFF6B35)
+        ];
       case 'history':
-        return [const Color(0xFFFFB74D), const Color(0xFFFF9800)]; // Orange
+        return [
+          const Color.fromARGB(255, 255, 73, 134),
+          const Color(0xFFE91E63)
+        ];
       case 'technology':
-        return [const Color(0xFFAB47BC), const Color(0xFF9C27B0)]; // Purple
+        return [
+          const Color(0xFF00BCD4),
+          const Color.fromARGB(255, 0, 164, 185)
+        ];
       case 'laws':
-        return [const Color(0xFF26C6DA), const Color(0xFF00BCD4)]; // Cyan
+        return [
+          const Color.fromARGB(255, 195, 55, 219),
+          const Color(0xFF9C27B0)
+        ];
       default:
         return [const Color(0xFF42A5F5), const Color(0xFF2196F3)];
     }

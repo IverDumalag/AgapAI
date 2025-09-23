@@ -18,6 +18,7 @@ import 'package:agapai/ui/forgot_password/widgets/reset_password_success_screen.
 import 'package:agapai/ui/home/widgets/home_tab_screen.dart';
 import 'package:agapai/ui/session/widgets/sessions_tab_screen.dart';
 import 'package:agapai/ui/home/widgets/explore_tab_screen.dart';
+import 'package:agapai/ui/leaderboard/widgets/leaderboard_tab_screen.dart';
 import 'package:agapai/ui/profile/widgets/profile_tab_screen.dart';
 import 'package:agapai/ui/core/widgets/scaffold_with_nav.dart';
 import 'package:agapai/ui/scan/widgets/scan_screen.dart';
@@ -30,6 +31,7 @@ import 'package:agapai/ui/legal/widgets/terms_of_service_screen.dart';
 import 'package:agapai/ui/legal/widgets/privacy_policy_screen.dart';
 import 'package:agapai/ui/category/widgets/category_details_screen.dart';
 import 'package:agapai/ui/category/view_model/category_view_model.dart';
+import 'package:agapai/ui/notifications/widgets/notifications_screen.dart';
 
 // ViewModels
 import 'package:agapai/ui/landing_screen/view_model/landing_view_model.dart';
@@ -37,6 +39,7 @@ import 'package:agapai/ui/forgot_password/view_model/forgot_password_view_model.
 import 'package:agapai/ui/login/view_model/login_view_model.dart';
 import 'package:agapai/ui/register/view_model/register_view_model.dart';
 import 'package:agapai/ui/home/view_model/home_view_models.dart';
+import 'package:agapai/ui/leaderboard/view_model/leaderboard_view_model.dart';
 import 'package:agapai/ui/session/view_model/session_view_model.dart';
 import 'package:agapai/ui/verify/view_model/verify_view_model.dart';
 import 'package:agapai/ui/verify/view_model/check_mail_view_model.dart';
@@ -201,6 +204,21 @@ final goRouter = GoRouter(
             ),
           ],
         ),
+        // Leaderboard
+        StatefulShellBranch(
+          navigatorKey: shellNavigatorLeaderboardKey,
+          routes: [
+            GoRoute(
+              path: '/leaderboard',
+              pageBuilder: (context, state) => NoTransitionPage(
+                child: ChangeNotifierProvider(
+                  create: (_) => LeaderboardViewModel(),
+                  child: const LeaderboardTabScreen(),
+                ),
+              ),
+            ),
+          ],
+        ),
         // Profile
         StatefulShellBranch(
           navigatorKey: shellNavigatorProfileKey,
@@ -264,6 +282,26 @@ final goRouter = GoRouter(
     GoRoute(
       path: AppRoutes.privacy,
       builder: (context, state) => const PrivacyPolicyScreen(),
+    ),
+    // Notifications
+    GoRoute(
+      path: '/notifications',
+      builder: (context, state) {
+        // Get the existing HomeTabViewModel instance if it exists
+        try {
+          final homeVM = Provider.of<HomeTabViewModel>(context, listen: false);
+          return ChangeNotifierProvider.value(
+            value: homeVM,
+            child: const NotificationsScreen(),
+          );
+        } catch (e) {
+          // If no HomeTabViewModel exists, create a new one
+          return ChangeNotifierProvider(
+            create: (_) => HomeTabViewModel(AuthService()),
+            child: const NotificationsScreen(),
+          );
+        }
+      },
     ),
   ],
 );

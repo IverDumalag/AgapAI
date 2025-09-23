@@ -43,7 +43,7 @@ class _CategoryDetailsBody extends StatelessWidget {
             pinned: true,
             backgroundColor: AppColors.primary,
             leading: IconButton(
-              icon: const Icon(Icons.arrow_back_ios, color: Colors.white),
+              icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white),
               onPressed: () => Navigator.of(context).pop(),
             ),
 
@@ -184,7 +184,7 @@ class _CategoryDetailsBody extends StatelessWidget {
         children: [
           Text(
             'Available Sessions',
-            style: AppTextStyles.titleL(context).copyWith(
+            style: AppTextStyles.titleM(context).copyWith(
               color: AppColors.textDark,
               fontWeight: FontWeight.w600,
             ),
@@ -204,7 +204,7 @@ class _CategoryDetailsBody extends StatelessWidget {
               height: 48,
               decoration: BoxDecoration(
                 color: AppColors.surfaceVariant,
-                borderRadius: BorderRadius.circular(24),
+                borderRadius: BorderRadius.circular(5),
               ),
               child: TextField(
                 onChanged: vm.setSearchQuery,
@@ -233,7 +233,7 @@ class _CategoryDetailsBody extends StatelessWidget {
             height: 48,
             decoration: BoxDecoration(
               color: AppColors.primary,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(5),
             ),
             child: PopupMenuButton<String>(
               icon: Icon(
@@ -266,29 +266,31 @@ class _CategoryDetailsBody extends StatelessWidget {
   Widget _buildStatsCards(BuildContext context, CategoryViewModel vm) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: Row(
-        children: [
-          _buildStatCard(
-            context,
-            icon: Icons.play_circle_outline,
-            value: vm.totalSessions.toString(),
-            label: 'Total Sessions',
-          ),
-          const SizedBox(width: 12),
-          _buildStatCard(
-            context,
-            icon: Icons.people_outline,
-            value: vm.formattedActiveLearners,
-            label: 'Active Learners',
-          ),
-          const SizedBox(width: 12),
-          _buildStatCard(
-            context,
-            icon: Icons.trending_up,
-            value: vm.averageRating.toStringAsFixed(1),
-            label: 'Avg. Rating',
-          ),
-        ],
+      child: IntrinsicHeight(
+        child: Row(
+          children: [
+            _buildStatCard(
+              context,
+              icon: Icons.play_circle_outline,
+              value: vm.totalSessions.toString(),
+              label: 'Total Sessions',
+            ),
+            const SizedBox(width: 12),
+            _buildStatCard(
+              context,
+              icon: Icons.people_outline,
+              value: vm.formattedActiveLearners,
+              label: 'Active Learners',
+            ),
+            const SizedBox(width: 12),
+            _buildStatCard(
+              context,
+              icon: Icons.trending_up,
+              value: vm.averageRating.toStringAsFixed(1),
+              label: 'Avg. Rating',
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -304,7 +306,7 @@ class _CategoryDetailsBody extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: AppColors.surfaceVariant,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(8),
         ),
         child: Column(
           children: [
@@ -378,7 +380,7 @@ class _CategoryDetailsBody extends StatelessWidget {
 
     return SliverList.separated(
       itemCount: vm.filteredSessions.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 12),
+      separatorBuilder: (_, __) => const SizedBox(height: 16),
       itemBuilder: (context, index) {
         final session = vm.filteredSessions[index];
         return Padding(
@@ -389,12 +391,13 @@ class _CategoryDetailsBody extends StatelessWidget {
             date: session.dateCreated,
             durationSeconds: session.sessionLength,
             rating: session.sessionRating,
-            description: session.description,
+            listens: 78, // Placeholder for listen count
             isBookmarked: false, // TODO: Handle bookmark state
             onBookmarkTap: () {
               // TODO: Handle bookmark toggle
             },
             onTap: () => context.push('/session/${session.id}'),
+            uploader: session.uploader,
           ),
         );
       },
