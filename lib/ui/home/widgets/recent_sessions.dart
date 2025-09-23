@@ -14,7 +14,7 @@ class RecentSessions extends StatelessWidget {
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       itemCount: items.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 12),
+      separatorBuilder: (_, __) => const SizedBox(height: 16),
       itemBuilder: (context, i) {
         final it = items[i];
         return SessionProgressCard(
@@ -24,7 +24,13 @@ class RecentSessions extends StatelessWidget {
           durationSeconds: it.sessionLength,
           rating: it.sessionRating,
           donutSize: 60,
+          listens: 156, // Placeholder for listen count
+          isBookmarked: i == 0, // Make first item bookmarked for demo
+          onBookmarkTap: () {
+            // TODO: Handle bookmark toggle
+          },
           onTap: () => context.push('/session/${it.id}'),
+          uploader: it.uploader,
         );
       },
     );

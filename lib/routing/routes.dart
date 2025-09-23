@@ -14,10 +14,14 @@ class AppRoutes {
   static const String verifyEmail = '/verify-email';
   static const String checkMail = '/check-mail';
 
+  // Notifications
+  static const String notifications = '/notifications';
+
   // Bottom navigation branches (roots of each tab)
   static const String homeTab = '/home/tab';
   static const String sessionsTab = '/sessions/tab';
   static const String exploreTab = '/explore/tab';
+  static const String leaderboardTab = '/leaderboard/tab';
   static const String profileTab = '/profile/tab';
 
   // Scan
@@ -25,6 +29,9 @@ class AppRoutes {
 
 	// Session detail
 	static const String sessionDetail = '/session/:id';
+
+	// Category detail
+	static const String categoryDetail = '/category/:categoryName';
 
 	// Explain (Test My Understanding)
 	static const String explain = '/explain';
@@ -42,5 +49,7 @@ final shellNavigatorEventsKey =
     GlobalKey<NavigatorState>(debugLabel: 'shellEvents');
 final shellNavigatorOrgsKey =
     GlobalKey<NavigatorState>(debugLabel: 'shellOrgs');
+final shellNavigatorLeaderboardKey =
+    GlobalKey<NavigatorState>(debugLabel: 'shellLeaderboard');
 final shellNavigatorProfileKey =
     GlobalKey<NavigatorState>(debugLabel: 'shellProfile');

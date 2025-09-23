@@ -82,23 +82,22 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final vm = context.watch<RegisterViewModel>();
 
     return Scaffold(
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios, color: AppColors.textDark),
+          onPressed: () => Navigator.pop(context),
+        ),
+      ),
       body: Form(
         key: _formKey,
         child: SingleChildScrollView(
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 50.0),
+            padding: const EdgeInsets.symmetric(vertical: 20.0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Back button
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: IconButton(
-                    icon: const Icon(Icons.arrow_back_ios_new),
-                    color: AppColors.primary,
-                    onPressed: () => context.go(AppRoutes.login),
-                  ),
-                ),
                 // Title
                 Text(
                   'Create Account',
@@ -394,7 +393,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           Text('Have an account? ',
                               style: AppTextStyles.bodyM(context)),
                           TextButton(
-                            onPressed: () => context.go(AppRoutes.login),
+                            onPressed: () => Navigator.pop(context),
                             style: TextButton.styleFrom(
                               padding: EdgeInsets.zero,
                               minimumSize: const Size(0, 0),
