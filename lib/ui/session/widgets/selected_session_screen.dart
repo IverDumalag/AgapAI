@@ -26,7 +26,7 @@ class _SelectedSessionBody extends StatefulWidget {
   State<_SelectedSessionBody> createState() => _SelectedSessionBodyState();
 }
 
-class _SelectedSessionBodyState extends State<_SelectedSessionBody> 
+class _SelectedSessionBodyState extends State<_SelectedSessionBody>
     with SingleTickerProviderStateMixin {
   late AnimationController _animationController;
   late Animation<double> _fadeAnimation;
@@ -87,7 +87,8 @@ class _SelectedSessionBodyState extends State<_SelectedSessionBody>
                             color: Colors.black54,
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(Icons.close, color: Colors.white, size: 24),
+                          child: const Icon(Icons.close,
+                              color: Colors.white, size: 24),
                         ),
                         onPressed: () => Navigator.of(context).pop(),
                       ),
@@ -125,7 +126,8 @@ class _SelectedSessionBodyState extends State<_SelectedSessionBody>
             builder: (context) => Container(
               margin: const EdgeInsets.only(right: 10),
               child: IconButton(
-                icon: const Icon(Icons.ios_share_rounded, color: AppColors.primary),
+                icon: const Icon(Icons.ios_share_rounded,
+                    color: AppColors.primary),
                 tooltip: 'Share Session',
                 onPressed: () => _showShareBottomSheet(context, vm),
               ),
@@ -142,7 +144,8 @@ class _SelectedSessionBodyState extends State<_SelectedSessionBody>
                   const SizedBox(height: 16),
                   Text(
                     'Loading session...',
-                    style: AppTextStyles.bodyM(context).copyWith(color: AppColors.gray),
+                    style: AppTextStyles.bodyM(context)
+                        .copyWith(color: AppColors.gray),
                   ),
                 ],
               ),
@@ -152,11 +155,13 @@ class _SelectedSessionBodyState extends State<_SelectedSessionBody>
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.error_outline, size: 48, color: Colors.red.shade300),
+                      Icon(Icons.error_outline,
+                          size: 48, color: Colors.red.shade300),
                       const SizedBox(height: 16),
                       Text(
                         vm.error!,
-                        style: AppTextStyles.bodyM(context).copyWith(color: Colors.red),
+                        style: AppTextStyles.bodyM(context)
+                            .copyWith(color: Colors.red),
                         textAlign: TextAlign.center,
                       ),
                     ],
@@ -183,33 +188,39 @@ class _SelectedSessionBodyState extends State<_SelectedSessionBody>
                                       'assets/images/image_sample.png',
                                     ),
                                     child: Hero(
-                                      tag: 'session_image_assets/images/image_sample.png',
+                                      tag:
+                                          'session_image_assets/images/image_sample.png',
                                       child: Container(
                                         width: 70,
                                         height: 70,
                                         decoration: BoxDecoration(
                                           color: AppColors.surfaceVariant,
-                                          borderRadius: BorderRadius.circular(12),
+                                          borderRadius:
+                                              BorderRadius.circular(12),
                                           border: Border.all(
-                                            color: AppColors.gray.withOpacity(0.4),
+                                            color:
+                                                AppColors.gray.withOpacity(0.4),
                                             width: 0.5,
                                           ),
                                           boxShadow: [
                                             BoxShadow(
-                                              color: Colors.black.withOpacity(0.08),
+                                              color: Colors.black
+                                                  .withOpacity(0.08),
                                               blurRadius: 8,
                                               offset: const Offset(0, 2),
                                             ),
                                           ],
                                           image: DecorationImage(
-                                            image: AssetImage('assets/images/image_sample.png'),
+                                            image: AssetImage(
+                                                'assets/images/image_sample.png'),
                                             fit: BoxFit.cover,
                                           ),
                                         ),
                                         child: Material(
                                           color: Colors.transparent,
                                           child: InkWell(
-                                            borderRadius: BorderRadius.circular(12),
+                                            borderRadius:
+                                                BorderRadius.circular(12),
                                             onTap: () => _showFullScreenImage(
                                               context,
                                               'assets/images/image_sample.png',
@@ -218,7 +229,8 @@ class _SelectedSessionBodyState extends State<_SelectedSessionBody>
                                               alignment: Alignment.bottomRight,
                                               child: Container(
                                                 margin: const EdgeInsets.all(4),
-                                                padding: const EdgeInsets.all(4),
+                                                padding:
+                                                    const EdgeInsets.all(4),
                                                 decoration: BoxDecoration(
                                                   color: Colors.black54,
                                                   shape: BoxShape.circle,
@@ -238,11 +250,13 @@ class _SelectedSessionBodyState extends State<_SelectedSessionBody>
                                   const SizedBox(width: 16),
                                   Flexible(
                                     child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
                                         Text(
                                           vm.title,
-                                          style: AppTextStyles.titleL(context).copyWith(
+                                          style: AppTextStyles.titleL(context)
+                                              .copyWith(
                                             fontWeight: FontWeight.w700,
                                             color: AppColors.textDark,
                                           ),
@@ -254,12 +268,15 @@ class _SelectedSessionBodyState extends State<_SelectedSessionBody>
                                             vertical: 2,
                                           ),
                                           decoration: BoxDecoration(
-                                            color: AppColors.primary.withOpacity(0.1),
-                                            borderRadius: BorderRadius.circular(12),
+                                            color: AppColors.primary
+                                                .withOpacity(0.1),
+                                            borderRadius:
+                                                BorderRadius.circular(12),
                                           ),
                                           child: Text(
                                             vm.category,
-                                            style: AppTextStyles.labelM(context).copyWith(
+                                            style: AppTextStyles.labelM(context)
+                                                .copyWith(
                                               color: AppColors.primary,
                                               fontWeight: FontWeight.w500,
                                             ),
@@ -271,7 +288,7 @@ class _SelectedSessionBodyState extends State<_SelectedSessionBody>
                                 ],
                               ),
                               const SizedBox(height: 24),
-                              
+
                               // Content Section with TTS - This will fill remaining space
                               Expanded(
                                 child: AnimatedContainer(
@@ -288,28 +305,35 @@ class _SelectedSessionBodyState extends State<_SelectedSessionBody>
                                     ),
                                   ),
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       // TTS Button Row
                                       Material(
                                         color: Colors.transparent,
                                         child: InkWell(
-                                          borderRadius: BorderRadius.circular(24),
+                                          borderRadius:
+                                              BorderRadius.circular(24),
                                           onTap: vm.toggleTts,
                                           child: Row(
                                             mainAxisSize: MainAxisSize.min,
                                             children: [
                                               AnimatedContainer(
-                                                duration: const Duration(milliseconds: 200),
+                                                duration: const Duration(
+                                                    milliseconds: 200),
                                                 decoration: BoxDecoration(
                                                   color: vm.ttsPlaying
                                                       ? AppColors.primary
-                                                      : AppColors.primary.withOpacity(0.12),
+                                                      : AppColors.primary
+                                                          .withOpacity(0.12),
                                                   shape: BoxShape.circle,
                                                 ),
-                                                padding: const EdgeInsets.all(8),
+                                                padding:
+                                                    const EdgeInsets.all(8),
                                                 child: Icon(
-                                                  vm.ttsPlaying ? Icons.stop : Icons.volume_up,
+                                                  vm.ttsPlaying
+                                                      ? Icons.stop
+                                                      : Icons.volume_up,
                                                   color: vm.ttsPlaying
                                                       ? Colors.white
                                                       : AppColors.primary,
@@ -321,7 +345,9 @@ class _SelectedSessionBodyState extends State<_SelectedSessionBody>
                                                 vm.ttsPlaying
                                                     ? 'Stop Listening'
                                                     : 'Listen to Summary',
-                                                style: AppTextStyles.labelM(context).copyWith(
+                                                style: AppTextStyles.labelM(
+                                                        context)
+                                                    .copyWith(
                                                   color: AppColors.primary,
                                                   fontWeight: FontWeight.w500,
                                                 ),
@@ -331,19 +357,21 @@ class _SelectedSessionBodyState extends State<_SelectedSessionBody>
                                         ),
                                       ),
                                       const SizedBox(height: 16),
-                                
+
                                       // Summarized Text label
                                       Row(
                                         children: [
                                           Icon(
                                             Icons.article_outlined,
                                             size: 18,
-                                            color: AppColors.textDark.withOpacity(0.7),
+                                            color: AppColors.textDark
+                                                .withOpacity(0.7),
                                           ),
                                           const SizedBox(width: 6),
                                           Text(
                                             'Summarized Text',
-                                            style: AppTextStyles.titleS(context).copyWith(
+                                            style: AppTextStyles.titleS(context)
+                                                .copyWith(
                                               color: AppColors.textDark,
                                               fontWeight: FontWeight.w600,
                                             ),
@@ -351,15 +379,18 @@ class _SelectedSessionBodyState extends State<_SelectedSessionBody>
                                         ],
                                       ),
                                       const SizedBox(height: 12),
-                                
+
                                       // Scrollable summarized text - This will fill remaining space
                                       Expanded(
                                         child: Scrollbar(
                                           thumbVisibility: true,
                                           child: SingleChildScrollView(
                                             child: AnimatedDefaultTextStyle(
-                                              duration: const Duration(milliseconds: 200),
-                                              style: AppTextStyles.bodyM(context).copyWith(
+                                              duration: const Duration(
+                                                  milliseconds: 200),
+                                              style:
+                                                  AppTextStyles.bodyM(context)
+                                                      .copyWith(
                                                 color: AppColors.textDark,
                                                 height: 1.5,
                                               ),
@@ -377,7 +408,7 @@ class _SelectedSessionBodyState extends State<_SelectedSessionBody>
                           ),
                         ),
                       ),
-                      
+
                       // Sticky Bottom Section
                       SafeArea(
                         top: false,
@@ -395,7 +426,8 @@ class _SelectedSessionBodyState extends State<_SelectedSessionBody>
                                       thumbShape: const RoundSliderThumbShape(
                                         enabledThumbRadius: 6,
                                       ),
-                                      overlayShape: const RoundSliderOverlayShape(
+                                      overlayShape:
+                                          const RoundSliderOverlayShape(
                                         overlayRadius: 8,
                                       ),
                                     ),
@@ -403,26 +435,31 @@ class _SelectedSessionBodyState extends State<_SelectedSessionBody>
                                       value: vm.audioProgress,
                                       onChanged: (v) => vm.seekAudio(v),
                                       activeColor: AppColors.primary,
-                                      inactiveColor: AppColors.gray.withOpacity(0.2),
+                                      inactiveColor:
+                                          AppColors.gray.withOpacity(0.2),
                                     ),
                                   ),
-                                  
+
                                   // Time Labels
                                   Padding(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 8),
                                     child: Row(
-                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
                                       children: [
                                         Text(
                                           vm.audioPositionText,
-                                          style: AppTextStyles.labelS(context).copyWith(
+                                          style: AppTextStyles.labelS(context)
+                                              .copyWith(
                                             color: AppColors.gray,
                                             fontWeight: FontWeight.w500,
                                           ),
                                         ),
                                         Text(
                                           vm.audioDurationText,
-                                          style: AppTextStyles.labelS(context).copyWith(
+                                          style: AppTextStyles.labelS(context)
+                                              .copyWith(
                                             color: AppColors.gray,
                                             fontWeight: FontWeight.w500,
                                           ),
@@ -430,9 +467,9 @@ class _SelectedSessionBodyState extends State<_SelectedSessionBody>
                                       ],
                                     ),
                                   ),
-                                  
+
                                   const SizedBox(height: 20),
-                                  
+
                                   // Playback Controls
                                   Row(
                                     mainAxisAlignment: MainAxisAlignment.center,
@@ -452,9 +489,9 @@ class _SelectedSessionBodyState extends State<_SelectedSessionBody>
                                   ),
                                 ],
                               ),
-                              
+
                               const SizedBox(height: 42),
-                              
+
                               // View Result Button
                               SizedBox(
                                 height: 52,
@@ -470,8 +507,11 @@ class _SelectedSessionBodyState extends State<_SelectedSessionBody>
                                           top: Radius.circular(28),
                                         ),
                                       ),
-                                      builder: (_) => SessionFeedbackBottomSheet(
+                                      builder: (_) =>
+                                          SessionFeedbackBottomSheet(
                                         rating: vm.rating,
+                                        isRatingPercentage:
+                                            true, // Using 1-100 scale from session scores
                                       ),
                                     );
                                   },
@@ -479,7 +519,8 @@ class _SelectedSessionBodyState extends State<_SelectedSessionBody>
                                     backgroundColor: AppColors.primary,
                                     foregroundColor: Colors.white,
                                     elevation: 2,
-                                    shadowColor: AppColors.primary.withOpacity(0.3),
+                                    shadowColor:
+                                        AppColors.primary.withOpacity(0.3),
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(12),
                                     ),
@@ -593,7 +634,8 @@ class _SelectedSessionBodyState extends State<_SelectedSessionBody>
     }
   }
 
-  void _showShareBottomSheet(BuildContext context, SelectedSessionViewModel vm) {
+  void _showShareBottomSheet(
+      BuildContext context, SelectedSessionViewModel vm) {
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.white,

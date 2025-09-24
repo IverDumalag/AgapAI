@@ -44,115 +44,119 @@ class _HomeTabScreenState extends State<HomeTabScreen> {
         ),
         automaticallyImplyLeading: false,
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Ready to Learn Banner
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    const Color.fromARGB(255, 255, 245, 231),
-                    const Color.fromARGB(255, 255, 223, 198),
-                  ],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
+      body: RefreshIndicator(
+        onRefresh: vm.refresh,
+        color: AppColors.primary,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Ready to Learn Banner
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      const Color.fromARGB(255, 255, 245, 231),
+                      const Color.fromARGB(255, 255, 223, 198),
+                    ],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(10),
                 ),
-                borderRadius: BorderRadius.circular(10),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Ready to learn something new today?',
+                            style: AppTextStyles.titleL(context).copyWith(
+                              color: AppColors.textDark,
+                              fontWeight: FontWeight.w600,
+                              height: 1.1,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Expand your knowledge and boost your skills with AgapAI.',
+                            style: AppTextStyles.bodyS(context).copyWith(
+                              color: AppColors.textDark,
+                              height: 1.4,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 5),
+                    Image.asset(
+                      'assets/images/image_question.png',
+                      width: 120,
+                      height: 120,
+                      fit: BoxFit.contain,
+                    ),
+                  ],
+                ),
               ),
-              child: Row(
+              const SizedBox(height: 24),
+
+              // Browse Categories Section
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Ready to learn something new today?',
-                          style: AppTextStyles.titleL(context).copyWith(
-                            color: AppColors.textDark,
-                            fontWeight: FontWeight.w600,
-                            height: 1.1,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Expand your knowledge and boost your skills with AgapAI.',
-                          style: AppTextStyles.bodyS(context).copyWith(
-                            color: AppColors.textDark,
-                            height: 1.4,
-                          ),
-                        ),
-                      ],
+                  Text(
+                    'Browse Categories',
+                    style: AppTextStyles.titleM(context).copyWith(
+                      color: AppColors.textDark,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-                  const SizedBox(width: 5),
-                  Image.asset(
-                    'assets/images/image_question.png',
-                    width: 120,
-                    height: 120,
-                    fit: BoxFit.contain,
+                  TextButton(
+                    onPressed: () {},
+                    child: Text(
+                      'View all',
+                      style: AppTextStyles.bodyM(context).copyWith(
+                        color: AppColors.primary,
+                      ),
+                    ),
                   ),
                 ],
               ),
-            ),
-            const SizedBox(height: 24),
+              const SizedBox(height: 16),
 
-            // Browse Categories Section
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Browse Categories',
-                  style: AppTextStyles.titleM(context).copyWith(
-                    color: AppColors.textDark,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                TextButton(
-                  onPressed: () {},
-                  child: Text(
-                    'View all',
-                    style: AppTextStyles.bodyM(context).copyWith(
-                      color: AppColors.primary,
+              // Categories Grid
+              _buildCategoriesGrid(),
+              const SizedBox(height: 16),
+
+              // Recent Sessions Section
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Recent Sessions',
+                    style: AppTextStyles.titleM(context).copyWith(
+                      color: AppColors.textDark,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-
-            // Categories Grid
-            _buildCategoriesGrid(),
-            const SizedBox(height: 16),
-
-            // Recent Sessions Section
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Recent Sessions',
-                  style: AppTextStyles.titleM(context).copyWith(
-                    color: AppColors.textDark,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                TextButton(
-                  onPressed: () {},
-                  child: Text(
-                    'View all',
-                    style: AppTextStyles.bodyM(context).copyWith(
-                      color: AppColors.primary,
+                  TextButton(
+                    onPressed: () {},
+                    child: Text(
+                      'View all',
+                      style: AppTextStyles.bodyM(context).copyWith(
+                        color: AppColors.primary,
+                      ),
                     ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            RecentSessions(items: vm.recentSessions),
-          ],
+                ],
+              ),
+              const SizedBox(height: 16),
+              RecentSessions(items: vm.recentSessions),
+            ],
+          ),
         ),
       ),
     );

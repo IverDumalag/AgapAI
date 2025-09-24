@@ -2,6 +2,8 @@ import 'package:agapai/data/services/auth_service.dart';
 import 'package:agapai/data/services/categories_services.dart';
 import 'package:agapai/data/services/session_history_services.dart';
 import 'package:agapai/data/services/sessions_services.dart';
+import 'package:agapai/data/services/session_history_services.dart';
+import 'package:agapai/data/services/session_history_score_services.dart';
 import 'package:agapai/domain/models/category_model.dart';
 import 'package:agapai/domain/models/sessions_model.dart';
 import 'package:flutter/foundation.dart';
@@ -322,6 +324,12 @@ class HomeTabViewModel extends ChangeNotifier {
       notifyListeners();
     }
   }
+
+  /// Refresh all home screen data
+  Future<void> refresh() async {
+    // Load user profile and all related data
+    await loadUserProfile();
+  }
 }
 
 class ExploreTabViewModel extends ChangeNotifier {
@@ -433,7 +441,11 @@ class ExploreTabViewModel extends ChangeNotifier {
 // Utility methods for converting SessionModel to RecentSessionItem
 class SessionUtils {
   static final CategoriesService _categoriesService = CategoriesService();
-  static final SessionHistoryService _sessionHistoryService = SessionHistoryService();
+
+  static final SessionHistoryService _historyService = SessionHistoryService();
+  static final SessionHistoryScoreService _scoreService =
+      SessionHistoryScoreService();
+
   static Map<int, String> _categoryCache = {};
 
   // Shared category icons and colors
@@ -477,13 +489,18 @@ class SessionUtils {
     String uploader =
         isPublic ? _generateUploaderName(session.sessionName) : 'You';
 
+    // Get actual overall score from session history scores
+    double sessionRating = await _getActualSessionRating(session.sessionId);
+
     return RecentSessionItem(
       id: session.sessionId.toString(),
       subject: categoryName,
       title: session.sessionName,
       dateCreated: session.dateCreated,
-      sessionLength: sessionLength,
-      sessionRating: _calculateSessionRating(session.numOfListens),
+
+      sessionLength: _estimateSessionLength(session.summaryText),
+      sessionRating: sessionRating, // Now using actual scores!
+
       description: session.summaryText,
       uploader: uploader,
       listens: session.numOfListens,
@@ -524,13 +541,33 @@ class SessionUtils {
     return 15 * 60; // 15 minutes default
   }
 
-  /// Calculate session rating based on listen count
-  static double _calculateSessionRating(int listens) {
-    // Simple algorithm: higher listens = higher rating
-    // Scale from 0.7 to 0.98 based on listens
-    if (listens == 0) return 0.75;
-    if (listens >= 100) return 0.98;
-    return 0.75 + (listens / 100) * 0.23;
+  /// Get the actual overall score for a session from session history
+  static Future<double> _getActualSessionRating(int sessionId) async {
+    try {
+      // First get session history entries for this session
+      final sessionHistory = await _historyService.getSessionHistory(sessionId);
+
+      if (sessionHistory.isEmpty) {
+        // No session history found, return 0.0
+        return 0.0;
+      }
+
+      // Get scores for the latest session history entry
+      final latestHistory = sessionHistory.first;
+      final scores = await _scoreService
+          .getScoresForSessionHistory(latestHistory.historyId);
+
+      if (scores.isNotEmpty) {
+        // Return the latest overall score as a ratio for display
+        return scores.first.overallScoreAsRatio;
+      }
+
+      // Fallback to 0.0 if no scores found
+      return 0.0;
+    } catch (e) {
+      print('Error fetching session rating: $e');
+      return 0.0;
+    }
   }
 
   /// Clear category cache (useful when categories are updated)

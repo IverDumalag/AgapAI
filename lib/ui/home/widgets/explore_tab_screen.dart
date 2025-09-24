@@ -215,7 +215,12 @@ class _ExploreTabScreenState extends State<ExploreTabScreen> {
               date: session.dateCreated,
               durationSeconds: session.sessionLength,
               rating: session.sessionRating,
+
+              isRatingPercentage: false, // RecentSessionItem uses 0-1 scale
+
+
               listens: session.listens,
+
               isBookmarked: false,
               onBookmarkTap: () {},
               onTap: () => context.push('/session/${session.id}'),
@@ -246,6 +251,7 @@ class _ExploreTabScreenState extends State<ExploreTabScreen> {
               date: session.dateCreated,
               durationSeconds: session.sessionLength,
               rating: session.sessionRating,
+              isRatingPercentage: false, // RecentSessionItem uses 0-1 scale
               listens: session.listens,
               isBookmarked: false,
               onBookmarkTap: () {},

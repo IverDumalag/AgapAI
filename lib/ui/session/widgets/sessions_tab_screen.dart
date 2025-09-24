@@ -124,6 +124,7 @@ class _SessionsTabScreenState extends State<SessionsTabScreen> {
                                     date: s.item.date,
                                     durationSeconds: s.sessionLength,
                                     rating: s.sessionRating,
+                                    isRatingPercentage: s.isRatingPercentage,
                                     donutSize: 60,
                                     listens: s.listens,
                                     isBookmarked: i % 3 == 0,
@@ -134,7 +135,8 @@ class _SessionsTabScreenState extends State<SessionsTabScreen> {
                                         context.push('/session/${s.item.id}'),
                                     uploader: s.uploader,
                                     onEdit: () => _editSession(context, s),
-                                    onDelete: () => _deleteSession(context, vm, s),
+                                    onDelete: () =>
+                                        _deleteSession(context, vm, s),
                                     isPublic: s.isPublic,
                                   );
                                 },
@@ -343,8 +345,8 @@ class _SessionsTabScreenState extends State<SessionsTabScreen> {
     context.push('/session-management/edit/${session.item.id}');
   }
 
-  void _deleteSession(BuildContext context, SessionsTabViewModel vm,
-      SessionDisplay session) {
+  void _deleteSession(
+      BuildContext context, SessionsTabViewModel vm, SessionDisplay session) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -359,7 +361,8 @@ class _SessionsTabScreenState extends State<SessionsTabScreen> {
           TextButton(
             onPressed: () async {
               Navigator.of(context).pop();
-              final success = await vm.deleteSession(int.parse(session.item.id));
+              final success =
+                  await vm.deleteSession(int.parse(session.item.id));
               if (!success && context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(

@@ -4,6 +4,7 @@ import 'package:agapai/data/services/session_history_services.dart';
 import 'package:agapai/data/services/session_history_score_services.dart';
 import 'package:agapai/data/services/categories_services.dart';
 import 'package:agapai/domain/models/category_model.dart';
+import 'package:agapai/domain/models/sessions_history_scores_model.dart';
 
 class SessionCreateViewModel extends ChangeNotifier {
   final SessionsService _sessionsService = SessionsService();
@@ -28,13 +29,13 @@ class SessionCreateViewModel extends ChangeNotifier {
   Duration _duration = Duration.zero;
   int _attemptNumber = 1;
 
-  // Score data
-  double _accuracy = 0.0;
-  double _fluency = 0.0;
-  double _coherence = 0.0;
-  double _grammar = 0.0;
-  double _vocab = 0.0;
-  double _speakingRate = 0.0;
+  // Score data (1-100 scale)
+  double _accuracy = 85.0;
+  double _fluency = 85.0;
+  double _coherence = 85.0;
+  double _grammar = 85.0;
+  double _vocab = 85.0;
+  double _speakingRate = 85.0;
   String _feedbackText = '';
 
   // Categories
@@ -67,8 +68,13 @@ class SessionCreateViewModel extends ChangeNotifier {
   double get speakingRate => _speakingRate;
   String get feedbackText => _feedbackText;
 
-  double get overallScore =>
-      (accuracy + fluency + coherence + grammar + vocab) / 5.0;
+  double get overallScore => SessionHistoryScoreModel.calculateOverallScore(
+        accuracy: accuracy,
+        fluency: fluency,
+        coherence: coherence,
+        grammar: grammar,
+        vocab: vocab,
+      );
 
   /// Initialize - load categories
   Future<void> initialize() async {
@@ -197,11 +203,16 @@ class SessionCreateViewModel extends ChangeNotifier {
   bool get canCreateSession =>
       canProceedFromStep0 &&
       canProceedFromStep1 &&
-      _accuracy >= 0 &&
-      _fluency >= 0 &&
-      _coherence >= 0 &&
-      _grammar >= 0 &&
-      _vocab >= 0;
+      _accuracy >= 1 &&
+      _accuracy <= 100 &&
+      _fluency >= 1 &&
+      _fluency <= 100 &&
+      _coherence >= 1 &&
+      _coherence <= 100 &&
+      _grammar >= 1 &&
+      _grammar <= 100 &&
+      _vocab >= 1 &&
+      _vocab <= 100;
 
   /// Create complete session with history and scores
   Future<bool> createCompleteSession() async {

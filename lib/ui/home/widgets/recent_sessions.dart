@@ -23,6 +23,7 @@ class RecentSessions extends StatelessWidget {
           date: it.dateCreated,
           durationSeconds: it.sessionLength,
           rating: it.sessionRating,
+          isRatingPercentage: false, // RecentSessionItem uses 0-1 scale
           donutSize: 60,
           listens: it.listens,
           isBookmarked: i == 0, // Make first item bookmarked for demo
