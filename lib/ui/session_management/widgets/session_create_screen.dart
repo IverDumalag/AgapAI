@@ -353,7 +353,7 @@ class _SessionCreateScreenState extends State<SessionCreateScreen> {
                 ),
                 const Spacer(),
                 Text(
-                  '${vm.overallScore.toStringAsFixed(1)}/5.0',
+                  '${vm.overallScore.round()}%',
                   style: AppTextStyles.titleM(context).copyWith(
                     color: AppColors.primary,
                     fontWeight: FontWeight.w700,
@@ -399,7 +399,7 @@ class _SessionCreateScreenState extends State<SessionCreateScreen> {
               ),
               const Spacer(),
               Text(
-                value.toStringAsFixed(1),
+                '${value.round()}%',
                 style: AppTextStyles.bodyM(context).copyWith(
                   color: AppColors.primary,
                   fontWeight: FontWeight.w600,
@@ -409,9 +409,9 @@ class _SessionCreateScreenState extends State<SessionCreateScreen> {
           ),
           Slider(
             value: value,
-            min: 0.0,
-            max: 5.0,
-            divisions: 50,
+            min: 1.0,
+            max: 100.0,
+            divisions: 99,
             activeColor: AppColors.primary,
             onChanged: onChanged,
           ),

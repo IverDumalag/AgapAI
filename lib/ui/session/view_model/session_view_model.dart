@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:agapai/domain/models/session_item_model.dart';
 import 'package:agapai/data/services/categories_services.dart';
 import 'package:agapai/data/services/sessions_services.dart';
+import 'package:agapai/data/services/session_history_services.dart';
+import 'package:agapai/data/services/session_history_score_services.dart';
 import 'package:agapai/domain/models/category_model.dart';
 
 class SessionDisplay {
@@ -10,18 +12,23 @@ class SessionDisplay {
   final double sessionRating;
   final String uploader;
   final bool isPublic;
+  final bool isRatingPercentage; // If true, sessionRating is 1-100 scale
+
   SessionDisplay({
     required this.item,
     required this.sessionLength,
     required this.sessionRating,
     required this.uploader,
     required this.isPublic,
+    this.isRatingPercentage = false,
   });
 }
 
 class SessionsTabViewModel extends ChangeNotifier {
   final CategoriesService _categoriesService = CategoriesService();
   final SessionsService _sessionsService = SessionsService();
+  final SessionHistoryService _historyService = SessionHistoryService();
+  final SessionHistoryScoreService _scoreService = SessionHistoryScoreService();
 
   // Categories data
   List<CategoryModel> _categories = [];
@@ -90,13 +97,17 @@ class SessionsTabViewModel extends ChangeNotifier {
           date: session.dateCreated,
         );
 
+        // Get actual session rating from database
+        final actualRating = await _getActualSessionRating(session.sessionId);
+
         // Create SessionDisplay
         final sessionDisplay = SessionDisplay(
           item: sessionItem,
           sessionLength: _estimateSessionLength(session.summaryText),
-          sessionRating: _calculateSessionRating(session.numOfListens),
+          sessionRating: actualRating, // Now using actual scores!
           uploader: 'You', // Since these are user's own sessions
           isPublic: session.isPublic,
+          isRatingPercentage: false, // Using ratio format (0-1 scale)
         );
 
         _sessions.add(sessionDisplay);
@@ -136,13 +147,33 @@ class SessionsTabViewModel extends ChangeNotifier {
     return (minutes * 60).clamp(5 * 60, 60 * 60); // 5-60 minutes
   }
 
-  // Calculate session rating based on listen count
-  double _calculateSessionRating(int listens) {
-    // Simple algorithm: higher listens = higher rating
-    // Scale from 0.7 to 0.98 based on listens
-    if (listens == 0) return 0.75;
-    if (listens >= 100) return 0.98;
-    return 0.75 + (listens / 100) * 0.23;
+  /// Get the actual overall score for a session from session history
+  Future<double> _getActualSessionRating(int sessionId) async {
+    try {
+      // First get session history entries for this session
+      final sessionHistory = await _historyService.getSessionHistory(sessionId);
+
+      if (sessionHistory.isEmpty) {
+        // No session history found, return 0.0
+        return 0.0;
+      }
+
+      // Get scores for the latest session history entry
+      final latestHistory = sessionHistory.first;
+      final scores = await _scoreService
+          .getScoresForSessionHistory(latestHistory.historyId);
+
+      if (scores.isNotEmpty) {
+        // Return the latest overall score as a ratio for display
+        return scores.first.overallScoreAsRatio;
+      }
+
+      // Fallback to 0.0 if no scores found
+      return 0.0;
+    } catch (e) {
+      print('Error fetching session rating: $e');
+      return 0.0;
+    }
   }
 
   // Filter methods
@@ -197,7 +228,8 @@ class SessionsTabViewModel extends ChangeNotifier {
     try {
       final success = await _sessionsService.deleteSession(sessionId);
       if (success) {
-        _sessions.removeWhere((session) => session.item.id == sessionId.toString());
+        _sessions
+            .removeWhere((session) => session.item.id == sessionId.toString());
         notifyListeners();
       }
       return success;

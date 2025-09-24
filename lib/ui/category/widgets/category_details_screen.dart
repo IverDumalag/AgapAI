@@ -9,7 +9,7 @@ import 'package:go_router/go_router.dart';
 class CategoryDetailsScreen extends StatelessWidget {
   final String categoryId;
   final String categoryName;
-  
+
   const CategoryDetailsScreen({
     super.key,
     required this.categoryId,
@@ -31,7 +31,7 @@ class _CategoryDetailsBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<CategoryViewModel>();
-    
+
     return Scaffold(
       backgroundColor: Colors.white,
       body: CustomScrollView(
@@ -46,7 +46,6 @@ class _CategoryDetailsBody extends StatelessWidget {
               icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white),
               onPressed: () => Navigator.of(context).pop(),
             ),
-
             actions: [
               IconButton(
                 icon: const Icon(Icons.bookmark_border, color: Colors.white),
@@ -84,7 +83,7 @@ class _CategoryDetailsBody extends StatelessWidget {
                 ),
                 child: Stack(
                   children: [
-                    // Decorative squares 
+                    // Decorative squares
                     Positioned(
                       top: 60,
                       right: -20,
@@ -92,7 +91,7 @@ class _CategoryDetailsBody extends StatelessWidget {
                         width: 100,
                         height: 100,
                         decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(20), 
+                          borderRadius: BorderRadius.circular(20),
                           color: Colors.white.withOpacity(0.05),
                         ),
                       ),
@@ -104,7 +103,8 @@ class _CategoryDetailsBody extends StatelessWidget {
                         width: 80,
                         height: 80,
                         decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(20), // Square with rounded corners
+                          borderRadius: BorderRadius.circular(
+                              20), // Square with rounded corners
                           color: Colors.white.withOpacity(0.05),
                         ),
                       ),
@@ -115,7 +115,7 @@ class _CategoryDetailsBody extends StatelessWidget {
                         child: Column(
                           children: [
                             const Spacer(),
-                            
+
                             // Category Icon - Centered
                             Center(
                               child: Container(
@@ -146,7 +146,7 @@ class _CategoryDetailsBody extends StatelessWidget {
               ),
             ),
           ),
-          
+
           // Content Section
           SliverToBoxAdapter(
             child: Container(
@@ -155,22 +155,22 @@ class _CategoryDetailsBody extends StatelessWidget {
                 children: [
                   // Search and Filter
                   _buildSearchSection(context, vm),
-                  
+
                   // Statistics Cards
                   _buildStatsCards(context, vm),
-                  
+
                   // Available Sessions Header
                   _buildAvailableSessionsHeader(context),
                 ],
               ),
             ),
           ),
-          
+
           // Available Sessions List
           _buildAvailableSessionsList(context, vm),
-          
+
           const SliverToBoxAdapter(
-            child: SizedBox(height: 40), 
+            child: SizedBox(height: 40),
           ),
         ],
       ),
@@ -337,11 +337,12 @@ class _CategoryDetailsBody extends StatelessWidget {
     );
   }
 
-  Widget _buildAvailableSessionsList(BuildContext context, CategoryViewModel vm) {
+  Widget _buildAvailableSessionsList(
+      BuildContext context, CategoryViewModel vm) {
     if (vm.filteredSessions.isEmpty) {
       return SliverFillRemaining(
         child: Padding(
-          padding: const EdgeInsets.only(bottom: 40), 
+          padding: const EdgeInsets.only(bottom: 40),
           child: Center(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -391,6 +392,7 @@ class _CategoryDetailsBody extends StatelessWidget {
             date: session.dateCreated,
             durationSeconds: session.sessionLength,
             rating: session.sessionRating,
+            isRatingPercentage: false, // RecentSessionItem uses 0-1 scale
             listens: 78, // Placeholder for listen count
             isBookmarked: false, // TODO: Handle bookmark state
             onBookmarkTap: () {

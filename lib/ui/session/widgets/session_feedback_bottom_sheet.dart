@@ -7,12 +7,19 @@ import 'package:agapai/ui/session/view_model/session_feedback_view_model.dart';
 
 class SessionFeedbackBottomSheet extends StatelessWidget {
   final double rating;
-  const SessionFeedbackBottomSheet({super.key, required this.rating});
+  final bool isRatingPercentage;
+
+  const SessionFeedbackBottomSheet({
+    super.key,
+    required this.rating,
+    this.isRatingPercentage = false,
+  });
 
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
-      create: (_) => SessionFeedbackViewModel(rating),
+      create: (_) => SessionFeedbackViewModel(rating,
+          isRatingPercentage: isRatingPercentage),
       child: Consumer<SessionFeedbackViewModel>(
         builder: (context, vm, _) => Padding(
           padding: EdgeInsets.only(
@@ -50,7 +57,10 @@ class SessionFeedbackBottomSheet extends StatelessWidget {
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 24),
-              DonutRating(value: rating),
+              DonutRating(
+                value: rating,
+                isValuePercentage: isRatingPercentage,
+              ),
               const SizedBox(height: 16),
               Text(
                 "Your Score",
@@ -80,7 +90,8 @@ class SessionFeedbackBottomSheet extends StatelessWidget {
                     const SizedBox(height: 6),
                     Text(
                       vm.feedback,
-                      style: AppTextStyles.bodyM(context).copyWith(color: AppColors.textDark),
+                      style: AppTextStyles.bodyM(context)
+                          .copyWith(color: AppColors.textDark),
                     ),
                   ],
                 ),
@@ -89,12 +100,14 @@ class SessionFeedbackBottomSheet extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.lightbulb_outline, color: AppColors.primary, size: 20),
+                  Icon(Icons.lightbulb_outline,
+                      color: AppColors.primary, size: 20),
                   const SizedBox(width: 6),
                   Flexible(
                     child: Text(
                       "Tip: Review your mistakes and try again to improve your score!",
-                      style: AppTextStyles.bodyS(context).copyWith(color: AppColors.gray),
+                      style: AppTextStyles.bodyS(context)
+                          .copyWith(color: AppColors.gray),
                       textAlign: TextAlign.center,
                     ),
                   ),

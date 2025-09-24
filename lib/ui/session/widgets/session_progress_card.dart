@@ -10,7 +10,8 @@ class SessionProgressCard extends StatelessWidget {
     required this.title,
     required this.date,
     required this.durationSeconds,
-    required this.rating, // 0..1
+    required this.rating, // Can be 0-1 (legacy) or 1-100 (new)
+    this.isRatingPercentage = false, // If true, rating is already 1-100
     this.donutSize = 64,
     this.listens = 0,
     this.isBookmarked = false,
@@ -27,6 +28,7 @@ class SessionProgressCard extends StatelessWidget {
   final DateTime date;
   final int durationSeconds;
   final double rating;
+  final bool isRatingPercentage; // If true, rating is already 1-100
   final double donutSize;
   final int listens;
   final bool isBookmarked;
@@ -45,9 +47,8 @@ class SessionProgressCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Get the first letter of the first name
-    final String firstLetter = uploader.isNotEmpty 
-      ? uploader.split(' ').first[0].toUpperCase() 
-      : 'U';
+    final String firstLetter =
+        uploader.isNotEmpty ? uploader.split(' ').first[0].toUpperCase() : 'U';
 
     final card = Container(
       decoration: BoxDecoration(
@@ -66,9 +67,13 @@ class SessionProgressCard extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              _DonutChart(rating: rating, size: donutSize),
+              _DonutChart(
+                rating: rating,
+                size: donutSize,
+                isRatingPercentage: isRatingPercentage,
+              ),
               const SizedBox(width: 16),
-              
+
               // Right column: Title, Description, Listens & Duration
               Expanded(
                 child: Column(
@@ -85,7 +90,7 @@ class SessionProgressCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 4),
-                    
+
                     // Uploader with avatar
                     Row(
                       children: [
@@ -121,7 +126,7 @@ class SessionProgressCard extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 10),
-                    
+
                     // Listens and Duration row
                     Row(
                       children: [
@@ -236,17 +241,32 @@ class SessionProgressCard extends StatelessWidget {
 class _DonutChart extends StatelessWidget {
   final double rating;
   final double size;
-  const _DonutChart({required this.rating, required this.size});
+  final bool isRatingPercentage;
+
+  const _DonutChart({
+    required this.rating,
+    required this.size,
+    this.isRatingPercentage = false,
+  });
 
   Color _getRatingColor(double rating) {
-    if (rating >= 0.8) return const Color(0xFF4CAF50); 
-    if (rating >= 0.6) return const Color(0xFFFF9800); 
+    // Convert to 0-1 scale for color calculation if needed
+    final normalizedRating = isRatingPercentage ? rating / 100.0 : rating;
+    if (normalizedRating >= 0.8) return const Color(0xFF4CAF50);
+    if (normalizedRating >= 0.6) return const Color(0xFFFF9800);
     return const Color(0xFFF44336);
   }
 
   @override
   Widget build(BuildContext context) {
-    final percentage = (rating * 100).round();
+    // Calculate percentage and progress values
+    final percentage =
+        isRatingPercentage ? rating.round() : (rating * 100).round();
+
+    final progress = isRatingPercentage
+        ? (rating / 100.0).clamp(0.0, 1.0)
+        : rating.clamp(0.0, 1.0);
+
     return SizedBox(
       width: size,
       height: size,
@@ -264,7 +284,7 @@ class _DonutChart extends StatelessWidget {
           CustomPaint(
             size: Size(size, size),
             painter: _DonutPainter(
-              progress: rating.clamp(0.0, 1.0),
+              progress: progress,
               color: _getRatingColor(rating),
               strokeWidth: 8,
             ),

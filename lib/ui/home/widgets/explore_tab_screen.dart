@@ -215,6 +215,7 @@ class _ExploreTabScreenState extends State<ExploreTabScreen> {
               date: session.dateCreated,
               durationSeconds: session.sessionLength,
               rating: session.sessionRating,
+              isRatingPercentage: false, // RecentSessionItem uses 0-1 scale
               listens: 127,
               isBookmarked: false,
               onBookmarkTap: () {},
@@ -244,6 +245,7 @@ class _ExploreTabScreenState extends State<ExploreTabScreen> {
               date: session.dateCreated,
               durationSeconds: session.sessionLength,
               rating: session.sessionRating,
+              isRatingPercentage: false, // RecentSessionItem uses 0-1 scale
               listens: 89,
               isBookmarked: false,
               onBookmarkTap: () {},
