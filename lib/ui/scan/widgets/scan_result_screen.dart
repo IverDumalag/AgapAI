@@ -17,11 +17,43 @@ class ScanResultScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final input = InputImage.fromFile(file);
-    return ChangeNotifierProvider(
-      create: (_) => ScanResultViewModel(input),
-      child: _ScanResultBody(file: file),
-    );
+    // Verify file exists before creating InputImage
+    if (!file.existsSync()) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Error')),
+        body: const Center(
+          child: Text('Image file not found. Please try capturing again.'),
+        ),
+      );
+    }
+    
+    try {
+      final input = InputImage.fromFile(file);
+      return ChangeNotifierProvider(
+        create: (_) => ScanResultViewModel(input),
+        child: _ScanResultBody(file: file),
+      );
+    } catch (e) {
+      debugPrint('Error creating InputImage: $e');
+      return Scaffold(
+        appBar: AppBar(title: const Text('Error')),
+        body: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.error_outline, size: 64, color: Colors.red),
+              const SizedBox(height: 16),
+              Text('Failed to load image: $e'),
+              const SizedBox(height: 16),
+              ElevatedButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('Go Back'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
   }
 }
 
@@ -137,31 +169,31 @@ class _ScanResultBodyState extends State<_ScanResultBody>
           onPressed: () => Navigator.of(context).maybePop(),
         ),
         actions: [
-          IconButton(
-            icon: Icon(
-              _showExtractedText ? Icons.summarize : Icons.text_snippet,
-              color: AppColors.primary,
-            ),
-            tooltip: _showExtractedText ? 'Show Summary' : 'Show Raw Text',
-            onPressed: () async {
-              final vm = context.read<ScanResultViewModel>();
-              if (vm.rawText.isEmpty) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('No extracted text available')),
-                );
-                return;
-              }
-              // toggle icon state
-              setState(() => _showExtractedText = true);
+          // IconButton(
+          //   icon: Icon(
+          //     _showExtractedText ? Icons.summarize : Icons.text_snippet,
+          //     color: AppColors.primary,
+          //   ),
+          //   tooltip: _showExtractedText ? 'Show Summary' : 'Show Raw Text',
+          //   onPressed: () async {
+          //     final vm = context.read<ScanResultViewModel>();
+          //     if (vm.rawText.isEmpty) {
+          //       ScaffoldMessenger.of(context).showSnackBar(
+          //         const SnackBar(content: Text('No extracted text available')),
+          //       );
+          //       return;
+          //     }
+          //     // toggle icon state
+          //     setState(() => _showExtractedText = true);
 
-              // let the frame finish to avoid stutter
-              WidgetsBinding.instance.addPostFrameCallback((_) async {
-                await _showRawTextModal(context, vm.rawText);
-                if (!mounted) return;
-                setState(() => _showExtractedText = false);
-              });
-            },
-          ),
+          //     // let the frame finish to avoid stutter
+          //     WidgetsBinding.instance.addPostFrameCallback((_) async {
+          //       await _showRawTextModal(context, vm.rawText);
+          //       if (!mounted) return;
+          //       setState(() => _showExtractedText = false);
+          //     });
+          //   },
+          // ),
         ],
       ),
       body: vm.isLoading

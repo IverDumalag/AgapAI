@@ -31,13 +31,20 @@ class ScanResultViewModel extends ChangeNotifier {
   bool get shouldPreserve => _shouldPreserve;
 
   ScanResultViewModel(this.image) {
+    print('[ScanResultViewModel] Constructor called');
     _process();
   }
 
 Future<void> _process() async {
   try {
     print('[ScanResultViewModel] Starting OCR processing...');
-    final result = await _recognizer.processImage(image);
+    
+    // Process image with proper error handling
+    final result = await _recognizer.processImage(image).timeout(
+      const Duration(seconds: 30),
+      onTimeout: () => throw Exception('OCR processing timed out'),
+    );
+    
     _rawText = result.text;
     print('[ScanResultViewModel] OCR completed. Raw text: "$_rawText"');
     print('[ScanResultViewModel] Raw text length: ${_rawText.length}');
@@ -49,8 +56,17 @@ Future<void> _process() async {
     } else {
       // Try remote NLP summary first; fallback to local
       print('[ScanResultViewModel] Generating summary...');
-      final remote = await _nlp.summarize(_rawText);
-      _summary = remote ?? _summarize(_rawText);
+      try {
+        final remote = await _nlp.summarize(_rawText).timeout(
+          const Duration(seconds: 15),
+          onTimeout: () => null,
+        );
+        _summary = remote ?? _summarize(_rawText);
+      } catch (e) {
+        print('[ScanResultViewModel] NLP summary failed, using local: $e');
+        _summary = _summarize(_rawText);
+      }
+      
       print('[ScanResultViewModel] Summary generated: "$_summary"');
       print('[ScanResultViewModel] Summary length: ${_summary.length}');
       print('[ScanResultViewModel] Summary first 100 chars: ${_summary.substring(0, _summary.length > 100 ? 100 : _summary.length)}');
@@ -59,7 +75,7 @@ Future<void> _process() async {
     await _initTts();
   } catch (e) {
     print('[ScanResultViewModel] Error during processing: $e');
-    _error = 'Failed to process image: $e';
+    _error = 'Failed to process image: ${e.toString()}';
     _summary = '';
   } finally {
     _loading = false;
@@ -214,8 +230,21 @@ Future<void> _process() async {
     print('[ScanResultViewModel] Disposing... shouldPreserve=$_shouldPreserve');
     
     if (!_shouldPreserve) {
-      _recognizer.close();
-      _tts.stop();
+      // Properly dispose of resources
+      try {
+        _recognizer.close();
+        print('[ScanResultViewModel] TextRecognizer closed');
+      } catch (e) {
+        print('[ScanResultViewModel] Error closing TextRecognizer: $e');
+      }
+      
+      try {
+        _tts.stop();
+        print('[ScanResultViewModel] TTS stopped');
+      } catch (e) {
+        print('[ScanResultViewModel] Error stopping TTS: $e');
+      }
+      
       print('[ScanResultViewModel] Resources cleaned up');
     } else {
       print('[ScanResultViewModel] Preserving resources for navigation');

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
-import 'package:agapai/services/ai_analyzer_service.dart';
+import 'package:agapai/services/assessment_service.dart';
+import 'package:agapai/services/audio_converter.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:audio_waveforms/audio_waveforms.dart';
 import 'package:just_audio/just_audio.dart';
@@ -26,13 +27,20 @@ class ExplainViewModel extends ChangeNotifier {
       // Set up the recorder with proper settings
       await recorderController.checkPermission();
       
-      // Configure recorder settings
+      // Configure recorder settings for MP3 output
       recorderController
-        ..androidEncoder = AndroidEncoder.aac
+        ..androidEncoder = AndroidEncoder.aac  // AAC is widely supported, will convert to MP3 compatible
         ..androidOutputFormat = AndroidOutputFormat.mpeg4
         ..iosEncoder = IosEncoder.kAudioFormatMPEG4AAC
         ..sampleRate = 44100
         ..bitRate = 128000;
+        
+      debugPrint('[ExplainViewModel] Recorder configured for MP3-compatible output:');
+      debugPrint('  - Android encoder: AAC');
+      debugPrint('  - Android output format: MPEG4');
+      debugPrint('  - iOS encoder: MPEG4AAC');
+      debugPrint('  - Sample rate: 44100 Hz');
+      debugPrint('  - Bit rate: 128000 bps');
         
       print('[ExplainViewModel] Recorder initialized');
     } catch (e) {
@@ -55,20 +63,29 @@ class ExplainViewModel extends ChangeNotifier {
         await audioDirectory.create(recursive: true);
       }
       
-      // Generate unique filename
+      // Generate unique filename with MP3 extension
       final timestamp = DateTime.now().millisecondsSinceEpoch;
-      final fileName = 'recording_$timestamp.m4a';
+      final fileName = 'recording_$timestamp.mp3';
       final fullPath = path.join(audioDirectory.path, fileName);
       
+      debugPrint('[ExplainViewModel] Recording file details:');
+      debugPrint('  - Timestamp: $timestamp');
+      debugPrint('  - Filename: $fileName');
+      debugPrint('  - Full path: $fullPath');
+      debugPrint('  - Audio directory exists: ${await audioDirectory.exists()}');
+      
       // Start recording with specific path
+      debugPrint('[ExplainViewModel] Starting recording...');
       await recorderController.record(path: fullPath);
+      debugPrint('[ExplainViewModel] Recording started successfully');
       
       isRecording = true;
       isPaused = false;
       elapsed = Duration.zero;
       filePath = null; // Reset until recording is stopped
       
-      print('[ExplainViewModel] Started recording to: $fullPath');
+      debugPrint('[ExplainViewModel] ✅ Recording started to: $fullPath');
+      debugPrint('[ExplainViewModel] State updated: isRecording=$isRecording, isPaused=$isPaused');
       
       notifyListeners();
       _startTimer();
@@ -105,29 +122,55 @@ class ExplainViewModel extends ChangeNotifier {
 
   Future<void> stop() async {
     try {
+      debugPrint('[ExplainViewModel] Stopping recording...');
       final recordedPath = await recorderController.stop();
+      debugPrint('[ExplainViewModel] Recorder stop() returned: $recordedPath');
+      
       if (recordedPath != null) {
         filePath = recordedPath;
-        print('[ExplainViewModel] Recording stopped. File saved at: $filePath');
+        debugPrint('[ExplainViewModel] ✅ Recording stopped successfully');
+        debugPrint('[ExplainViewModel] File saved at: $filePath');
         
-        // Verify file exists
+        // Verify file exists and get details
         final file = File(filePath!);
-        if (await file.exists()) {
+        final fileExists = await file.exists();
+        debugPrint('[ExplainViewModel] File exists check: $fileExists');
+        
+        if (fileExists) {
           final fileSize = await file.length();
-          print('[ExplainViewModel] File exists. Size: $fileSize bytes');
+          final fileName = file.path.split('/').last;
+          debugPrint('[ExplainViewModel] ✅ File verified successfully:');
+          debugPrint('  - File name: $fileName');
+          debugPrint('  - File size: $fileSize bytes (${(fileSize / 1024).toStringAsFixed(2)} KB)');
+          debugPrint('  - File extension: ${fileName.split('.').last.toUpperCase()}');
+          debugPrint('  - Full path: ${file.path}');
+          
+          // Convert to MP3 if needed
+          debugPrint('[ExplainViewModel] Converting audio to MP3 format...');
+          final convertedFile = await AudioConverter.convertToMp3(file);
+          if (convertedFile != null) {
+            filePath = convertedFile.path;
+            debugPrint('[ExplainViewModel] ✅ Audio converted to MP3: $filePath');
+          } else {
+            debugPrint('[ExplainViewModel] ⚠️ Audio conversion failed, using original file');
+          }
         } else {
-          print('[ExplainViewModel] Warning: File does not exist at path: $filePath');
+          debugPrint('[ExplainViewModel] ❌ WARNING: File does not exist at path: $filePath');
         }
       } else {
-        print('[ExplainViewModel] Warning: No file path returned from recorder');
+        debugPrint('[ExplainViewModel] ❌ WARNING: No file path returned from recorder.stop()');
       }
       
       isRecording = false;
       isPaused = false;
+      debugPrint('[ExplainViewModel] Recording state updated: isRecording=$isRecording, isPaused=$isPaused');
       notifyListeners();
       _stopTimer();
-    } catch (e) {
-      print('[ExplainViewModel] Error stopping recording: $e');
+    } catch (e, stackTrace) {
+      debugPrint('[ExplainViewModel] ❌ Error stopping recording:');
+      debugPrint('[ExplainViewModel] Error type: ${e.runtimeType}');
+      debugPrint('[ExplainViewModel] Error message: $e');
+      debugPrint('[ExplainViewModel] Stack trace: $stackTrace');
       isRecording = false;
       isPaused = false;
       notifyListeners();
@@ -242,7 +285,7 @@ class ExplainViewModel extends ChangeNotifier {
     }
   }
 
-  // AI analysis
+  // Assessment analysis using new API
   Future<Map<String, dynamic>> analyzeRecordingWithApi({required String summaryText}) async {
     print('[ExplainViewModel] analyzeRecordingWithApi called');
     print('[ExplainViewModel] Summary text: $summaryText');
@@ -274,14 +317,25 @@ class ExplainViewModel extends ChangeNotifier {
         return {'status': 'error', 'message': 'Audio file is empty'};
       }
       
-      final service = AiAnalyzerService();
-      final result = await service.sendToaiService(
-        audioFilePath: filePath!,
-        summaryText: summaryText,
+      // Use the new assessment service
+      final assessmentService = AssessmentService();
+      final result = await assessmentService.assessAudio(
+        audioFile: file,
+        summary: summaryText,
       );
       
-      print('[ExplainViewModel] API call completed. Result: $result');
-      return result;
+      if (result != null) {
+        print('[ExplainViewModel] Assessment completed successfully');
+        return {
+          'status': 'success',
+          'assessmentResult': result,
+          'audioFile': file,
+          'summary': summaryText,
+        };
+      } else {
+        print('[ExplainViewModel] Assessment failed - null result');
+        return {'status': 'error', 'message': 'Assessment analysis failed'};
+      }
     } catch (e, stackTrace) {
       print('[ExplainViewModel] Error in analyzeRecordingWithApi: $e');
       print('[ExplainViewModel] Stack trace: $stackTrace');
@@ -290,6 +344,13 @@ class ExplainViewModel extends ChangeNotifier {
         'message': 'Failed to analyze recording: $e'
       };
     }
+  }
+
+  // Get the audio file for external use
+  File? getAudioFile() {
+    if (filePath == null) return null;
+    final file = File(filePath!);
+    return file.existsSync() ? file : null;
   }
 
   @override
