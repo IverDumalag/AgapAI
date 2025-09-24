@@ -127,6 +127,7 @@ class SessionsService {
     String? summaryText,
     String? sessionImageUrl,
     bool? isPublic,
+    int? categoryId,
   }) async {
     try {
       final user = _client.auth.currentUser;
@@ -140,6 +141,7 @@ class SessionsService {
       if (sessionImageUrl != null)
         updateData['session_image_url'] = sessionImageUrl;
       if (isPublic != null) updateData['public'] = isPublic;
+      if (categoryId != null) updateData['category_id'] = categoryId;
 
       final response = await _client
           .from('sessions')

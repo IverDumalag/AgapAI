@@ -24,13 +24,14 @@ class RecentSessions extends StatelessWidget {
           durationSeconds: it.sessionLength,
           rating: it.sessionRating,
           donutSize: 60,
-          listens: 156, // Placeholder for listen count
+          listens: it.listens,
           isBookmarked: i == 0, // Make first item bookmarked for demo
           onBookmarkTap: () {
             // TODO: Handle bookmark toggle
           },
           onTap: () => context.push('/session/${it.id}'),
           uploader: it.uploader,
+          showMenu: false,
         );
       },
     );
