@@ -98,5 +98,5 @@ flutter:
 flutter_launcher_icons:
   android: true
   ios: true
-  image_path: assets/images/logo_blue.png
+  image_path: assets/images/Agapai-Blue-Logo.png
   adaptive_icon_background: "#FFFFFF"
