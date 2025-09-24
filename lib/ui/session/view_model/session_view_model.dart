@@ -3,18 +3,19 @@ import 'package:agapai/domain/models/session_item_model.dart';
 import 'package:agapai/data/services/categories_services.dart';
 import 'package:agapai/data/services/sessions_services.dart';
 import 'package:agapai/domain/models/category_model.dart';
-import 'package:agapai/domain/models/sessions_model.dart';
 
 class SessionDisplay {
   final SessionItem item;
   final int sessionLength;
   final double sessionRating;
   final String uploader;
+  final bool isPublic;
   SessionDisplay({
     required this.item,
     required this.sessionLength,
     required this.sessionRating,
     required this.uploader,
+    required this.isPublic,
   });
 }
 
@@ -95,6 +96,7 @@ class SessionsTabViewModel extends ChangeNotifier {
           sessionLength: _estimateSessionLength(session.summaryText),
           sessionRating: _calculateSessionRating(session.numOfListens),
           uploader: 'You', // Since these are user's own sessions
+          isPublic: session.isPublic,
         );
 
         _sessions.add(sessionDisplay);
@@ -188,5 +190,25 @@ class SessionsTabViewModel extends ChangeNotifier {
       _categoriesLoading = false;
       notifyListeners();
     }
+  }
+
+  /// Delete a session
+  Future<bool> deleteSession(int sessionId) async {
+    try {
+      final success = await _sessionsService.deleteSession(sessionId);
+      if (success) {
+        _sessions.removeWhere((session) => session.item.id == sessionId.toString());
+        notifyListeners();
+      }
+      return success;
+    } catch (e) {
+      print('Error deleting session: $e');
+      return false;
+    }
+  }
+
+  /// Refresh sessions list
+  Future<void> refresh() async {
+    await loadSessions();
   }
 }
