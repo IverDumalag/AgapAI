@@ -1,6 +1,5 @@
 import 'package:agapai/data/services/auth_service.dart';
 import 'package:agapai/data/services/categories_services.dart';
-import 'package:agapai/data/services/session_history_services.dart';
 import 'package:agapai/data/services/sessions_services.dart';
 import 'package:agapai/data/services/session_history_services.dart';
 import 'package:agapai/data/services/session_history_score_services.dart';
@@ -497,10 +496,8 @@ class SessionUtils {
       subject: categoryName,
       title: session.sessionName,
       dateCreated: session.dateCreated,
-
-      sessionLength: _estimateSessionLength(session.summaryText),
+      sessionLength: sessionLength, // Now using actual duration!
       sessionRating: sessionRating, // Now using actual scores!
-
       description: session.summaryText,
       uploader: uploader,
       listens: session.numOfListens,
@@ -527,18 +524,28 @@ class SessionUtils {
   /// Get actual session duration from session history
   static Future<int> _getActualSessionDuration(int sessionId) async {
     try {
-      final sessionHistory = await _sessionHistoryService.getSessionHistory(sessionId);
+      final sessionHistory = await _historyService.getSessionHistory(sessionId);
       if (sessionHistory.isNotEmpty) {
         // Use the duration from the most recent session history entry
-        final mostRecent = sessionHistory.reduce((a, b) => a.createdAt.isAfter(b.createdAt) ? a : b);
+        final mostRecent = sessionHistory
+            .reduce((a, b) => a.createdAt.isAfter(b.createdAt) ? a : b);
         return mostRecent.duration.inSeconds;
       }
     } catch (e) {
       print('Error fetching session duration for session $sessionId: $e');
     }
-    
+
     // Fallback to estimation if no history found
-    return 15 * 60; // 15 minutes default
+    return _estimateSessionLength('');
+  }
+
+  /// Calculate estimated session length based on summary text
+  static int _estimateSessionLength(String summaryText) {
+    // Rough estimate: 150 words per minute reading speed
+    // Average 5 characters per word
+    final wordCount = summaryText.length / 5;
+    final minutes = (wordCount / 150).ceil();
+    return (minutes * 60).clamp(5 * 60, 60 * 60); // 5-60 minutes
   }
 
   /// Get the actual overall score for a session from session history
