@@ -34,6 +34,7 @@ class RecentSessionItem {
   final String? description;
   final String uploader;
   final int listens;
+  final bool isPublic;
 
   RecentSessionItem({
     required this.id,
@@ -45,6 +46,7 @@ class RecentSessionItem {
     this.description,
     required this.uploader,
     required this.listens,
+    this.isPublic = false,
   });
 }
 
@@ -501,6 +503,7 @@ class SessionUtils {
       description: session.summaryText,
       uploader: uploader,
       listens: session.numOfListens,
+      isPublic: session.isPublic,
     );
   }
 

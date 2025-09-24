@@ -118,7 +118,7 @@ class _HomeTabScreenState extends State<HomeTabScreen> {
                     ),
                   ),
                   TextButton(
-                    onPressed: () {},
+                    onPressed: () => context.go('/explore'),
                     child: Text(
                       'View all',
                       style: AppTextStyles.bodyM(context).copyWith(
@@ -146,7 +146,7 @@ class _HomeTabScreenState extends State<HomeTabScreen> {
                     ),
                   ),
                   TextButton(
-                    onPressed: () {},
+                    onPressed: () => context.go('/sessions'),
                     child: Text(
                       'View all',
                       style: AppTextStyles.bodyM(context).copyWith(

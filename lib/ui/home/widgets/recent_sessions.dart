@@ -32,6 +32,8 @@ class RecentSessions extends StatelessWidget {
           },
           onTap: () => context.push('/session/${it.id}'),
           uploader: it.uploader,
+          isPublic: it.isPublic,
+          showPublicBadge: true,
           showMenu: false,
         );
       },
