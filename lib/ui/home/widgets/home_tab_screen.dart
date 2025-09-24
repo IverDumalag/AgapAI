@@ -56,7 +56,7 @@ class _HomeTabScreenState extends State<HomeTabScreen> {
                 gradient: LinearGradient(
                   colors: [
                     const Color.fromARGB(255, 255, 245, 231),
-                    const Color.fromARGB(255, 255, 223, 198),
+                    const Color.fromARGB(255, 255, 227, 200),
                   ],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
