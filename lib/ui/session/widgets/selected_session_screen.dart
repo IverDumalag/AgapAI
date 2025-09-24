@@ -512,6 +512,8 @@ class _SelectedSessionBodyState extends State<_SelectedSessionBody>
                                         rating: vm.rating,
                                         isRatingPercentage:
                                             true, // Using 1-100 scale from session scores
+                                        feedbackText:
+                                            vm.latestScores?.feedbackText,
                                       ),
                                     );
                                   },
