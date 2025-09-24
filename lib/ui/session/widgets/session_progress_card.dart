@@ -17,6 +17,9 @@ class SessionProgressCard extends StatelessWidget {
     this.onBookmarkTap,
     this.onTap,
     required this.uploader,
+    this.onEdit,
+    this.onDelete,
+    this.isPublic = false,
   });
 
   final String subject;
@@ -30,6 +33,9 @@ class SessionProgressCard extends StatelessWidget {
   final VoidCallback? onBookmarkTap;
   final VoidCallback? onTap;
   final String uploader;
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
+  final bool isPublic;
 
   String _formatDuration(int totalSeconds) {
     final minutes = totalSeconds ~/ 60;
@@ -142,10 +148,80 @@ class SessionProgressCard extends StatelessWidget {
                             fontSize: 12,
                           ),
                         ),
+                        const SizedBox(width: 16),
+                        // Public/Private Badge
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: isPublic
+                                ? AppColors.primary.withValues(alpha: 0.1)
+                                : Colors.grey.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                isPublic ? Icons.public : Icons.lock,
+                                size: 12,
+                                color: isPublic
+                                    ? AppColors.primary
+                                    : AppColors.gray,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                isPublic ? 'Public' : 'Private',
+                                style: AppTextStyles.labelS(context).copyWith(
+                                  color: isPublic
+                                      ? AppColors.primary
+                                      : AppColors.gray,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ],
                     ),
                   ],
                 ),
+              ),
+              PopupMenuButton<String>(
+                icon: const Icon(Icons.more_vert),
+                itemBuilder: (context) => [
+                  const PopupMenuItem(
+                    value: 'edit',
+                    child: Row(
+                      children: [
+                        Icon(Icons.edit),
+                        SizedBox(width: 8),
+                        Text('Edit'),
+                      ],
+                    ),
+                  ),
+                  const PopupMenuItem(
+                    value: 'delete',
+                    child: Row(
+                      children: [
+                        Icon(Icons.delete, color: Colors.red),
+                        SizedBox(width: 8),
+                        Text('Delete', style: TextStyle(color: Colors.red)),
+                      ],
+                    ),
+                  ),
+                ],
+                onSelected: (value) {
+                  switch (value) {
+                    case 'edit':
+                      onEdit?.call();
+                      break;
+                    case 'delete':
+                      onDelete?.call();
+                      break;
+                  }
+                },
               ),
             ],
           ),
