@@ -8,18 +8,20 @@ import 'package:agapai/ui/session/view_model/session_feedback_view_model.dart';
 class SessionFeedbackBottomSheet extends StatelessWidget {
   final double rating;
   final bool isRatingPercentage;
+  final String? feedbackText;
 
   const SessionFeedbackBottomSheet({
     super.key,
     required this.rating,
     this.isRatingPercentage = false,
+    this.feedbackText,
   });
 
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
       create: (_) => SessionFeedbackViewModel(rating,
-          isRatingPercentage: isRatingPercentage),
+          isRatingPercentage: isRatingPercentage, feedbackText: feedbackText),
       child: Consumer<SessionFeedbackViewModel>(
         builder: (context, vm, _) => Padding(
           padding: EdgeInsets.only(
