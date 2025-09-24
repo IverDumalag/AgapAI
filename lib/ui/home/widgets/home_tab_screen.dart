@@ -32,7 +32,7 @@ class _HomeTabScreenState extends State<HomeTabScreen> {
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
-        toolbarHeight: 70, 
+        toolbarHeight: 70,
         title: ProfileHeader(
           username: vm.firstName.isNotEmpty ? vm.firstName : vm.username,
           avatarUrl: vm.avatarUrl,
@@ -44,144 +44,161 @@ class _HomeTabScreenState extends State<HomeTabScreen> {
         ),
         automaticallyImplyLeading: false,
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Ready to Learn Banner
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    const Color.fromARGB(255, 255, 245, 231),
-                    const Color.fromARGB(255, 255, 227, 200),
-                  ],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
+      body: RefreshIndicator(
+        onRefresh: vm.refresh,
+        color: AppColors.primary,
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Ready to Learn Banner
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [
+                      Color.fromARGB(255, 255, 245, 231),
+                      // keep both gradient variations
+                      Color.fromARGB(255, 255, 227, 200),
+                      Color.fromARGB(255, 255, 223, 198),
+                    ],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(10),
                 ),
-                borderRadius: BorderRadius.circular(10),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Ready to learn something new today?',
+                            style: AppTextStyles.titleL(context).copyWith(
+                              color: AppColors.textDark,
+                              fontWeight: FontWeight.w600,
+                              height: 1.1,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Expand your knowledge and boost your skills with AgapAI.',
+                            style: AppTextStyles.bodyS(context).copyWith(
+                              color: AppColors.textDark,
+                              height: 1.4,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 5),
+                    Image.asset(
+                      'assets/images/image_question.png',
+                      width: 120,
+                      height: 120,
+                      fit: BoxFit.contain,
+                    ),
+                  ],
+                ),
               ),
-              child: Row(
+              const SizedBox(height: 24),
+
+              // Browse Categories Section
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Ready to learn something new today?',
-                          style: AppTextStyles.titleL(context).copyWith(
-                            color: AppColors.textDark,
-                            fontWeight: FontWeight.w600,
-                            height: 1.1,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Expand your knowledge and boost your skills with AgapAI.',
-                          style: AppTextStyles.bodyS(context).copyWith(
-                            color: AppColors.textDark,
-                            height: 1.4,
-                          ),
-                        ),
-                      ],
+                  Text(
+                    'Browse Categories',
+                    style: AppTextStyles.titleM(context).copyWith(
+                      color: AppColors.textDark,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-                  const SizedBox(width: 5),
-                  
-                  Image.asset(
-                    'assets/images/image_question.png',
-                    width: 120,
-                    height: 120,
-                    fit: BoxFit.contain,
+                  TextButton(
+                    onPressed: () {},
+                    child: Text(
+                      'View all',
+                      style: AppTextStyles.bodyM(context).copyWith(
+                        color: AppColors.primary,
+                      ),
+                    ),
                   ),
                 ],
               ),
-            ),
-            const SizedBox(height: 24),
+              const SizedBox(height: 16),
 
-            // Browse Categories Section
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Browse Categories',
-                  style: AppTextStyles.titleM(context).copyWith(
-                    color: AppColors.textDark,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                TextButton(
-                  onPressed: () {},
-                  child: Text(
-                    'View all',
-                    style: AppTextStyles.bodyM(context).copyWith(
-                      color: AppColors.primary,
+              // Categories Grid
+              _buildCategoriesGrid(),
+              const SizedBox(height: 16),
+
+              // Recent Sessions Section
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Recent Sessions',
+                    style: AppTextStyles.titleM(context).copyWith(
+                      color: AppColors.textDark,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-
-            // Categories Grid
-            _buildCategoriesGrid(),
-            const SizedBox(height: 16),
-
-            // Recent Sessions Section
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Recent Sessions',
-                  style: AppTextStyles.titleM(context).copyWith(
-                    color: AppColors.textDark,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                TextButton(
-                  onPressed: () {},
-                  child: Text(
-                    'View all',
-                    style: AppTextStyles.bodyM(context).copyWith(
-                      color: AppColors.primary,
+                  TextButton(
+                    onPressed: () {},
+                    child: Text(
+                      'View all',
+                      style: AppTextStyles.bodyM(context).copyWith(
+                        color: AppColors.primary,
+                      ),
                     ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            RecentSessions(items: vm.recentSessions),
-          ],
+                ],
+              ),
+              const SizedBox(height: 16),
+              RecentSessions(items: vm.recentSessions),
+            ],
+          ),
         ),
       ),
     );
   }
 
   Widget _buildCategoriesGrid() {
-    final categories = [
-      CategoryData('Chemistry', Icons.science, const Color(0xFF4285F4), 15),
-      CategoryData('Biology', Icons.biotech, const Color(0xFF4CAF50), 12),
-      CategoryData('English', Icons.menu_book, const Color(0xFFFF6B35), 8),
-      CategoryData('History', Icons.account_balance, const Color(0xFFE91E63), 10),
-      CategoryData('Technology', Icons.computer, const Color(0xFF00BCD4), 7),
-      CategoryData('Laws', Icons.gavel, const Color(0xFF9C27B0), 11),
-    ];
+    final vm = context.watch<HomeTabViewModel>();
+
+    if (vm.categoriesLoading) {
+      return const SizedBox(
+        height: 100,
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    if (vm.categories.isEmpty) {
+      return const SizedBox(
+        height: 100,
+        child: Center(
+          child: Text('No categories available'),
+        ),
+      );
+    }
 
     return SizedBox(
       height: 100,
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
-        itemCount: categories.length,
+        itemCount: vm.categories.length,
         itemBuilder: (context, index) {
-          final category = categories[index];
+          final category = vm.categories[index];
           return Padding(
-            padding: EdgeInsets.only(right: index == categories.length - 1 ? 0 : 16),
+            padding: EdgeInsets.only(
+                right: index == vm.categories.length - 1 ? 0 : 16),
             child: GestureDetector(
               onTap: () {
                 final categoryId = category.name.toLowerCase();
-                context.push('/home/category/$categoryId?name=${Uri.encodeComponent(category.name)}');
+                context.push(
+                    '/home/category/$categoryId?name=${Uri.encodeComponent(category.name)}');
               },
               child: Column(
                 children: [
@@ -222,5 +239,3 @@ class _HomeTabScreenState extends State<HomeTabScreen> {
     );
   }
 }
-
-

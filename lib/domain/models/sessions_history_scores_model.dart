@@ -1,11 +1,11 @@
 class SessionHistoryScoreModel {
   final int scoreId;
-  final double accuracy;
-  final double fluency;
-  final double coherence;
-  final double grammar;
-  final double vocab;
-  final double overallScore;
+  final double accuracy; // 1-100 scale
+  final double fluency; // 1-100 scale
+  final double coherence; // 1-100 scale
+  final double grammar; // 1-100 scale
+  final double vocab; // 1-100 scale
+  final double overallScore; // 1-100 scale
   final double speakingRate;
   final String feedbackText;
   final DateTime evaluatedAt;
@@ -98,4 +98,23 @@ class SessionHistoryScoreModel {
 
   @override
   int get hashCode => scoreId.hashCode;
+
+  // Helper methods for working with 1-100 scale scores
+
+  /// Convert overall score to 0-1 range for compatibility with existing UI components
+  double get overallScoreAsRatio => (overallScore / 100.0).clamp(0.0, 1.0);
+
+  /// Get overall score as formatted string for display
+  String get overallScoreFormatted => '${overallScore.round()}%';
+
+  /// Calculate overall score from individual components (1-100 scale)
+  static double calculateOverallScore({
+    required double accuracy,
+    required double fluency,
+    required double coherence,
+    required double grammar,
+    required double vocab,
+  }) {
+    return (accuracy + fluency + coherence + grammar + vocab) / 5.0;
+  }
 }

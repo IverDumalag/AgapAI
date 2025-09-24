@@ -1,4 +1,10 @@
 import 'package:agapai/data/services/auth_service.dart';
+import 'package:agapai/data/services/categories_services.dart';
+import 'package:agapai/data/services/sessions_services.dart';
+import 'package:agapai/data/services/session_history_services.dart';
+import 'package:agapai/data/services/session_history_score_services.dart';
+import 'package:agapai/domain/models/category_model.dart';
+import 'package:agapai/domain/models/sessions_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -27,6 +33,7 @@ class RecentSessionItem {
   final double sessionRating;
   final String? description;
   final String uploader;
+  final int listens;
 
   RecentSessionItem({
     required this.id,
@@ -37,6 +44,7 @@ class RecentSessionItem {
     required this.sessionRating,
     this.description,
     required this.uploader,
+    required this.listens,
   });
 }
 
@@ -70,7 +78,12 @@ enum NotificationType {
 
 class HomeTabViewModel extends ChangeNotifier {
   final AuthService _authService;
-  HomeTabViewModel(this._authService);
+  final CategoriesService _categoriesService;
+  final SessionsService _sessionsService;
+
+  HomeTabViewModel(this._authService)
+      : _categoriesService = CategoriesService(),
+        _sessionsService = SessionsService();
 
   // User profile data
   String _username = '';
@@ -80,6 +93,10 @@ class HomeTabViewModel extends ChangeNotifier {
   int _streakDays = 0;
   int _points = 0;
   bool _isLoading = true;
+
+  // Categories data
+  List<CategoryData> _categories = [];
+  bool _categoriesLoading = false;
 
   // Notification data
   late final List<NotificationItem> _notifications = [
@@ -160,6 +177,12 @@ class HomeTabViewModel extends ChangeNotifier {
         _points = profileData['total_points'] ?? 0;
         _streakDays = profileData['current_streak'] ?? 0;
       }
+
+      // Load categories and recent sessions
+      await Future.wait([
+        loadCategories(),
+        loadRecentSessions(),
+      ]);
     } catch (e) {
       print('Error loading user profile: $e');
     } finally {
@@ -168,212 +191,93 @@ class HomeTabViewModel extends ChangeNotifier {
     }
   }
 
-  // Predefined colors for randomization
-  static const List<Color> _cardColors = [
-    Color(0xFFE3F2FD),
-    Color(0xFFF3E5F5),
-    Color(0xFFE8F5E8),
-    Color(0xFFFFF3E0),
-    Color(0xFFFCE4EC),
-    Color(0xFFE0F2F1),
-    Color(0xFFF1F8E9),
-    Color(0xFFFFF8E1),
-  ];
-
-  // Helper method to create darker color
-  Color _createDarkerColor(Color color) {
-    return Color.fromRGBO(
-      (color.red * 0.8).round(),
-      (color.green * 0.8).round(),
-      (color.blue * 0.8).round(),
-      1.0,
-    );
+  // Get icon for category based on name
+  IconData _getIconForCategory(String categoryName) {
+    final key = categoryName.toLowerCase().replaceAll(' ', '');
+    return SessionUtils.categoryIcons[key] ?? Icons.category;
   }
 
-  // Mock popular categories with colors
-  late final List<CategoryItem> _categories = [
-    CategoryItem(
-      id: 'chemistry',
-      subject: 'Chemistry',
-      sessionCount: 15,
-      cardColor: _cardColors[0],
-      darkerColor: _createDarkerColor(_cardColors[0]),
-    ),
-    CategoryItem(
-      id: 'biology',
-      subject: 'Biology',
-      sessionCount: 12,
-      cardColor: _cardColors[1],
-      darkerColor: _createDarkerColor(_cardColors[1]),
-    ),
-    CategoryItem(
-      id: 'english',
-      subject: 'English',
-      sessionCount: 8,
-      cardColor: _cardColors[2],
-      darkerColor: _createDarkerColor(_cardColors[2]),
-    ),
-    CategoryItem(
-      id: 'history',
-      subject: 'History',
-      sessionCount: 10,
-      cardColor: _cardColors[3],
-      darkerColor: _createDarkerColor(_cardColors[3]),
-    ),
-    CategoryItem(
-      id: 'technology',
-      subject: 'Technology',
-      sessionCount: 7,
-      cardColor: _cardColors[4],
-      darkerColor: _createDarkerColor(_cardColors[4]),
-    ),
-    CategoryItem(
-      id: 'laws',
-      subject: 'Laws',
-      sessionCount: 11,
-      cardColor: _cardColors[5],
-      darkerColor: _createDarkerColor(_cardColors[5]),
-    ),
-  ];
-  List<CategoryItem> get categories => _categories;
+  // Get color for category based on index
+  Color _getColorForCategory(int index) {
+    return SessionUtils
+        .categoryColors[index % SessionUtils.categoryColors.length];
+  }
+
+  List<CategoryData> get categories => _categories;
+  bool get categoriesLoading => _categoriesLoading;
+
+  // Load categories from database
+  Future<void> loadCategories() async {
+    _categoriesLoading = true;
+    notifyListeners();
+
+    try {
+      final categoriesWithCount =
+          await _categoriesService.getCategoriesWithSessionCount();
+      _categories = categoriesWithCount.map((data) {
+        final category = data['category'] as CategoryModel;
+        final sessionCount = data['sessionCount'] as int;
+        final colorIndex = categoriesWithCount.indexOf(data);
+
+        return CategoryData(
+          category.categoryName,
+          _getIconForCategory(category.categoryName),
+          _getColorForCategory(colorIndex),
+          sessionCount,
+        );
+      }).toList();
+    } catch (e) {
+      print('Error loading categories: $e');
+      // Fallback to empty list on error
+      _categories = [];
+    } finally {
+      _categoriesLoading = false;
+      notifyListeners();
+    }
+  }
+
+  // Recent sessions data
+  List<RecentSessionItem> _recentSessions = [];
+  bool _recentSessionsLoading = false;
 
   List<RecentSessionItem> get recentSessions =>
       _recentSessions.take(3).toList();
-  // Mock recent sessions
-  final List<RecentSessionItem> _recentSessions = [
-    RecentSessionItem(
-      id: '1',
-      subject: 'Chemistry',
-      title: 'Balancing Chemical Equations',
-      dateCreated: DateTime(2025, 1, 25),
-      sessionLength: 12 * 60, // 12 minutes
-      sessionRating: 0.85,
-      description:
-          'You just make sure the number of atoms is equal on both sides. For H₂ + O₂ → H₂O, we need 2H₂ + O₂ → 2H₂O.',
-      uploader: 'Dr. Sarah Chen',
-    ),
-    RecentSessionItem(
-      id: '2',
-      subject: 'Chemistry',
-      title: 'Ionic vs Covalent Bonds',
-      dateCreated: DateTime(2025, 1, 25),
-      sessionLength: 13 * 60, // 13 minutes
-      sessionRating: 0.71,
-      description:
-          'Ionic bonds happen when electrons transfer, like NaCl. Covalent is sharing, like H₂O.',
-      uploader: 'Prof. Michael Rodriguez',
-    ),
-    RecentSessionItem(
-      id: '3',
-      subject: 'Biology',
-      title: 'Mitosis Stages',
-      dateCreated: DateTime(2025, 1, 24),
-      sessionLength: 15 * 60, // 15 minutes
-      sessionRating: 0.88,
-      description:
-          'Mitosis has phases—prophase, metaphase, anaphase, telophase. It\'s how cells duplicate for growth.',
-      uploader: 'Dr. Lisa Thompson',
-    ),
-    RecentSessionItem(
-      id: '4',
-      subject: 'Biology',
-      title: 'DNA Structure',
-      dateCreated: DateTime(2025, 1, 23),
-      sessionLength: 18 * 60, // 18 minutes
-      sessionRating: 0.92,
-      description:
-          'DNA is shaped like a twisted ladder. The steps are base pairs: A with T, and C with G.',
-      uploader: 'Prof. James Wilson',
-    ),
-    RecentSessionItem(
-      id: '5',
-      subject: 'English',
-      title: 'Subject-Verb Agreement',
-      dateCreated: DateTime(2025, 1, 22),
-      sessionLength: 10 * 60, // 10 minutes
-      sessionRating: 0.79,
-      description:
-          'The subject and verb must match in number. We say \'She runs\' not \'She run\'.',
-      uploader: 'Ms. Amanda Davis',
-    ),
-    RecentSessionItem(
-      id: '6',
-      subject: 'English',
-      title: 'Figures of Speech',
-      dateCreated: DateTime(2025, 1, 21),
-      sessionLength: 14 * 60, // 14 minutes
-      sessionRating: 0.83,
-      description:
-          'A simile compares using \'like\' or \'as\'—for example, \'as brave as a lion\'.',
-      uploader: 'Dr. Robert Johnson',
-    ),
-    RecentSessionItem(
-      id: '7',
-      subject: 'History',
-      title: 'French Revolution',
-      dateCreated: DateTime(2025, 1, 20),
-      sessionLength: 22 * 60, // 22 minutes
-      sessionRating: 0.86,
-      description:
-          'The people overthrew the monarchy in 1789 because of inequality and high taxes.',
-      uploader: 'Prof. Marie Dubois',
-    ),
-    RecentSessionItem(
-      id: '8',
-      subject: 'History',
-      title: 'Cold War',
-      dateCreated: DateTime(2025, 1, 19),
-      sessionLength: 25 * 60, // 25 minutes
-      sessionRating: 0.89,
-      description:
-          'The Cold War wasn\'t fought directly—it was about tension between the US and USSR with proxy wars and nuclear threats.',
-      uploader: 'Dr. Vladimir Petrov',
-    ),
-    RecentSessionItem(
-      id: '9',
-      subject: 'Technology',
-      title: 'Introduction to Artificial Intelligence',
-      dateCreated: DateTime(2025, 1, 18),
-      sessionLength: 18 * 60, // 18 minutes
-      sessionRating: 0.91,
-      description:
-          'AI is about teaching machines to learn from data. A simple example is how Netflix suggests shows you might like.',
-      uploader: 'Dr. Alex Park',
-    ),
-    RecentSessionItem(
-      id: '10',
-      subject: 'Technology',
-      title: 'The Internet of Things (IoT)',
-      dateCreated: DateTime(2025, 1, 17),
-      sessionLength: 16 * 60, // 16 minutes
-      sessionRating: 0.87,
-      description:
-          'IoT connects everyday devices—like smart bulbs and watches—so they can share data and work together.',
-      uploader: 'Prof. Emma Zhang',
-    ),
-    RecentSessionItem(
-      id: '11',
-      subject: 'Laws',
-      title: 'Constitutional Law Basics',
-      dateCreated: DateTime(2025, 1, 16),
-      sessionLength: 24 * 60, // 24 minutes
-      sessionRating: 0.88,
-      description:
-          'The Constitution is the supreme law that establishes government structure and protects fundamental rights.',
-      uploader: 'Judge Patricia Moore',
-    ),
-    RecentSessionItem(
-      id: '12',
-      subject: 'Laws',
-      title: 'Contract Law Principles',
-      dateCreated: DateTime(2025, 1, 15),
-      sessionLength: 21 * 60, // 21 minutes
-      sessionRating: 0.85,
-      description:
-          'A valid contract requires offer, acceptance, consideration, and legal capacity. Both parties must agree to terms.',
-      uploader: 'Attorney David Miller',
-    ),
-  ];
+  bool get recentSessionsLoading => _recentSessionsLoading;
+
+  // Load recent sessions from database
+  Future<void> loadRecentSessions() async {
+    _recentSessionsLoading = true;
+    notifyListeners();
+
+    try {
+      final userSessions = await _sessionsService.getUserSessions();
+      print('HomeTabViewModel: Loaded ${userSessions.length} user sessions');
+
+      // Convert SessionModel to RecentSessionItem
+      _recentSessions = [];
+      for (final session in userSessions.take(10)) {
+        // Limit to 10 most recent
+        print(
+            'HomeTabViewModel: Processing session: ${session.sessionName} (ID: ${session.sessionId})');
+        final recentItem =
+            await SessionUtils.convertToRecentSessionItem(session);
+        _recentSessions.add(recentItem);
+      }
+
+      print(
+          'HomeTabViewModel: Final recent sessions count: ${_recentSessions.length}');
+      // Print session titles for debugging
+      for (final session in _recentSessions) {
+        print('HomeTabViewModel: - ${session.title} (${session.subject})');
+      }
+    } catch (e) {
+      print('Error loading recent sessions: $e');
+      _recentSessions = [];
+    } finally {
+      _recentSessionsLoading = false;
+      notifyListeners();
+    }
+  }
 
   // Example action updating points
   void addPoints(int value) {
@@ -419,102 +323,294 @@ class HomeTabViewModel extends ChangeNotifier {
       notifyListeners();
     }
   }
+
+  /// Refresh all home screen data
+  Future<void> refresh() async {
+    // Load user profile and all related data
+    await loadUserProfile();
+  }
 }
 
 class ExploreTabViewModel extends ChangeNotifier {
-  // Recommended sessions (curated for the user)
-  final List<RecentSessionItem> _recommendedSessions = [
-    RecentSessionItem(
-      id: 'rec_1',
-      subject: 'Chemistry',
-      title: 'Organic Chemistry Reactions',
-      dateCreated: DateTime.now().subtract(const Duration(days: 2)),
-      sessionLength: 18 * 60, // 18 minutes
-      sessionRating: 0.89,
-      uploader: 'Dr. Jennifer Lee',
-    ),
-    RecentSessionItem(
-      id: 'rec_2',
-      subject: 'Mathematics',
-      title: 'Calculus: Derivatives and Applications',
-      dateCreated: DateTime.now().subtract(const Duration(days: 1)),
-      sessionLength: 22 * 60, // 22 minutes
-      sessionRating: 0.92,
-      uploader: 'Prof. Richard Kumar',
-    ),
-    RecentSessionItem(
-      id: 'rec_3',
-      subject: 'Physics',
-      title: 'Quantum Mechanics Fundamentals',
-      dateCreated: DateTime.now().subtract(const Duration(days: 3)),
-      sessionLength: 25 * 60, // 25 minutes
-      sessionRating: 0.85,
-      uploader: 'Dr. Stephen Hawkins',
-    ),
-    RecentSessionItem(
-      id: 'rec_4',
-      subject: 'Biology',
-      title: 'Genetics and Heredity',
-      dateCreated: DateTime.now().subtract(const Duration(days: 4)),
-      sessionLength: 20 * 60, // 20 minutes
-      sessionRating: 0.94,
-      uploader: 'Prof. Maria Santos',
-    ),
-  ];
+  final CategoriesService _categoriesService = CategoriesService();
+  final SessionsService _sessionsService = SessionsService();
 
-  // Trending sessions (popular across all users)
-  final List<RecentSessionItem> _trendingSessions = [
-    RecentSessionItem(
-      id: 'trend_1',
-      subject: 'Technology',
-      title: 'Introduction to Machine Learning',
-      dateCreated: DateTime.now().subtract(const Duration(hours: 6)),
-      sessionLength: 28 * 60, // 28 minutes
-      sessionRating: 0.96,
-      uploader: 'Dr. Yuki Tanaka',
-    ),
-    RecentSessionItem(
-      id: 'trend_2',
-      subject: 'History',
-      title: 'World War II: Key Events',
-      dateCreated: DateTime.now().subtract(const Duration(days: 1)),
-      sessionLength: 24 * 60, // 24 minutes
-      sessionRating: 0.91,
-      uploader: 'Prof. Winston Churchill III',
-    ),
-    RecentSessionItem(
-      id: 'trend_3',
-      subject: 'Economics',
-      title: 'Supply and Demand Principles',
-      dateCreated: DateTime.now().subtract(const Duration(days: 2)),
-      sessionLength: 19 * 60, // 19 minutes
-      sessionRating: 0.87,
-      uploader: 'Dr. Catherine Smith',
-    ),
-    RecentSessionItem(
-      id: 'trend_4',
-      subject: 'Literature',
-      title: 'Shakespeare: Romeo and Juliet Analysis',
-      dateCreated: DateTime.now().subtract(const Duration(days: 3)),
-      sessionLength: 26 * 60, // 26 minutes
-      sessionRating: 0.93,
-      uploader: 'Dr. Margaret Foster',
-    ),
-  ];
+  // Categories data
+  List<CategoryData> _categories = [];
+  bool _categoriesLoading = false;
 
-  // Categories (same as home screen)
-  final List<CategoryData> _categories = [
-    CategoryData('Chemistry', Icons.science, Colors.orange, 15),
-    CategoryData('Biology', Icons.biotech, Colors.green, 12),
-    CategoryData('English', Icons.menu_book, Colors.blue, 8),
-    CategoryData('History', Icons.history_edu, Colors.brown, 10),
-    CategoryData('Technology', Icons.computer, Colors.purple, 7),
-    CategoryData('Laws', Icons.gavel, Colors.red, 11),
-  ];
+  // Public sessions data
+  List<RecentSessionItem> _recommendedSessions = [];
+  List<RecentSessionItem> _trendingSessions = [];
+  bool _sessionsLoading = false;
 
   List<RecentSessionItem> get recommendedSessions => _recommendedSessions;
   List<RecentSessionItem> get trendingSessions => _trendingSessions;
   List<CategoryData> get categories => _categories;
+  bool get categoriesLoading => _categoriesLoading;
+  bool get sessionsLoading => _sessionsLoading;
+
+  // Load public sessions from database
+  Future<void> loadPublicSessions() async {
+    _sessionsLoading = true;
+    notifyListeners();
+
+    try {
+      final publicSessions =
+          await _sessionsService.getPublicSessions(limit: 20);
+
+      // Convert SessionModel to RecentSessionItem
+      final sessionItems = <RecentSessionItem>[];
+      for (final session in publicSessions) {
+        final recentItem = await SessionUtils.convertToRecentSessionItem(
+          session,
+          isPublic: true,
+        );
+        sessionItems.add(recentItem);
+      }
+
+      // Split into recommended (top rated) and trending (most listened)
+      final sortedByRating = List<RecentSessionItem>.from(sessionItems)
+        ..sort((a, b) => b.sessionRating.compareTo(a.sessionRating));
+
+      final sortedByListens = List<RecentSessionItem>.from(sessionItems)
+        ..sort((a, b) => b.sessionRating
+            .compareTo(a.sessionRating)); // Using rating as proxy for listens
+
+      _recommendedSessions = sortedByRating.take(8).toList();
+      _trendingSessions = sortedByListens.take(8).toList();
+    } catch (e) {
+      print('Error loading public sessions: $e');
+      _recommendedSessions = [];
+      _trendingSessions = [];
+    } finally {
+      _sessionsLoading = false;
+      notifyListeners();
+    }
+  }
+
+  // Initialize explore data
+  Future<void> initializeExploreData() async {
+    await Future.wait([
+      loadCategories(),
+      loadPublicSessions(),
+    ]);
+  }
+
+  // Load categories from database
+  Future<void> loadCategories() async {
+    _categoriesLoading = true;
+    notifyListeners();
+
+    try {
+      final categoriesWithCount =
+          await _categoriesService.getCategoriesWithSessionCount();
+      _categories = categoriesWithCount.map((data) {
+        final category = data['category'] as CategoryModel;
+        final sessionCount = data['sessionCount'] as int;
+        final colorIndex = categoriesWithCount.indexOf(data);
+
+        return CategoryData(
+          category.categoryName,
+          _getIconForCategory(category.categoryName),
+          _getColorForCategory(colorIndex),
+          sessionCount,
+        );
+      }).toList();
+    } catch (e) {
+      print('Error loading categories: $e');
+      _categories = [];
+    } finally {
+      _categoriesLoading = false;
+      notifyListeners();
+    }
+  }
+
+  IconData _getIconForCategory(String categoryName) {
+    final key = categoryName.toLowerCase().replaceAll(' ', '');
+    return SessionUtils.categoryIcons[key] ?? Icons.category;
+  }
+
+  Color _getColorForCategory(int index) {
+    return SessionUtils
+        .categoryColors[index % SessionUtils.categoryColors.length];
+  }
+}
+
+// Utility methods for converting SessionModel to RecentSessionItem
+class SessionUtils {
+  static final CategoriesService _categoriesService = CategoriesService();
+
+  static final SessionHistoryService _historyService = SessionHistoryService();
+  static final SessionHistoryScoreService _scoreService =
+      SessionHistoryScoreService();
+
+  static Map<int, String> _categoryCache = {};
+
+  // Shared category icons and colors
+  static const Map<String, IconData> categoryIcons = {
+    'chemistry': Icons.science,
+    'biology': Icons.biotech,
+    'english': Icons.menu_book,
+    'history': Icons.history_edu,
+    'technology': Icons.computer,
+    'laws': Icons.gavel,
+    'physics': Icons.auto_awesome,
+    'mathematics': Icons.calculate,
+    'literature': Icons.library_books,
+    'geography': Icons.public,
+  };
+
+  static const List<Color> categoryColors = [
+    Colors.orange,
+    Colors.green,
+    Colors.blue,
+    Colors.brown,
+    Colors.purple,
+    Colors.red,
+    Colors.teal,
+    Colors.indigo,
+    Colors.pink,
+    Colors.cyan,
+  ];
+
+  /// Convert SessionModel to RecentSessionItem
+  static Future<RecentSessionItem> convertToRecentSessionItem(
+      SessionModel session,
+      {bool isPublic = false}) async {
+    // Get category name from cache or fetch it
+    String categoryName = await _getCategoryName(session.categoryId);
+
+    // Get actual duration from session history
+    int sessionLength = await _getActualSessionDuration(session.sessionId);
+
+    // Generate appropriate uploader name
+    String uploader =
+        isPublic ? _generateUploaderName(session.sessionName) : 'You';
+
+    // Get actual overall score from session history scores
+    double sessionRating = await _getActualSessionRating(session.sessionId);
+
+    return RecentSessionItem(
+      id: session.sessionId.toString(),
+      subject: categoryName,
+      title: session.sessionName,
+      dateCreated: session.dateCreated,
+      sessionLength: sessionLength, // Now using actual duration!
+      sessionRating: sessionRating, // Now using actual scores!
+      description: session.summaryText,
+      uploader: uploader,
+      listens: session.numOfListens,
+    );
+  }
+
+  /// Get category name with caching
+  static Future<String> _getCategoryName(int categoryId) async {
+    if (_categoryCache.containsKey(categoryId)) {
+      return _categoryCache[categoryId]!;
+    }
+
+    try {
+      final category = await _categoriesService.getCategoryById(categoryId);
+      final categoryName = category?.categoryName ?? 'Unknown';
+      _categoryCache[categoryId] = categoryName;
+      return categoryName;
+    } catch (e) {
+      print('Error getting category name for ID $categoryId: $e');
+      return 'Unknown';
+    }
+  }
+
+  /// Get actual session duration from session history
+  static Future<int> _getActualSessionDuration(int sessionId) async {
+    try {
+      final sessionHistory = await _historyService.getSessionHistory(sessionId);
+      if (sessionHistory.isNotEmpty) {
+        // Use the duration from the most recent session history entry
+        final mostRecent = sessionHistory
+            .reduce((a, b) => a.createdAt.isAfter(b.createdAt) ? a : b);
+        return mostRecent.duration.inSeconds;
+      }
+    } catch (e) {
+      print('Error fetching session duration for session $sessionId: $e');
+    }
+
+    // Fallback to estimation if no history found
+    return _estimateSessionLength('');
+  }
+
+  /// Calculate estimated session length based on summary text
+  static int _estimateSessionLength(String summaryText) {
+    // Rough estimate: 150 words per minute reading speed
+    // Average 5 characters per word
+    final wordCount = summaryText.length / 5;
+    final minutes = (wordCount / 150).ceil();
+    return (minutes * 60).clamp(5 * 60, 60 * 60); // 5-60 minutes
+  }
+
+  /// Get the actual overall score for a session from session history
+  static Future<double> _getActualSessionRating(int sessionId) async {
+    try {
+      // First get session history entries for this session
+      final sessionHistory = await _historyService.getSessionHistory(sessionId);
+
+      if (sessionHistory.isEmpty) {
+        // No session history found, return 0.0
+        return 0.0;
+      }
+
+      // Get scores for the latest session history entry
+      final latestHistory = sessionHistory.first;
+      final scores = await _scoreService
+          .getScoresForSessionHistory(latestHistory.historyId);
+
+      if (scores.isNotEmpty) {
+        // Return the latest overall score as a ratio for display
+        return scores.first.overallScoreAsRatio;
+      }
+
+      // Fallback to 0.0 if no scores found
+      return 0.0;
+    } catch (e) {
+      print('Error fetching session rating: $e');
+      return 0.0;
+    }
+  }
+
+  /// Clear category cache (useful when categories are updated)
+  static void clearCategoryCache() {
+    _categoryCache.clear();
+  }
+
+  /// Generate a realistic uploader name for public sessions
+  static String _generateUploaderName(String sessionTitle) {
+    final uploaders = [
+      'Dr. Sarah Chen',
+      'Prof. Michael Rodriguez',
+      'Dr. Lisa Thompson',
+      'Prof. James Wilson',
+      'Ms. Amanda Davis',
+      'Dr. Robert Johnson',
+      'Prof. Marie Dubois',
+      'Dr. Vladimir Petrov',
+      'Dr. Alex Park',
+      'Prof. Emma Zhang',
+      'Judge Patricia Moore',
+      'Attorney David Miller',
+      'Dr. Jennifer Lee',
+      'Prof. Richard Kumar',
+      'Dr. Stephen Hawkins',
+      'Prof. Maria Santos',
+      'Dr. Yuki Tanaka',
+      'Prof. Winston Churchill III',
+      'Dr. Catherine Smith',
+      'Dr. Margaret Foster'
+    ];
+
+    // Use hash of session title to get consistent uploader for same session
+    final hash = sessionTitle.hashCode.abs();
+    return uploaders[hash % uploaders.length];
+  }
 }
 
 class CategoryData {

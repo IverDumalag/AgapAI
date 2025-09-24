@@ -6,8 +6,22 @@ import 'package:agapai/ui/core/themes/colors.dart';
 import 'package:agapai/ui/session/widgets/session_progress_card.dart';
 import 'package:go_router/go_router.dart';
 
-class ExploreTabScreen extends StatelessWidget {
+class ExploreTabScreen extends StatefulWidget {
   const ExploreTabScreen({super.key});
+
+  @override
+  State<ExploreTabScreen> createState() => _ExploreTabScreenState();
+}
+
+class _ExploreTabScreenState extends State<ExploreTabScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final vm = context.read<ExploreTabViewModel>();
+      vm.initializeExploreData();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -201,11 +215,18 @@ class ExploreTabScreen extends StatelessWidget {
               date: session.dateCreated,
               durationSeconds: session.sessionLength,
               rating: session.sessionRating,
-              listens: 127,
+
+              isRatingPercentage: false, // RecentSessionItem uses 0-1 scale
+
+
+              listens: session.listens,
+
               isBookmarked: false,
               onBookmarkTap: () {},
               onTap: () => context.push('/session/${session.id}'),
               uploader: session.uploader,
+              showPublicBadge: false,
+              showMenu: false,
             ),
           );
         },
@@ -230,11 +251,14 @@ class ExploreTabScreen extends StatelessWidget {
               date: session.dateCreated,
               durationSeconds: session.sessionLength,
               rating: session.sessionRating,
-              listens: 89,
+              isRatingPercentage: false, // RecentSessionItem uses 0-1 scale
+              listens: session.listens,
               isBookmarked: false,
               onBookmarkTap: () {},
               onTap: () => context.push('/session/${session.id}'),
               uploader: session.uploader,
+              showPublicBadge: false,
+              showMenu: false,
             ),
           );
         },
@@ -243,6 +267,22 @@ class ExploreTabScreen extends StatelessWidget {
   }
 
   Widget _buildBrowseCategories(BuildContext context, ExploreTabViewModel vm) {
+    if (vm.categoriesLoading) {
+      return Container(
+        height: 200,
+        child: const Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    if (vm.categories.isEmpty) {
+      return Container(
+        height: 200,
+        child: const Center(
+          child: Text('No categories available'),
+        ),
+      );
+    }
+
     final screenWidth = MediaQuery.of(context).size.width;
 
     final isSmallScreen = screenWidth < 360;

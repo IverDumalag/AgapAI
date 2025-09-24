@@ -6,14 +6,29 @@ import 'package:agapai/ui/core/themes/colors.dart';
 import 'package:agapai/ui/session/widgets/session_progress_card.dart';
 import 'package:go_router/go_router.dart';
 
-class SessionsTabScreen extends StatelessWidget {
+class SessionsTabScreen extends StatefulWidget {
   const SessionsTabScreen({super.key});
+
+  @override
+  State<SessionsTabScreen> createState() => _SessionsTabScreenState();
+}
+
+class _SessionsTabScreenState extends State<SessionsTabScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final vm = context.read<SessionsTabViewModel>();
+      vm.loadCategories();
+      vm.loadSessions();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<SessionsTabViewModel>();
     final sessions = vm.sessions;
-    
+
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: _buildAppBar(context),
@@ -21,10 +36,10 @@ class SessionsTabScreen extends StatelessWidget {
         children: [
           // Search Section
           _buildSearchSection(context, vm),
-          
+
           // Category Filter Tabs
           _buildCategoryTabs(context, vm),
-          
+
           // Sessions List
           Expanded(
             child: Padding(
@@ -38,12 +53,15 @@ class SessionsTabScreen extends StatelessWidget {
                       child: GestureDetector(
                         onTap: () => vm.toggleSubject(null),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 6),
                           decoration: BoxDecoration(
                             color: AppColors.primary.withOpacity(0.15),
                             borderRadius: BorderRadius.circular(20),
                           ),
-                          child: Text(vm.activeSubject!, style: AppTextStyles.labelM(context).copyWith(color: AppColors.primary)),
+                          child: Text(vm.activeSubject!,
+                              style: AppTextStyles.labelM(context)
+                                  .copyWith(color: AppColors.primary)),
                         ),
                       ),
                     ),
@@ -69,7 +87,8 @@ class SessionsTabScreen extends StatelessWidget {
                                   // Title
                                   Text(
                                     'No sessions found',
-                                    style: AppTextStyles.titleM(context).copyWith(
+                                    style:
+                                        AppTextStyles.titleM(context).copyWith(
                                       color: AppColors.textDark,
                                       fontWeight: FontWeight.w600,
                                     ),
@@ -78,7 +97,8 @@ class SessionsTabScreen extends StatelessWidget {
                                   // Subtitle
                                   Text(
                                     'Try adjusting your filters or terms.',
-                                    style: AppTextStyles.bodyM(context).copyWith(
+                                    style:
+                                        AppTextStyles.bodyM(context).copyWith(
                                       color: AppColors.gray,
                                     ),
                                     textAlign: TextAlign.center,
@@ -86,29 +106,41 @@ class SessionsTabScreen extends StatelessWidget {
                                 ],
                               ),
                             )
-                          : ListView.separated(
-                              padding: EdgeInsets.only(bottom: 35),
-                              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                              itemCount: sessions.length,
-                              separatorBuilder: (_, __) => const SizedBox(height: 16),
-                              itemBuilder: (_, i) {
-                                final s = sessions[i];
-                                return SessionProgressCard(
-                                  subject: s.item.subtitle,
-                                  title: s.item.title,
-                                  date: s.item.date,
-                                  durationSeconds: s.sessionLength,
-                                  rating: s.sessionRating,
-                                  donutSize: 60,
-                                  listens: 45, 
-                                  isBookmarked: i % 3 == 0, 
-                                  onBookmarkTap: () {
-                                    // TODO: Handle bookmark toggle
-                                  },
-                                  onTap: () => context.push('/session/${s.item.id}'),
-                                  uploader: s.uploader,
-                                );
-                              },
+                          : RefreshIndicator(
+                              onRefresh: vm.refresh,
+                              color: AppColors.primary,
+                              child: ListView.separated(
+                                padding: EdgeInsets.only(bottom: 35),
+                                keyboardDismissBehavior:
+                                    ScrollViewKeyboardDismissBehavior.onDrag,
+                                itemCount: sessions.length,
+                                separatorBuilder: (_, __) =>
+                                    const SizedBox(height: 16),
+                                itemBuilder: (_, i) {
+                                  final s = sessions[i];
+                                  return SessionProgressCard(
+                                    subject: s.item.subtitle,
+                                    title: s.item.title,
+                                    date: s.item.date,
+                                    durationSeconds: s.sessionLength,
+                                    rating: s.sessionRating,
+                                    isRatingPercentage: s.isRatingPercentage,
+                                    donutSize: 60,
+                                    listens: s.listens,
+                                    isBookmarked: i % 3 == 0,
+                                    onBookmarkTap: () {
+                                      // TODO: Handle bookmark toggle
+                                    },
+                                    onTap: () =>
+                                        context.push('/session/${s.item.id}'),
+                                    uploader: s.uploader,
+                                    onEdit: () => _editSession(context, s),
+                                    onDelete: () =>
+                                        _deleteSession(context, vm, s),
+                                    isPublic: s.isPublic,
+                                  );
+                                },
+                              ),
                             ),
                     ),
                   ),
@@ -145,7 +177,7 @@ class SessionsTabScreen extends StatelessWidget {
       bottom: PreferredSize(
         preferredSize: const Size.fromHeight(1.0),
         child: Container(
-          color: AppColors.gray.withOpacity(0.1), 
+          color: AppColors.gray.withOpacity(0.1),
           height: 1.0,
         ),
       ),
@@ -216,10 +248,13 @@ class SessionsTabScreen extends StatelessWidget {
               onSelected: (value) {
                 switch (value) {
                   case 'recent':
+                    vm.setSortOption(SessionSortOption.recent);
                     break;
                   case 'popular':
+                    vm.setSortOption(SessionSortOption.popular);
                     break;
                   case 'accuracy':
+                    vm.setSortOption(SessionSortOption.accuracy);
                     break;
                 }
               },
@@ -231,17 +266,20 @@ class SessionsTabScreen extends StatelessWidget {
   }
 
   Widget _buildCategoryTabs(BuildContext context, SessionsTabViewModel vm) {
-    final categories = [
-      'All',
-      'Chemistry',
-      'Biology',
-      'English',
-      'History',
-      'Technology',
-      'Laws',
-      'Mathematics',
-      'Physics',
-    ];
+    if (vm.categoriesLoading) {
+      return Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        height: 40,
+        child: const Center(
+            child: SizedBox(
+          height: 20,
+          width: 20,
+          child: CircularProgressIndicator(strokeWidth: 2),
+        )),
+      );
+    }
+
+    final categories = vm.categoryNames;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
@@ -251,47 +289,100 @@ class SessionsTabScreen extends StatelessWidget {
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.symmetric(horizontal: 20),
           itemCount: categories.length,
-        itemBuilder: (context, index) {
-          final category = categories[index];
-          final isSelected = (category == 'All' && vm.selectedCategory == null) || 
-                            vm.selectedCategory == category;
-          
-          return Container(
-            margin: EdgeInsets.only(right: index < categories.length - 1 ? 12 : 0),
-            child: GestureDetector(
-              onTap: () => vm.setSelectedCategory(category == 'All' ? null : category),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                decoration: BoxDecoration(
-                  color: isSelected ? AppColors.primary : Colors.transparent,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: isSelected
-                        ? AppColors.primary
-                        : AppColors.gray.withOpacity(0.3),
-                    width: 1.5,
-                  ),
-                  boxShadow: isSelected ? [
-                    BoxShadow(
-                      color: AppColors.primary.withOpacity(0.3),
-                      blurRadius: 6,
-                      offset: const Offset(0, 2),
+          itemBuilder: (context, index) {
+            final category = categories[index];
+            final isSelected =
+                (category == 'All' && vm.selectedCategory == null) ||
+                    vm.selectedCategory == category;
+
+            return Container(
+              margin: EdgeInsets.only(
+                  right: index < categories.length - 1 ? 12 : 0),
+              child: GestureDetector(
+                onTap: () =>
+                    vm.setSelectedCategory(category == 'All' ? null : category),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: isSelected ? AppColors.primary : Colors.transparent,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: isSelected
+                          ? AppColors.primary
+                          : AppColors.gray.withOpacity(0.3),
+                      width: 1.5,
                     ),
-                  ] : null,
-                ),
-                child: Text(
-                  category,
-                  style: AppTextStyles.labelM(context).copyWith(
-                    color: isSelected ? Colors.white : AppColors.gray,
-                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                    boxShadow: isSelected
+                        ? [
+                            BoxShadow(
+                              color: AppColors.primary.withOpacity(0.3),
+                              blurRadius: 6,
+                              offset: const Offset(0, 2),
+                            ),
+                          ]
+                        : null,
                   ),
-                  textAlign: TextAlign.center,
+                  child: Text(
+                    category,
+                    style: AppTextStyles.labelM(context).copyWith(
+                      color: isSelected ? Colors.white : AppColors.gray,
+                      fontWeight:
+                          isSelected ? FontWeight.w600 : FontWeight.w500,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
                 ),
               ),
-            ),
-          );
-        },
+            );
+          },
         ),
+      ),
+    );
+  }
+
+  void _editSession(BuildContext context, SessionDisplay session) {
+    context.push('/session-management/edit/${session.item.id}');
+  }
+
+  void _deleteSession(
+      BuildContext context, SessionsTabViewModel vm, SessionDisplay session) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete Session'),
+        content: Text(
+            'Are you sure you want to delete "${session.item.title}"? This action cannot be undone.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () async {
+              Navigator.of(context).pop();
+              final success =
+                  await vm.deleteSession(int.parse(session.item.id));
+              if (!success && context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('Failed to delete session'),
+                    backgroundColor: Colors.red,
+                  ),
+                );
+              } else if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Session deleted successfully'),
+                    backgroundColor: Colors.green,
+                  ),
+                );
+              }
+            },
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('Delete'),
+          ),
+        ],
       ),
     );
   }

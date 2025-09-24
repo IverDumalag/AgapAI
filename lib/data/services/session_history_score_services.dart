@@ -6,12 +6,12 @@ class SessionHistoryScoreService {
 
   /// Get all scores for a specific session history
   Future<List<SessionHistoryScoreModel>> getScoresForSessionHistory(
-      int sessionHistoryId) async {
+      int historyId) async {
     try {
       final response = await _client
           .from('session_history_scores')
           .select('*')
-          .eq('session_history_id', sessionHistoryId);
+          .eq('history_id', historyId);
 
       return response
           .map<SessionHistoryScoreModel>(
@@ -26,7 +26,7 @@ class SessionHistoryScoreService {
     }
   }
 
-  /// Get all scores for the current user
+  /// Get all scores for the current user's sessions
   Future<List<SessionHistoryScoreModel>> getUserScores() async {
     try {
       final user = _client.auth.currentUser;
@@ -34,11 +34,13 @@ class SessionHistoryScoreService {
         throw Exception('No authenticated user found');
       }
 
+      // Join through session_history and sessions to get user's scores
       final response = await _client
           .from('session_history_scores')
-          .select('*')
-          .eq('user_id', user.id)
-          .order('session_history_score_id', ascending: false);
+          .select(
+              '*, session_history!inner(session_id, sessions!inner(user_id))')
+          .eq('session_history.sessions.user_id', user.id)
+          .order('score_id', ascending: false);
 
       return response
           .map<SessionHistoryScoreModel>(
@@ -57,7 +59,7 @@ class SessionHistoryScoreService {
 
   /// Create a new score entry
   Future<SessionHistoryScoreModel?> createScore({
-    required int sessionHistoryId,
+    required int historyId,
     required double accuracy,
     required double fluency,
     required double coherence,
@@ -68,14 +70,8 @@ class SessionHistoryScoreService {
     required String feedbackText,
   }) async {
     try {
-      final user = _client.auth.currentUser;
-      if (user == null) {
-        throw Exception('No authenticated user found');
-      }
-
       final scoreData = {
-        'user_id': user.id,
-        'session_history_id': sessionHistoryId,
+        'history_id': historyId,
         'accuracy': accuracy,
         'fluency': fluency,
         'coherence': coherence,
@@ -104,7 +100,7 @@ class SessionHistoryScoreService {
 
   /// Update score entry
   Future<SessionHistoryScoreModel?> updateScore(
-    int sessionHistoryScoreId, {
+    int scoreId, {
     double? accuracy,
     double? fluency,
     double? coherence,
@@ -115,11 +111,6 @@ class SessionHistoryScoreService {
     String? feedbackText,
   }) async {
     try {
-      final user = _client.auth.currentUser;
-      if (user == null) {
-        throw Exception('No authenticated user found');
-      }
-
       final updateData = <String, dynamic>{};
       if (accuracy != null) updateData['accuracy'] = accuracy;
       if (fluency != null) updateData['fluency'] = fluency;
@@ -133,8 +124,7 @@ class SessionHistoryScoreService {
       final response = await _client
           .from('session_history_scores')
           .update(updateData)
-          .eq('session_history_score_id', sessionHistoryScoreId)
-          .eq('user_id', user.id)
+          .eq('score_id', scoreId)
           .select('*')
           .single();
 
@@ -149,18 +139,12 @@ class SessionHistoryScoreService {
   }
 
   /// Delete score entry
-  Future<bool> deleteScore(int sessionHistoryScoreId) async {
+  Future<bool> deleteScore(int scoreId) async {
     try {
-      final user = _client.auth.currentUser;
-      if (user == null) {
-        throw Exception('No authenticated user found');
-      }
-
       await _client
           .from('session_history_scores')
           .delete()
-          .eq('session_history_score_id', sessionHistoryScoreId)
-          .eq('user_id', user.id);
+          .eq('score_id', scoreId);
 
       return true;
     } on PostgrestException catch (e) {
@@ -180,10 +164,12 @@ class SessionHistoryScoreService {
         throw Exception('No authenticated user found');
       }
 
+      // Join through session_history and sessions to get user's scores
       final response = await _client
           .from('session_history_scores')
-          .select('*')
-          .eq('user_id', user.id);
+          .select(
+              '*, session_history!inner(session_id, sessions!inner(user_id))')
+          .eq('session_history.sessions.user_id', user.id);
 
       if (response.isEmpty) {
         return {
@@ -381,6 +367,54 @@ class SessionHistoryScoreService {
         'trendPercentage': 0,
         'hasEnoughData': false,
       };
+    }
+  }
+
+  /// Get the latest score for a specific session history
+  Future<SessionHistoryScoreModel?> getLatestScoreForSessionHistory(
+      int historyId) async {
+    try {
+      final response = await _client
+          .from('session_history_scores')
+          .select('*')
+          .eq('history_id', historyId)
+          .order('evaluated_at', ascending: false)
+          .limit(1);
+
+      if (response.isEmpty) {
+        return null;
+      }
+
+      return SessionHistoryScoreModel.fromJson(response.first);
+    } on PostgrestException catch (e) {
+      print(
+          'SessionHistoryScoreService: Error fetching latest score: ${e.message}');
+      return null;
+    } catch (e) {
+      print(
+          'SessionHistoryScoreService: General error fetching latest score: $e');
+      return null;
+    }
+  }
+
+  /// Get score by ID
+  Future<SessionHistoryScoreModel?> getScoreById(int scoreId) async {
+    try {
+      final response = await _client
+          .from('session_history_scores')
+          .select('*')
+          .eq('score_id', scoreId)
+          .single();
+
+      return SessionHistoryScoreModel.fromJson(response);
+    } on PostgrestException catch (e) {
+      print(
+          'SessionHistoryScoreService: Error fetching score by ID: ${e.message}');
+      return null;
+    } catch (e) {
+      print(
+          'SessionHistoryScoreService: General error fetching score by ID: $e');
+      return null;
     }
   }
 }

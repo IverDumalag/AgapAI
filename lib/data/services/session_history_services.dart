@@ -11,7 +11,7 @@ class SessionHistoryService {
           .from('session_history')
           .select('*')
           .eq('session_id', sessionId)
-          .order('session_history_id', ascending: false);
+          .order('history_id', ascending: false);
 
       return response
           .map<SessionHistoryModel>(
@@ -28,7 +28,7 @@ class SessionHistoryService {
     }
   }
 
-  /// Get all session history for the current user
+  /// Get all session history for the current user's sessions
   Future<List<SessionHistoryModel>> getUserSessionHistory() async {
     try {
       final user = _client.auth.currentUser;
@@ -36,11 +36,12 @@ class SessionHistoryService {
         throw Exception('No authenticated user found');
       }
 
+      // Join with sessions table to get history for user's sessions
       final response = await _client
           .from('session_history')
-          .select('*')
-          .eq('user_id', user.id)
-          .order('session_history_id', ascending: false);
+          .select('*, sessions!inner(user_id)')
+          .eq('sessions.user_id', user.id)
+          .order('history_id', ascending: false);
 
       return response
           .map<SessionHistoryModel>(
@@ -60,23 +61,16 @@ class SessionHistoryService {
   /// Create a new session history entry
   Future<SessionHistoryModel?> createSessionHistory({
     required int sessionId,
-    required Duration sessionLength,
-    Duration? sessionPosition,
-    String? note,
+    required int attemptNumber,
+    required String audioUrl,
+    required Duration duration,
   }) async {
     try {
-      final user = _client.auth.currentUser;
-      if (user == null) {
-        throw Exception('No authenticated user found');
-      }
-
       final historyData = {
-        'user_id': user.id,
         'session_id': sessionId,
-        'session_length': _formatDuration(sessionLength),
-        'session_position':
-            sessionPosition != null ? _formatDuration(sessionPosition) : null,
-        'note': note,
+        'attempt_number': attemptNumber,
+        'audio_url': audioUrl,
+        'duration': _formatDuration(duration),
       };
 
       final response = await _client
@@ -99,29 +93,21 @@ class SessionHistoryService {
 
   /// Update session history
   Future<SessionHistoryModel?> updateSessionHistory(
-    int sessionHistoryId, {
-    Duration? sessionLength,
-    Duration? sessionPosition,
-    String? note,
+    int historyId, {
+    int? attemptNumber,
+    String? audioUrl,
+    Duration? duration,
   }) async {
     try {
-      final user = _client.auth.currentUser;
-      if (user == null) {
-        throw Exception('No authenticated user found');
-      }
-
       final updateData = <String, dynamic>{};
-      if (sessionLength != null)
-        updateData['session_length'] = _formatDuration(sessionLength);
-      if (sessionPosition != null)
-        updateData['session_position'] = _formatDuration(sessionPosition);
-      if (note != null) updateData['note'] = note;
+      if (attemptNumber != null) updateData['attempt_number'] = attemptNumber;
+      if (audioUrl != null) updateData['audio_url'] = audioUrl;
+      if (duration != null) updateData['duration'] = _formatDuration(duration);
 
       final response = await _client
           .from('session_history')
           .update(updateData)
-          .eq('session_history_id', sessionHistoryId)
-          .eq('user_id', user.id)
+          .eq('history_id', historyId)
           .select('*')
           .single();
 
@@ -138,18 +124,12 @@ class SessionHistoryService {
   }
 
   /// Delete session history
-  Future<bool> deleteSessionHistory(int sessionHistoryId) async {
+  Future<bool> deleteSessionHistory(int historyId) async {
     try {
-      final user = _client.auth.currentUser;
-      if (user == null) {
-        throw Exception('No authenticated user found');
-      }
-
       await _client
           .from('session_history')
           .delete()
-          .eq('session_history_id', sessionHistoryId)
-          .eq('user_id', user.id);
+          .eq('history_id', historyId);
 
       return true;
     } on PostgrestException catch (e) {
@@ -171,30 +151,26 @@ class SessionHistoryService {
         throw Exception('No authenticated user found');
       }
 
-      // Get total sessions count
-      final totalSessionsResponse = await _client
+      // Get session history for user's sessions by joining with sessions table
+      final sessionHistoryResponse = await _client
           .from('session_history')
-          .select('session_id')
-          .eq('user_id', user.id);
+          .select('session_id, sessions!inner(user_id), created_at')
+          .eq('sessions.user_id', user.id);
 
       final uniqueSessionIds = <int>{};
-      for (final item in totalSessionsResponse) {
+      for (final item in sessionHistoryResponse) {
         uniqueSessionIds.add(item['session_id'] as int);
       }
 
       // Get total plays count
-      final totalPlaysResponse = await _client
-          .from('session_history')
-          .select('*')
-          .eq('user_id', user.id);
+      final totalPlays = sessionHistoryResponse.length;
 
       // Get recent sessions (last 30 days)
       final thirtyDaysAgo = DateTime.now().subtract(const Duration(days: 30));
-      final recentSessionsResponse = await _client
-          .from('session_history')
-          .select('session_id')
-          .eq('user_id', user.id)
-          .gte('date_created', thirtyDaysAgo.toIso8601String());
+      final recentSessionsResponse = sessionHistoryResponse.where((item) {
+        final createdAt = DateTime.parse(item['created_at'] as String);
+        return createdAt.isAfter(thirtyDaysAgo);
+      }).toList();
 
       final recentUniqueSessionIds = <int>{};
       for (final item in recentSessionsResponse) {
@@ -203,7 +179,7 @@ class SessionHistoryService {
 
       return {
         'totalSessions': uniqueSessionIds.length,
-        'totalPlays': totalPlaysResponse.length,
+        'totalPlays': totalPlays,
         'recentSessions': recentUniqueSessionIds.length,
       };
     } catch (e) {
@@ -213,6 +189,54 @@ class SessionHistoryService {
         'totalPlays': 0,
         'recentSessions': 0,
       };
+    }
+  }
+
+  /// Get the next attempt number for a session
+  Future<int> getNextAttemptNumber(int sessionId) async {
+    try {
+      final response = await _client
+          .from('session_history')
+          .select('attempt_number')
+          .eq('session_id', sessionId)
+          .order('attempt_number', ascending: false)
+          .limit(1);
+
+      if (response.isEmpty) {
+        return 1; // First attempt
+      }
+
+      final lastAttempt = response.first['attempt_number'] as int;
+      return lastAttempt + 1;
+    } on PostgrestException catch (e) {
+      print(
+          'SessionHistoryService: Error getting next attempt number: ${e.message}');
+      return 1; // Default to first attempt on error
+    } catch (e) {
+      print(
+          'SessionHistoryService: General error getting next attempt number: $e');
+      return 1;
+    }
+  }
+
+  /// Get session history by ID
+  Future<SessionHistoryModel?> getSessionHistoryById(int historyId) async {
+    try {
+      final response = await _client
+          .from('session_history')
+          .select('*')
+          .eq('history_id', historyId)
+          .single();
+
+      return SessionHistoryModel.fromJson(response);
+    } on PostgrestException catch (e) {
+      print(
+          'SessionHistoryService: Error fetching session history by ID: ${e.message}');
+      return null;
+    } catch (e) {
+      print(
+          'SessionHistoryService: General error fetching session history by ID: $e');
+      return null;
     }
   }
 

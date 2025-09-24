@@ -4,15 +4,35 @@ import 'package:just_audio/just_audio.dart';
 import 'package:flutter/services.dart';
 import 'dart:async';
 import '../../core/themes/colors.dart';
+import 'package:agapai/data/services/sessions_services.dart';
+import 'package:agapai/data/services/session_history_services.dart';
+import 'package:agapai/data/services/session_history_score_services.dart';
+import 'package:agapai/data/services/categories_services.dart';
+import 'package:agapai/domain/models/sessions_model.dart';
+import 'package:agapai/domain/models/sessions_history_model.dart';
+import 'package:agapai/domain/models/sessions_history_scores_model.dart';
+import 'package:agapai/domain/models/category_model.dart';
 
 /// ViewModel for a selected session detail.
-/// Handles: loading the content, text-to-speech (placeholder), simple audio player state.
+/// Handles: loading the session data from Supabase, text-to-speech, and audio player state.
 class SelectedSessionViewModel extends ChangeNotifier {
   final String sessionId;
+  final SessionsService _sessionsService = SessionsService();
+  final SessionHistoryService _historyService = SessionHistoryService();
+  final SessionHistoryScoreService _scoresService =
+      SessionHistoryScoreService();
+  final CategoriesService _categoriesService = CategoriesService();
+
   SelectedSessionViewModel(this.sessionId) {
     // Defer heavy loading (TTS/audio) until after first frame to avoid semantics rebuild timing issues.
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
   }
+
+  // Session data
+  SessionModel? _session;
+  CategoryModel? _category;
+  List<SessionHistoryModel> _sessionHistory = [];
+  List<SessionHistoryScoreModel> _sessionScores = [];
 
   bool _loading = true;
   bool get isLoading => _loading;
@@ -20,22 +40,28 @@ class SelectedSessionViewModel extends ChangeNotifier {
   String? _error;
   String? get error => _error;
 
-  String _title = '';
-  String get title => _title;
+  // Session getters
+  SessionModel? get session => _session;
+  String get title => _session?.sessionName ?? 'Loading...';
+  String get category => _category?.categoryName ?? 'Loading...';
+  String get content => _session?.summaryText ?? '';
+  bool get isPublic => _session?.isPublic ?? false;
+  int get numOfListens => _session?.numOfListens ?? 0;
+  DateTime? get dateCreated => _session?.dateCreated;
+  String? get sessionImageUrl => _session?.sessionImageUrl;
 
-  String _category = '';
-  String get category => _category;
+  // History and scores getters
+  List<SessionHistoryModel> get sessionHistory => _sessionHistory;
+  List<SessionHistoryScoreModel> get sessionScores => _sessionScores;
 
-  String _content = '';
-  String get content => _content;
+  // Latest attempt data
+  SessionHistoryModel? get latestHistory =>
+      _sessionHistory.isNotEmpty ? _sessionHistory.first : null;
+  SessionHistoryScoreModel? get latestScores =>
+      _sessionScores.isNotEmpty ? _sessionScores.first : null;
 
-  // Session rating (placeholder progress metric 0..1)
-  double _rating = 0.0;
-  double get rating => _rating;
-
-  // Public / Private session state
-  bool _isPublic = false;
-  bool get isPublic => _isPublic;
+  // Session rating (from latest scores or default)
+  double get rating => latestScores?.overallScore ?? 0.0;
 
   // Text to speech state (placeholder only)
   final FlutterTts _tts = FlutterTts();
@@ -56,12 +82,12 @@ class SelectedSessionViewModel extends ChangeNotifier {
   Duration _audioDuration = Duration.zero;
   Duration get audioDuration => _audioDuration;
   String get audioPositionText => _formatDuration(_audioPosition);
-  String get audioDurationText => _audioDuration == Duration.zero ? '--:--' : _formatDuration(_audioDuration);
-  
+  String get audioDurationText => _audioDuration == Duration.zero
+      ? '--:--'
+      : _formatDuration(_audioDuration);
+
   // Throttle configuration - separate for different update types
-  static const _progressThrottleMs = 50; // More frequent for smooth slider
   static const _timeThrottleMs = 100; // Update time labels 10 times per second
-  DateTime _lastProgressNotify = DateTime.fromMillisecondsSinceEpoch(0);
   DateTime _lastTimeNotify = DateTime.fromMillisecondsSinceEpoch(0);
   StreamSubscription<Duration>? _posSub;
   StreamSubscription<Duration?>? _durSub;
@@ -73,54 +99,37 @@ class SelectedSessionViewModel extends ChangeNotifier {
   void _load() async {
     try {
       await Future.delayed(const Duration(milliseconds: 400));
-      _title = 'Study Topic #$sessionId';
-      final idx = int.tryParse(sessionId) ?? 0;
-      const subjects = ['Physics', 'Math', 'English', 'Chemistry', 'Biology', 'History'];
-      _category = subjects[idx % subjects.length];
-      
-      // Long sample text for testing scrolling
-      _content = '''This comprehensive study session covers fundamental concepts in $_category that are essential for academic success. The material has been carefully curated to provide a thorough understanding of key principles and their practical applications.
 
-Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur.
+      // Convert sessionId to int
+      final sessionIdInt = int.tryParse(sessionId);
+      if (sessionIdInt == null) {
+        _error = 'Invalid session ID';
+        return;
+      }
 
-Key Learning Objectives:
-• Understanding core theoretical frameworks and their historical development
-• Analyzing complex problems using systematic approaches
-• Developing critical thinking skills through practical exercises
-• Mastering essential terminology and conceptual vocabulary
-• Building connections between abstract concepts and real-world applications
+      // Load session data from Supabase
+      _session = await _sessionsService.getSessionById(sessionIdInt);
 
-The session begins with an exploration of foundational theories that have shaped our understanding of $_category. These principles serve as building blocks for more advanced concepts introduced later in the curriculum. Students will engage with interactive examples that demonstrate how theoretical knowledge translates into practical problem-solving skills.
+      if (_session == null) {
+        _error = 'Session not found';
+        return;
+      }
 
-Sed ut perspiciatis unde omnis iste natus error sit voluptatem accusantium doloremque laudantium, totam rem aperiam, eaque ipsa quae ab illo inventore veritatis et quasi architecto beatae vitae dicta sunt explicabo. Nemo enim ipsam voluptatem quia voluptas sit aspernatur aut odit aut fugit, sed quia consequuntur magni dolores eos qui ratione voluptatem sequi nesciunt.
+      // Load category data
+      _category =
+          await _categoriesService.getCategoryById(_session!.categoryId);
 
-Throughout this session, emphasis is placed on developing a deep, intuitive understanding rather than mere memorization. Each concept is presented with multiple examples and visual aids to accommodate different learning styles. Regular checkpoint questions help reinforce key ideas and identify areas that may require additional review.
+      // Load session history
+      _sessionHistory = await _historyService.getSessionHistory(sessionIdInt);
 
-Advanced Topics Covered:
-• Quantum mechanical principles and their applications in modern technology
-• Statistical analysis methods for research and data interpretation
-• Interdisciplinary connections with related fields of study
-• Current research trends and emerging developments
-• Practical laboratory techniques and experimental design
+      // Load session scores for all history entries
+      _sessionScores = [];
+      for (final history in _sessionHistory) {
+        final scores =
+            await _scoresService.getScoresForSessionHistory(history.historyId);
+        _sessionScores.addAll(scores);
+      }
 
-Neque porro quisquam est, qui dolorem ipsum quia dolor sit amet, consectetur, adipisci velit, sed quia non numquam eius modi tempora incidunt ut labore et dolore magnam aliquam quaerat voluptatem. Ut enim ad minima veniam, quis nostrum exercitationem ullam corporis suscipit laboriosam, nisi ut aliquid ex ea commodi consequatur?
-
-The material presented here represents years of pedagogical refinement, incorporating feedback from thousands of students and educators. Each section has been optimized for clarity and comprehension, with complex ideas broken down into manageable components that build upon one another logically.
-
-Important Formulas and Equations:
-• E = mc² (Energy-mass equivalence)
-• F = ma (Newton's second law)
-• PV = nRT (Ideal gas law)
-• ∆G = ∆H - T∆S (Gibbs free energy)
-
-At vero eos et accusamus et iusto odio dignissimos ducimus qui blanditiis praesentium voluptatum deleniti atque corrupti quos dolores et quas molestias excepturi sint occaecati cupiditate non provident, similique sunt in culpa qui officia deserunt mollitia animi, id est laborum et dolorum fuga.
-
-This session concludes with a comprehensive review section that synthesizes all covered material, highlighting interconnections between topics and providing strategies for long-term retention. Students are encouraged to actively engage with the content through practice problems and self-assessment exercises.
-
-Remember: True mastery comes from consistent practice and application. Use this session as a foundation for continued learning and exploration in $_category.''';
-
-      // Derive a stable pseudo rating from id for now (deterministic)
-      _rating = ((idx % 11) + 2) / 12; // yields variety between ~0.16 and ~1.0
       await _initTts();
       await _prepareAudio();
     } catch (e) {
@@ -178,8 +187,9 @@ Remember: True mastery comes from consistent practice and application. Use this 
 
   Future<void> _prepareAudio() async {
     try {
-      const sampleUrl = 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3';
-      
+      const sampleUrl =
+          'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3';
+
       // Set up listeners before loading the audio
       _durSub = _player.durationStream.listen((d) {
         if (d != null && d != _audioDuration) {
@@ -192,11 +202,12 @@ Remember: True mastery comes from consistent practice and application. Use this 
       _posSub = _player.positionStream.listen((pos) {
         final prevPosition = _audioPosition;
         _audioPosition = pos;
-        
+
         if (_audioDuration.inMilliseconds > 0) {
-          final newProgress = _audioPosition.inMilliseconds / _audioDuration.inMilliseconds;
+          final newProgress =
+              _audioPosition.inMilliseconds / _audioDuration.inMilliseconds;
           _audioProgress = newProgress.clamp(0.0, 1.0);
-          
+
           // Check if position changed significantly (for time display)
           if ((pos.inSeconds - prevPosition.inSeconds).abs() >= 1) {
             // Time changed by at least 1 second, update immediately
@@ -211,10 +222,10 @@ Remember: True mastery comes from consistent practice and application. Use this 
       _stateSub = _player.playerStateStream.listen((state) {
         final wasPlaying = _audioPlaying;
         final wasBuffering = _audioBuffering;
-        
-        _audioBuffering = state.processingState == ProcessingState.loading || 
-                         state.processingState == ProcessingState.buffering;
-        
+
+        _audioBuffering = state.processingState == ProcessingState.loading ||
+            state.processingState == ProcessingState.buffering;
+
         if (state.processingState == ProcessingState.completed) {
           _audioPlaying = false;
           _audioProgress = 1.0;
@@ -223,7 +234,7 @@ Remember: True mastery comes from consistent practice and application. Use this 
         } else {
           _audioPlaying = state.playing && !_audioBuffering;
         }
-        
+
         // Notify if state changed
         if (wasPlaying != _audioPlaying || wasBuffering != _audioBuffering) {
           _immediateNotify();
@@ -235,7 +246,6 @@ Remember: True mastery comes from consistent practice and application. Use this 
       _audioDuration = dur ?? Duration.zero;
       _audioPrepared = true;
       _immediateNotify();
-      
     } catch (e) {
       print('Error preparing audio: $e');
       _audioPrepared = false;
@@ -246,13 +256,13 @@ Remember: True mastery comes from consistent practice and application. Use this 
     if (_ttsPlaying) {
       _tts.stop();
     } else {
-      _tts.speak(_content);
+      _tts.speak(content);
     }
   }
 
   void toggleAudio() async {
     if (!_audioPrepared) return;
-    
+
     try {
       if (_audioPlaying) {
         await _player.pause();
@@ -273,10 +283,11 @@ Remember: True mastery comes from consistent practice and application. Use this 
 
   void seekAudio(double value) async {
     if (!_audioPrepared || _audioDuration == Duration.zero) return;
-    
+
     _audioProgress = value.clamp(0.0, 1.0);
-    final target = Duration(milliseconds: (_audioDuration.inMilliseconds * _audioProgress).round());
-    
+    final target = Duration(
+        milliseconds: (_audioDuration.inMilliseconds * _audioProgress).round());
+
     try {
       await _player.seek(target);
       _audioPosition = target;
@@ -302,24 +313,17 @@ Remember: True mastery comes from consistent practice and application. Use this 
     }
   }
 
-  // Original throttled notification for compatibility
-  void _maybeNotify({bool force = false}) {
-    final now = DateTime.now();
-    if (force || now.difference(_lastProgressNotify).inMilliseconds >= _progressThrottleMs) {
-      _lastProgressNotify = now;
-      if (hasListeners) _safeNotify();
-    }
-  }
-
   void setPublic(bool value) {
-    if (_isPublic != value) {
-      _isPublic = value;
+    if (isPublic != value && _session != null) {
+      // Update the session's isPublic property
+      _session = _session!.copyWith(isPublic: value);
+      // TODO: Update in database
       notifyListeners();
     }
   }
 
   void togglePublic() {
-    setPublic(!_isPublic);
+    setPublic(!isPublic);
   }
 
   String _formatDuration(Duration d) {

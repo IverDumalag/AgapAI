@@ -10,13 +10,19 @@ class SessionProgressCard extends StatelessWidget {
     required this.title,
     required this.date,
     required this.durationSeconds,
-    required this.rating, // 0..1
+    required this.rating, // Can be 0-1 (legacy) or 1-100 (new)
+    this.isRatingPercentage = false, // If true, rating is already 1-100
     this.donutSize = 64,
     this.listens = 0,
     this.isBookmarked = false,
     this.onBookmarkTap,
     this.onTap,
     required this.uploader,
+    this.onEdit,
+    this.onDelete,
+    this.isPublic = false,
+    this.showPublicBadge = true,
+    this.showMenu = true,
   });
 
   final String subject;
@@ -24,24 +30,30 @@ class SessionProgressCard extends StatelessWidget {
   final DateTime date;
   final int durationSeconds;
   final double rating;
+  final bool isRatingPercentage; // If true, rating is already 1-100
   final double donutSize;
   final int listens;
   final bool isBookmarked;
   final VoidCallback? onBookmarkTap;
   final VoidCallback? onTap;
   final String uploader;
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
+  final bool isPublic;
+  final bool showPublicBadge;
+  final bool showMenu;
 
   String _formatDuration(int totalSeconds) {
     final minutes = totalSeconds ~/ 60;
-    return minutes == 1 ? '$minutes min' : '$minutes mins';
+    final seconds = totalSeconds % 60;
+    return '${minutes.toString().padLeft(1, '0')}:${seconds.toString().padLeft(2, '0')}';
   }
 
   @override
   Widget build(BuildContext context) {
     // Get the first letter of the first name
-    final String firstLetter = uploader.isNotEmpty 
-      ? uploader.split(' ').first[0].toUpperCase() 
-      : 'U';
+    final String firstLetter =
+        uploader.isNotEmpty ? uploader.split(' ').first[0].toUpperCase() : 'U';
 
     final card = Container(
       decoration: BoxDecoration(
@@ -60,9 +72,13 @@ class SessionProgressCard extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              _DonutChart(rating: rating, size: donutSize),
+              _DonutChart(
+                rating: rating,
+                size: donutSize,
+                isRatingPercentage: isRatingPercentage,
+              ),
               const SizedBox(width: 16),
-              
+
               // Right column: Title, Description, Listens & Duration
               Expanded(
                 child: Column(
@@ -79,7 +95,7 @@ class SessionProgressCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 4),
-                    
+
                     // Uploader with avatar
                     Row(
                       children: [
@@ -115,7 +131,7 @@ class SessionProgressCard extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 10),
-                    
+
                     // Listens and Duration row
                     Row(
                       children: [
@@ -142,10 +158,82 @@ class SessionProgressCard extends StatelessWidget {
                             fontSize: 12,
                           ),
                         ),
+                        const SizedBox(width: 16),
+                        // Public/Private Badge
+                        if (showPublicBadge) ...[
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: isPublic
+                                  ? AppColors.primary.withValues(alpha: 0.1)
+                                  : Colors.grey.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  isPublic ? Icons.public : Icons.lock,
+                                  size: 12,
+                                  color: isPublic
+                                      ? AppColors.primary
+                                      : AppColors.gray,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  isPublic ? 'Public' : 'Private',
+                                  style: AppTextStyles.labelS(context).copyWith(
+                                    color: isPublic
+                                        ? AppColors.primary
+                                        : AppColors.gray,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ],
                 ),
+              ),
+              if (showMenu) PopupMenuButton<String>(
+                icon: const Icon(Icons.more_vert),
+                itemBuilder: (context) => [
+                  const PopupMenuItem(
+                    value: 'edit',
+                    child: Row(
+                      children: [
+                        Icon(Icons.edit),
+                        SizedBox(width: 8),
+                        Text('Edit'),
+                      ],
+                    ),
+                  ),
+                  const PopupMenuItem(
+                    value: 'delete',
+                    child: Row(
+                      children: [
+                        Icon(Icons.delete, color: Colors.red),
+                        SizedBox(width: 8),
+                        Text('Delete', style: TextStyle(color: Colors.red)),
+                      ],
+                    ),
+                  ),
+                ],
+                onSelected: (value) {
+                  switch (value) {
+                    case 'edit':
+                      onEdit?.call();
+                      break;
+                    case 'delete':
+                      onDelete?.call();
+                      break;
+                  }
+                },
               ),
             ],
           ),
@@ -160,17 +248,32 @@ class SessionProgressCard extends StatelessWidget {
 class _DonutChart extends StatelessWidget {
   final double rating;
   final double size;
-  const _DonutChart({required this.rating, required this.size});
+  final bool isRatingPercentage;
+
+  const _DonutChart({
+    required this.rating,
+    required this.size,
+    this.isRatingPercentage = false,
+  });
 
   Color _getRatingColor(double rating) {
-    if (rating >= 0.8) return const Color(0xFF4CAF50); 
-    if (rating >= 0.6) return const Color(0xFFFF9800); 
+    // Convert to 0-1 scale for color calculation if needed
+    final normalizedRating = isRatingPercentage ? rating / 100.0 : rating;
+    if (normalizedRating >= 0.8) return const Color(0xFF4CAF50);
+    if (normalizedRating >= 0.6) return const Color(0xFFFF9800);
     return const Color(0xFFF44336);
   }
 
   @override
   Widget build(BuildContext context) {
-    final percentage = (rating * 100).round();
+    // Calculate percentage and progress values
+    final percentage =
+        isRatingPercentage ? rating.round() : (rating * 100).round();
+
+    final progress = isRatingPercentage
+        ? (rating / 100.0).clamp(0.0, 1.0)
+        : rating.clamp(0.0, 1.0);
+
     return SizedBox(
       width: size,
       height: size,
@@ -188,7 +291,7 @@ class _DonutChart extends StatelessWidget {
           CustomPaint(
             size: Size(size, size),
             painter: _DonutPainter(
-              progress: rating.clamp(0.0, 1.0),
+              progress: progress,
               color: _getRatingColor(rating),
               strokeWidth: 8,
             ),

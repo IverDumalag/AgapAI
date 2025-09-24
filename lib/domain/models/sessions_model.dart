@@ -1,6 +1,6 @@
 class SessionModel {
   final int sessionId;
-  final String userId;
+  final String userId; // UUID stored as String
   final String sessionName;
   final String summaryText;
   final String? sessionImageUrl;
@@ -8,7 +8,6 @@ class SessionModel {
   final bool isPublic;
   final int numOfListens;
   final DateTime dateCreated;
-  final int activeHistoryId;
 
   SessionModel({
     required this.sessionId,
@@ -20,7 +19,6 @@ class SessionModel {
     required this.isPublic,
     required this.numOfListens,
     required this.dateCreated,
-    required this.activeHistoryId,
   });
 
   factory SessionModel.fromJson(Map<String, dynamic> json) {
@@ -34,7 +32,6 @@ class SessionModel {
       isPublic: json['public'] as bool,
       numOfListens: (json['num_of_listens'] as num?)?.toInt() ?? 0,
       dateCreated: DateTime.parse(json['date_created'] as String),
-      activeHistoryId: json['active_history_id'] as int,
     );
   }
 
@@ -49,7 +46,6 @@ class SessionModel {
       'public': isPublic,
       'num_of_listens': numOfListens,
       'date_created': dateCreated.toIso8601String(),
-      'active_history_id': activeHistoryId,
     };
   }
 
@@ -63,7 +59,6 @@ class SessionModel {
     bool? isPublic,
     int? numOfListens,
     DateTime? dateCreated,
-    int? activeHistoryId,
   }) {
     return SessionModel(
       sessionId: sessionId ?? this.sessionId,
@@ -75,7 +70,6 @@ class SessionModel {
       isPublic: isPublic ?? this.isPublic,
       numOfListens: numOfListens ?? this.numOfListens,
       dateCreated: dateCreated ?? this.dateCreated,
-      activeHistoryId: activeHistoryId ?? this.activeHistoryId,
     );
   }
 
