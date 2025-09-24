@@ -1,10 +1,13 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:agapai/domain/models/sessions_model.dart';
+import 'package:agapai/data/services/pending_deletion_service.dart';
 
 class SessionsService {
   final SupabaseClient _client = Supabase.instance.client;
+  final PendingDeletionService _pendingDeletionService =
+      PendingDeletionService();
 
-  /// Get all sessions for the current user
+  /// Get all sessions for the current user (excluding those pending deletion)
   Future<List<SessionModel>> getUserSessions() async {
     try {
       final user = _client.auth.currentUser;
@@ -22,9 +25,24 @@ class SessionsService {
 
       print('SessionsService: Fetched ${response.length} sessions');
 
-      return response
+      final sessions = response
           .map<SessionModel>((json) => SessionModel.fromJson(json))
           .toList();
+
+      // Filter out sessions that are pending deletion
+      final pendingDeletions =
+          await _pendingDeletionService.getPendingDeletions();
+      final pendingSessionIds =
+          pendingDeletions.map((pd) => pd.sessionId).toSet();
+
+      final filteredSessions = sessions
+          .where((session) => !pendingSessionIds.contains(session.sessionId))
+          .toList();
+
+      print(
+          'SessionsService: Filtered to ${filteredSessions.length} sessions (excluding ${pendingSessionIds.length} pending deletions)');
+
+      return filteredSessions;
     } on PostgrestException catch (e) {
       print('SessionsService: Postgres error fetching sessions: ${e.message}');
       print('SessionsService: Error details: ${e.details}');
@@ -161,8 +179,47 @@ class SessionsService {
     }
   }
 
-  /// Delete session
+  /// Mark session for deletion (add to pending deletions)
   Future<bool> deleteSession(int sessionId) async {
+    try {
+      final user = _client.auth.currentUser;
+      if (user == null) {
+        throw Exception('No authenticated user found');
+      }
+
+      // Get the session details before marking for deletion
+      final session = await getSessionById(sessionId);
+      if (session == null) {
+        print('SessionsService: Session $sessionId not found');
+        return false;
+      }
+
+      // Add to pending deletions
+      await _pendingDeletionService.addToPendingDeletion(session);
+
+      print('SessionsService: Session $sessionId marked for deletion');
+      return true;
+    } catch (e) {
+      print('SessionsService: Error marking session for deletion: $e');
+      return false;
+    }
+  }
+
+  /// Restore a session from pending deletion
+  Future<bool> restoreSession(int sessionId) async {
+    try {
+      await _pendingDeletionService.removeFromPendingDeletion(sessionId);
+      print(
+          'SessionsService: Session $sessionId restored from pending deletion');
+      return true;
+    } catch (e) {
+      print('SessionsService: Error restoring session: $e');
+      return false;
+    }
+  }
+
+  /// Permanently delete a session (actual deletion from database)
+  Future<bool> permanentlyDeleteSession(int sessionId) async {
     try {
       final user = _client.auth.currentUser;
       if (user == null) {
@@ -175,15 +232,78 @@ class SessionsService {
           .eq('session_id', sessionId)
           .eq('user_id', user.id);
 
+      // Also remove from pending deletions if it exists
+      await _pendingDeletionService.removeFromPendingDeletion(sessionId);
+
+      print('SessionsService: Session $sessionId permanently deleted');
       return true;
     } on PostgrestException catch (e) {
-      print('SessionsService: Error deleting session: ${e.message}');
+      print(
+          'SessionsService: Error permanently deleting session: ${e.message}');
       return false;
     } catch (e) {
-      print('SessionsService: General error deleting session: $e');
+      print('SessionsService: General error permanently deleting session: $e');
       return false;
     }
   }
+
+  /// Automatically delete expired pending sessions (after 10 minutes)
+  Future<int> deleteExpiredPendingSessions() async {
+    try {
+      // Get expired session IDs from pending deletions service
+      final expiredSessionIds =
+          await _pendingDeletionService.removeExpiredPendingDeletions();
+      int deletedCount = 0;
+
+      // Permanently delete each expired session from the database
+      for (final sessionId in expiredSessionIds) {
+        final success = await permanentlyDeleteSession(sessionId);
+        if (success) {
+          deletedCount++;
+        } else {
+          print('SessionsService: Failed to delete expired session $sessionId');
+        }
+      }
+
+      if (deletedCount > 0) {
+        print('SessionsService: Auto-deleted $deletedCount expired sessions');
+      }
+
+      return deletedCount;
+    } catch (e) {
+      print('SessionsService: Error deleting expired sessions: $e');
+      return 0;
+    }
+  }
+
+  /// Permanently delete all sessions that are pending deletion
+  Future<int> permanentlyDeleteAllPendingDeletions() async {
+    try {
+      final pendingDeletions =
+          await _pendingDeletionService.getPendingDeletions();
+      int deletedCount = 0;
+
+      for (final pendingDeletion in pendingDeletions) {
+        final success =
+            await permanentlyDeleteSession(pendingDeletion.sessionId);
+        if (success) {
+          deletedCount++;
+        }
+      }
+
+      // Clear all pending deletions
+      await _pendingDeletionService.clearPendingDeletions();
+
+      print('SessionsService: Permanently deleted $deletedCount sessions');
+      return deletedCount;
+    } catch (e) {
+      print('SessionsService: Error permanently deleting pending sessions: $e');
+      return 0;
+    }
+  }
+
+  /// Get pending deletion service (for external access)
+  PendingDeletionService get pendingDeletionService => _pendingDeletionService;
 
   /// Increment play count for a session
   Future<void> incrementPlayCount(int sessionId) async {

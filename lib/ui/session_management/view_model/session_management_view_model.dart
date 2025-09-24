@@ -5,6 +5,7 @@ import 'package:agapai/data/services/session_history_score_services.dart';
 import 'package:agapai/data/services/categories_services.dart';
 import 'package:agapai/domain/models/sessions_model.dart';
 import 'package:agapai/domain/models/category_model.dart';
+import 'package:agapai/domain/models/pending_deletion_model.dart';
 
 class SessionManagementViewModel extends ChangeNotifier {
   final SessionsService _sessionsService = SessionsService();
@@ -14,15 +15,20 @@ class SessionManagementViewModel extends ChangeNotifier {
 
   List<SessionModel> _sessions = [];
   List<CategoryModel> _categories = [];
+  List<PendingDeletionModel> _pendingDeletions = [];
   bool _isLoading = false;
   String? _error;
 
   List<SessionModel> get sessions => _sessions;
   List<CategoryModel> get categories => _categories;
+  List<PendingDeletionModel> get pendingDeletions => _pendingDeletions;
   bool get isLoading => _isLoading;
   String? get error => _error;
 
-  /// Load all user sessions
+  int get pendingDeletionCount => _pendingDeletions.length;
+  bool get hasPendingDeletions => _pendingDeletions.isNotEmpty;
+
+  /// Load all user sessions and pending deletions
   Future<void> loadSessions() async {
     _isLoading = true;
     _error = null;
@@ -31,11 +37,23 @@ class SessionManagementViewModel extends ChangeNotifier {
     try {
       _sessions = await _sessionsService.getUserSessions();
       await loadCategories();
+      await loadPendingDeletions();
     } catch (e) {
       _error = 'Failed to load sessions: $e';
     } finally {
       _isLoading = false;
       notifyListeners();
+    }
+  }
+
+  /// Load pending deletions
+  Future<void> loadPendingDeletions() async {
+    try {
+      _pendingDeletions =
+          await _sessionsService.pendingDeletionService.getPendingDeletions();
+      notifyListeners();
+    } catch (e) {
+      print('Error loading pending deletions: $e');
     }
   }
 
@@ -48,12 +66,13 @@ class SessionManagementViewModel extends ChangeNotifier {
     }
   }
 
-  /// Delete a session
+  /// Mark session for deletion (add to pending deletions)
   Future<bool> deleteSession(int sessionId) async {
     try {
       final success = await _sessionsService.deleteSession(sessionId);
       if (success) {
         _sessions.removeWhere((session) => session.sessionId == sessionId);
+        await loadPendingDeletions(); // Refresh pending deletions
         notifyListeners();
       }
       return success;
@@ -62,6 +81,43 @@ class SessionManagementViewModel extends ChangeNotifier {
       notifyListeners();
       return false;
     }
+  }
+
+  /// Restore a session from pending deletion
+  Future<bool> restoreSession(int sessionId) async {
+    try {
+      final success = await _sessionsService.restoreSession(sessionId);
+      if (success) {
+        await loadSessions(); // Refresh all sessions and pending deletions
+      }
+      return success;
+    } catch (e) {
+      _error = 'Failed to restore session: $e';
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Permanently delete all pending deletions
+  Future<bool> permanentlyDeleteAllPending() async {
+    try {
+      final deletedCount =
+          await _sessionsService.permanentlyDeleteAllPendingDeletions();
+      if (deletedCount >= 0) {
+        await loadPendingDeletions(); // Refresh pending deletions
+        return true;
+      }
+      return false;
+    } catch (e) {
+      _error = 'Failed to permanently delete sessions: $e';
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Check if a session is pending deletion
+  bool isSessionPendingDeletion(int sessionId) {
+    return _pendingDeletions.any((pd) => pd.sessionId == sessionId);
   }
 
   /// Get category name by ID
