@@ -20,6 +20,8 @@ class SessionProgressCard extends StatelessWidget {
     this.onEdit,
     this.onDelete,
     this.isPublic = false,
+    this.showPublicBadge = true,
+    this.showMenu = true,
   });
 
   final String subject;
@@ -36,10 +38,13 @@ class SessionProgressCard extends StatelessWidget {
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
   final bool isPublic;
+  final bool showPublicBadge;
+  final bool showMenu;
 
   String _formatDuration(int totalSeconds) {
     final minutes = totalSeconds ~/ 60;
-    return minutes == 1 ? '$minutes min' : '$minutes mins';
+    final seconds = totalSeconds % 60;
+    return '${minutes.toString().padLeft(1, '0')}:${seconds.toString().padLeft(2, '0')}';
   }
 
   @override
@@ -150,45 +155,47 @@ class SessionProgressCard extends StatelessWidget {
                         ),
                         const SizedBox(width: 16),
                         // Public/Private Badge
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: isPublic
-                                ? AppColors.primary.withValues(alpha: 0.1)
-                                : Colors.grey.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                isPublic ? Icons.public : Icons.lock,
-                                size: 12,
-                                color: isPublic
-                                    ? AppColors.primary
-                                    : AppColors.gray,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                isPublic ? 'Public' : 'Private',
-                                style: AppTextStyles.labelS(context).copyWith(
+                        if (showPublicBadge) ...[
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: isPublic
+                                  ? AppColors.primary.withValues(alpha: 0.1)
+                                  : Colors.grey.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  isPublic ? Icons.public : Icons.lock,
+                                  size: 12,
                                   color: isPublic
                                       ? AppColors.primary
                                       : AppColors.gray,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w500,
                                 ),
-                              ),
-                            ],
+                                const SizedBox(width: 4),
+                                Text(
+                                  isPublic ? 'Public' : 'Private',
+                                  style: AppTextStyles.labelS(context).copyWith(
+                                    color: isPublic
+                                        ? AppColors.primary
+                                        : AppColors.gray,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
+                        ],
                       ],
                     ),
                   ],
                 ),
               ),
-              PopupMenuButton<String>(
+              if (showMenu) PopupMenuButton<String>(
                 icon: const Icon(Icons.more_vert),
                 itemBuilder: (context) => [
                   const PopupMenuItem(

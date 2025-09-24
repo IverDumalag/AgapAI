@@ -20,7 +20,6 @@ class SessionEditViewModel extends ChangeNotifier {
   String _sessionName = '';
   String _summaryText = '';
   int? _categoryId;
-  String? _sessionImageUrl;
   bool _isPublic = false;
 
   // Getters
@@ -32,7 +31,6 @@ class SessionEditViewModel extends ChangeNotifier {
   String get sessionName => _sessionName;
   String get summaryText => _summaryText;
   int? get categoryId => _categoryId;
-  String? get sessionImageUrl => _sessionImageUrl;
   bool get isPublic => _isPublic;
 
   /// Initialize - load session and categories
@@ -60,7 +58,6 @@ class SessionEditViewModel extends ChangeNotifier {
       _sessionName = _session!.sessionName;
       _summaryText = _session!.summaryText;
       _categoryId = _session!.categoryId;
-      _sessionImageUrl = _session!.sessionImageUrl;
       _isPublic = _session!.isPublic;
     }
   }
@@ -82,11 +79,6 @@ class SessionEditViewModel extends ChangeNotifier {
 
   void setCategoryId(int? value) {
     _categoryId = value;
-    notifyListeners();
-  }
-
-  void setSessionImageUrl(String? value) {
-    _sessionImageUrl = value;
     notifyListeners();
   }
 
@@ -118,8 +110,8 @@ class SessionEditViewModel extends ChangeNotifier {
         sessionId,
         sessionName: _sessionName,
         summaryText: _summaryText,
-        sessionImageUrl: _sessionImageUrl,
         isPublic: _isPublic,
+        categoryId: _categoryId,
       );
 
       if (updatedSession != null) {
