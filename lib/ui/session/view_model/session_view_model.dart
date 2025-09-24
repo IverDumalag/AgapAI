@@ -2,14 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:agapai/domain/models/session_item_model.dart';
 import 'package:agapai/data/services/categories_services.dart';
 import 'package:agapai/data/services/sessions_services.dart';
-
+import 'package:agapai/data/services/pending_deletion_service.dart';
+import 'package:agapai/data/services/auto_deletion_timer_service.dart';
 import 'package:agapai/data/services/session_history_services.dart';
 import 'package:agapai/data/services/session_history_score_services.dart';
 
-import 'package:agapai/data/services/session_history_score_services.dart';
 import 'package:agapai/domain/models/sessions_history_scores_model.dart';
 
 import 'package:agapai/domain/models/category_model.dart';
+import 'package:agapai/domain/models/pending_deletion_model.dart';
 
 enum SessionSortOption {
   recent,
@@ -26,7 +27,6 @@ class SessionDisplay {
 
   final bool isRatingPercentage; // If true, sessionRating is 1-100 scale
 
-
   final int listens;
   final double? accuracyScore; // Best accuracy score from session history
 
@@ -36,18 +36,19 @@ class SessionDisplay {
     required this.sessionRating,
     required this.uploader,
     required this.isPublic,
-
     this.isRatingPercentage = false,
-
     required this.listens,
     this.accuracyScore,
-
   });
 }
 
 class SessionsTabViewModel extends ChangeNotifier {
   final CategoriesService _categoriesService = CategoriesService();
   final SessionsService _sessionsService = SessionsService();
+  final PendingDeletionService _pendingDeletionService =
+      PendingDeletionService();
+  final AutoDeletionTimerService _autoDeleteService =
+      AutoDeletionTimerService.instance;
 
   final SessionHistoryService _historyService = SessionHistoryService();
 
@@ -61,6 +62,7 @@ class SessionsTabViewModel extends ChangeNotifier {
   List<SessionDisplay> _sessions = [];
   bool _sessionsLoading = false;
   Map<int, String> _categoryCache = {};
+  List<PendingDeletionModel> _pendingDeletions = [];
 
   // Filters
   String _query = '';
@@ -76,13 +78,16 @@ class SessionsTabViewModel extends ChangeNotifier {
   List<CategoryModel> get categories => _categories;
   bool get categoriesLoading => _categoriesLoading;
   bool get sessionsLoading => _sessionsLoading;
+  List<PendingDeletionModel> get pendingDeletions => _pendingDeletions;
+  int get pendingDeletionCount => _pendingDeletions.length;
+  bool get hasPendingDeletions => _pendingDeletions.isNotEmpty;
   List<String> get categoryNames =>
       ['All'] + _categories.map((c) => c.categoryName).toList();
 
   // Get filtered and sorted sessions
   List<SessionDisplay> get sessions {
     Iterable<SessionDisplay> list = _sessions;
-    
+
     // Apply filters
     if (_activeSubject != null) {
       list = list.where((s) => s.item.subtitle == _activeSubject);
@@ -96,10 +101,10 @@ class SessionsTabViewModel extends ChangeNotifier {
           s.item.title.toLowerCase().contains(q) ||
           s.item.subtitle.toLowerCase().contains(q));
     }
-    
+
     // Convert to list for sorting
     final sortedList = list.toList();
-    
+
     // Apply sorting
     switch (_sortOption) {
       case SessionSortOption.recent:
@@ -118,7 +123,7 @@ class SessionsTabViewModel extends ChangeNotifier {
         });
         break;
     }
-    
+
     return sortedList;
   }
 
@@ -129,10 +134,10 @@ class SessionsTabViewModel extends ChangeNotifier {
 
     try {
       final userSessions = await _sessionsService.getUserSessions();
-      
+
       // Get all user scores to match with sessions
       final allScores = await _scoreService.getUserScores();
-      
+
       _sessions = [];
 
       for (final session in userSessions) {
@@ -140,7 +145,8 @@ class SessionsTabViewModel extends ChangeNotifier {
         final categoryName = await _getCategoryName(session.categoryId);
 
         // Get best accuracy score for this session
-        final accuracyScore = _getBestAccuracyScoreForSession(session.sessionId, allScores);
+        final accuracyScore =
+            _getBestAccuracyScoreForSession(session.sessionId, allScores);
 
         // Convert to SessionItem format
         final sessionItem = SessionItem(
@@ -165,7 +171,6 @@ class SessionsTabViewModel extends ChangeNotifier {
 
           listens: session.numOfListens,
           accuracyScore: accuracyScore,
-
         );
 
         _sessions.add(sessionDisplay);
@@ -175,6 +180,9 @@ class SessionsTabViewModel extends ChangeNotifier {
       _sessions = [];
     } finally {
       _sessionsLoading = false;
+
+      // Also load pending deletions when loading sessions
+      await _loadPendingDeletions();
       notifyListeners();
     }
   }
@@ -235,7 +243,8 @@ class SessionsTabViewModel extends ChangeNotifier {
   }
 
   // Get the best accuracy score for a session from the provided scores list
-  double? _getBestAccuracyScoreForSession(int sessionId, List<SessionHistoryScoreModel> allScores) {
+  double? _getBestAccuracyScoreForSession(
+      int sessionId, List<SessionHistoryScoreModel> allScores) {
     try {
       // Filter scores for this specific session
       // The scores contain session_history relation which has session_id
@@ -248,9 +257,9 @@ class SessionsTabViewModel extends ChangeNotifier {
         }
         return false;
       }).toList();
-      
+
       if (sessionScores.isEmpty) return null;
-      
+
       // Return the highest overall score
       return sessionScores
           .map((score) => score.overallScore)
@@ -314,13 +323,17 @@ class SessionsTabViewModel extends ChangeNotifier {
     }
   }
 
-  /// Delete a session
+  /// Delete a session (marks for pending deletion)
   Future<bool> deleteSession(int sessionId) async {
     try {
       final success = await _sessionsService.deleteSession(sessionId);
       if (success) {
+        // Remove from current sessions
         _sessions
             .removeWhere((session) => session.item.id == sessionId.toString());
+
+        // Reload pending deletions to update UI
+        await _loadPendingDeletions();
         notifyListeners();
       }
       return success;
@@ -328,6 +341,111 @@ class SessionsTabViewModel extends ChangeNotifier {
       print('Error deleting session: $e');
       return false;
     }
+  }
+
+  /// Restore a session from pending deletion
+  Future<bool> restoreSession(int sessionId) async {
+    try {
+      final success = await _sessionsService.restoreSession(sessionId);
+      if (success) {
+        // Reload both sessions and pending deletions
+        await loadSessions();
+        await _loadPendingDeletions();
+        notifyListeners();
+      }
+      return success;
+    } catch (e) {
+      print('Error restoring session: $e');
+      return false;
+    }
+  }
+
+  /// Restore all pending deletions
+  Future<bool> restoreAllPendingSessions() async {
+    try {
+      bool allSuccessful = true;
+
+      // Create a copy of the list to avoid modification during iteration
+      final pendingDeletionsCopy =
+          List<PendingDeletionModel>.from(_pendingDeletions);
+
+      for (final deletion in pendingDeletionsCopy) {
+        final success =
+            await _sessionsService.restoreSession(deletion.sessionId);
+        if (!success) {
+          allSuccessful = false;
+          print('Failed to restore session: ${deletion.sessionId}');
+        }
+      }
+
+      if (allSuccessful || pendingDeletionsCopy.isNotEmpty) {
+        // Reload both sessions and pending deletions
+        await loadSessions();
+        await _loadPendingDeletions();
+        notifyListeners();
+      }
+
+      return allSuccessful;
+    } catch (e) {
+      print('Error restoring all pending sessions: $e');
+      return false;
+    }
+  }
+
+  /// Permanently delete all pending deletions
+  Future<bool> permanentlyDeleteAllPendingSessions() async {
+    try {
+      final deletedCount =
+          await _sessionsService.permanentlyDeleteAllPendingDeletions();
+      if (deletedCount > 0) {
+        _pendingDeletions.clear();
+        notifyListeners();
+        return true;
+      }
+      return deletedCount >= 0; // Return true even if 0 (nothing to delete)
+    } catch (e) {
+      print('Error permanently deleting pending sessions: $e');
+      return false;
+    }
+  }
+
+  /// Load pending deletions from local storage
+  Future<void> _loadPendingDeletions() async {
+    try {
+      _pendingDeletions = await _pendingDeletionService.getPendingDeletions();
+    } catch (e) {
+      print('Error loading pending deletions: $e');
+      _pendingDeletions = [];
+    }
+  }
+
+  /// Initialize the ViewModel and start auto-deletion timer
+  void initialize() {
+    // Set up auto-deletion callback to refresh UI when sessions are auto-deleted
+    _autoDeleteService.setOnSessionsAutoDeletedCallback((deletedCount) async {
+      print('SessionsTabViewModel: $deletedCount sessions were auto-deleted');
+      // Reload sessions and pending deletions to update UI
+      await loadSessions();
+    });
+
+    // Start the auto-deletion timer
+    _autoDeleteService.startTimer();
+  }
+
+  /// Manually check for expired sessions
+  Future<void> checkExpiredSessions() async {
+    final deletedCount = await _autoDeleteService.checkExpiredSessionsNow();
+    if (deletedCount > 0) {
+      // Refresh UI after manual cleanup
+      await loadSessions();
+    }
+  }
+
+  @override
+  void dispose() {
+    // Don't stop the timer here since it's a singleton service that may be used elsewhere
+    // The timer will be stopped when the app is disposed or manually stopped
+    super.dispose();
   }
 
   /// Refresh sessions list

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:agapai/ui/core/themes/text_styles.dart';
 import 'package:agapai/ui/core/themes/colors.dart';
 import 'package:agapai/ui/session/widgets/session_progress_card.dart';
+import 'package:agapai/ui/session/widgets/pending_deletion_banner.dart';
 import 'package:go_router/go_router.dart';
 
 class SessionsTabScreen extends StatefulWidget {
@@ -19,6 +20,7 @@ class _SessionsTabScreenState extends State<SessionsTabScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final vm = context.read<SessionsTabViewModel>();
+      vm.initialize(); // Initialize auto-deletion timer
       vm.loadCategories();
       vm.loadSessions();
     });
@@ -39,6 +41,18 @@ class _SessionsTabScreenState extends State<SessionsTabScreen> {
 
           // Category Filter Tabs
           _buildCategoryTabs(context, vm),
+
+          // Pending Deletion Banner
+          if (vm.hasPendingDeletions)
+            PendingDeletionBanner(
+              pendingDeletions: vm.pendingDeletions,
+              onUndoAll: () async {
+                await vm.restoreAllPendingSessions();
+              },
+              onUndoSingle: (sessionId) async {
+                await vm.restoreSession(sessionId);
+              },
+            ),
 
           // Sessions List
           Expanded(
@@ -352,7 +366,7 @@ class _SessionsTabScreenState extends State<SessionsTabScreen> {
       builder: (context) => AlertDialog(
         title: const Text('Delete Session'),
         content: Text(
-            'Are you sure you want to delete "${session.item.title}"? This action cannot be undone.'),
+            'Are you sure you want to delete "${session.item.title}"? You can undo this action before exiting the app.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
@@ -373,8 +387,10 @@ class _SessionsTabScreenState extends State<SessionsTabScreen> {
               } else if (context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
-                    content: Text('Session deleted successfully'),
-                    backgroundColor: Colors.green,
+                    content: Text(
+                        'Session marked for deletion - you can undo this action'),
+                    backgroundColor: Colors.orange,
+                    duration: Duration(seconds: 4),
                   ),
                 );
               }
