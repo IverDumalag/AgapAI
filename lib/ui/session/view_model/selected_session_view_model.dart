@@ -63,6 +63,9 @@ class SelectedSessionViewModel extends ChangeNotifier {
   // Session rating (from latest scores or default)
   double get rating => latestScores?.overallScore ?? 0.0;
 
+  // Audio URL getter
+  String? get currentAudioUrl => _sessionHistory.isNotEmpty ? _sessionHistory.first.audioUrl : null;
+
   // Text to speech state (placeholder only)
   final FlutterTts _tts = FlutterTts();
   bool _ttsPlaying = false; // reflect speaking state
@@ -187,8 +190,19 @@ class SelectedSessionViewModel extends ChangeNotifier {
 
   Future<void> _prepareAudio() async {
     try {
-      const sampleUrl =
-          'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3';
+      // Get the latest session history audio URL
+      String? audioUrl;
+      if (_sessionHistory.isNotEmpty) {
+        // Use the most recent audio recording (first in list as they're ordered by history_id desc)
+        audioUrl = _sessionHistory.first.audioUrl;
+      }
+      
+      // Fallback to sample URL if no audio URL found
+      final urlToLoad = audioUrl?.isNotEmpty == true 
+          ? audioUrl! 
+          : 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3';
+      
+      print('SelectedSessionViewModel: Loading audio from: $urlToLoad');
 
       // Set up listeners before loading the audio
       _durSub = _player.durationStream.listen((d) {
@@ -242,7 +256,7 @@ class SelectedSessionViewModel extends ChangeNotifier {
       });
 
       // Load the audio
-      final dur = await _player.setUrl(sampleUrl);
+      final dur = await _player.setUrl(urlToLoad);
       _audioDuration = dur ?? Duration.zero;
       _audioPrepared = true;
       _immediateNotify();
