@@ -48,6 +48,7 @@ class _HomeTabScreenState extends State<HomeTabScreen> {
         onRefresh: vm.refresh,
         color: AppColors.primary,
         child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -56,10 +57,12 @@ class _HomeTabScreenState extends State<HomeTabScreen> {
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(
+                  gradient: const LinearGradient(
                     colors: [
-                      const Color.fromARGB(255, 255, 245, 231),
-                      const Color.fromARGB(255, 255, 223, 198),
+                      Color.fromARGB(255, 255, 245, 231),
+                      // keep both gradient variations
+                      Color.fromARGB(255, 255, 227, 200),
+                      Color.fromARGB(255, 255, 223, 198),
                     ],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
