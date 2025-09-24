@@ -106,32 +106,39 @@ class _SessionsTabScreenState extends State<SessionsTabScreen> {
                                 ],
                               ),
                             )
-                          : ListView.separated(
-                              padding: EdgeInsets.only(bottom: 35),
-                              keyboardDismissBehavior:
-                                  ScrollViewKeyboardDismissBehavior.onDrag,
-                              itemCount: sessions.length,
-                              separatorBuilder: (_, __) =>
-                                  const SizedBox(height: 16),
-                              itemBuilder: (_, i) {
-                                final s = sessions[i];
-                                return SessionProgressCard(
-                                  subject: s.item.subtitle,
-                                  title: s.item.title,
-                                  date: s.item.date,
-                                  durationSeconds: s.sessionLength,
-                                  rating: s.sessionRating,
-                                  donutSize: 60,
-                                  listens: 45,
-                                  isBookmarked: i % 3 == 0,
-                                  onBookmarkTap: () {
-                                    // TODO: Handle bookmark toggle
-                                  },
-                                  onTap: () =>
-                                      context.push('/session/${s.item.id}'),
-                                  uploader: s.uploader,
-                                );
-                              },
+                          : RefreshIndicator(
+                              onRefresh: vm.refresh,
+                              color: AppColors.primary,
+                              child: ListView.separated(
+                                padding: EdgeInsets.only(bottom: 35),
+                                keyboardDismissBehavior:
+                                    ScrollViewKeyboardDismissBehavior.onDrag,
+                                itemCount: sessions.length,
+                                separatorBuilder: (_, __) =>
+                                    const SizedBox(height: 16),
+                                itemBuilder: (_, i) {
+                                  final s = sessions[i];
+                                  return SessionProgressCard(
+                                    subject: s.item.subtitle,
+                                    title: s.item.title,
+                                    date: s.item.date,
+                                    durationSeconds: s.sessionLength,
+                                    rating: s.sessionRating,
+                                    donutSize: 60,
+                                    listens: 45,
+                                    isBookmarked: i % 3 == 0,
+                                    onBookmarkTap: () {
+                                      // TODO: Handle bookmark toggle
+                                    },
+                                    onTap: () =>
+                                        context.push('/session/${s.item.id}'),
+                                    uploader: s.uploader,
+                                    onEdit: () => _editSession(context, s),
+                                    onDelete: () => _deleteSession(context, vm, s),
+                                    isPublic: s.isPublic,
+                                  );
+                                },
+                              ),
                             ),
                     ),
                   ),
@@ -325,6 +332,51 @@ class _SessionsTabScreenState extends State<SessionsTabScreen> {
             );
           },
         ),
+      ),
+    );
+  }
+
+  void _editSession(BuildContext context, SessionDisplay session) {
+    context.push('/session-management/edit/${session.item.id}');
+  }
+
+  void _deleteSession(BuildContext context, SessionsTabViewModel vm,
+      SessionDisplay session) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete Session'),
+        content: Text(
+            'Are you sure you want to delete "${session.item.title}"? This action cannot be undone.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () async {
+              Navigator.of(context).pop();
+              final success = await vm.deleteSession(int.parse(session.item.id));
+              if (!success && context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('Failed to delete session'),
+                    backgroundColor: Colors.red,
+                  ),
+                );
+              } else if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Session deleted successfully'),
+                    backgroundColor: Colors.green,
+                  ),
+                );
+              }
+            },
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('Delete'),
+          ),
+        ],
       ),
     );
   }
