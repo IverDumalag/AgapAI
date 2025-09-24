@@ -71,10 +71,11 @@ class _ResetPasswordCodeScreenState extends State<ResetPasswordCodeScreen> {
                 ),
                 const SizedBox(height: 50),
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   children: List.generate(6, (i) {
                     return SizedBox(
-                      width: 44,
+                      width: 50,
+                      height: 56,
                       child: Focus(
                         onKeyEvent: (node, event) {
                           if (event.logicalKey.keyLabel == 'Backspace' &&
