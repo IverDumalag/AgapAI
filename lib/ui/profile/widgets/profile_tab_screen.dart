@@ -5,6 +5,7 @@ import 'package:agapai/ui/profile/view_model/profile_tab_view_model.dart';
 import 'package:agapai/ui/core/themes/colors.dart';
 import 'package:agapai/ui/core/themes/text_styles.dart';
 import 'package:agapai/routing/routes.dart';
+import 'package:agapai/data/services/profile_services.dart';
 
 class ProfileTabScreen extends StatefulWidget {
   const ProfileTabScreen({super.key});
@@ -163,19 +164,24 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
           ),
         ),
       ),
-      body: SingleChildScrollView(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: Column(
-            children: [
-              const SizedBox(height: 40),
-              _buildProfileSection(context, vm),
-              const SizedBox(height: 40),
-              _buildMainStats(context, vm),
-              const SizedBox(height: 40),
-              _buildStatisticsSection(context, vm),
-              const SizedBox(height: 100), // Extra space for bottom navigation
-            ],
+      body: RefreshIndicator(
+        onRefresh: () async {
+          await vm.loadUserProfile();
+        },
+        child: SingleChildScrollView(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Column(
+              children: [
+                const SizedBox(height: 40),
+                _buildProfileSection(context, vm),
+                const SizedBox(height: 40),
+                _buildMainStats(context, vm),
+                const SizedBox(height: 40),
+                _buildStatisticsSection(context, vm),
+                const SizedBox(height: 100), // Extra space for bottom navigation
+              ],
+            ),
           ),
         ),
       ),
@@ -189,39 +195,30 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
           children: [
             GestureDetector(
               onTap: () => _showEditProfileDialog(context, vm),
-              child: Container(
-                width: 120,
-                height: 120,
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceVariant,
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: AppColors.primary.withOpacity(0.2),
-                    width: 2,
-                  ),
-                ),
-                child: vm.avatarUrl != null
-                    ? ClipOval(
+              child: vm.avatarUrl != null
+                  ? Container(
+                      width: 120,
+                      height: 120,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: AppColors.primary.withOpacity(0.2),
+                          width: 2,
+                        ),
+                      ),
+                      child: ClipOval(
                         child: Image.network(
                           vm.avatarUrl!,
                           width: 120,
                           height: 120,
                           fit: BoxFit.cover,
                           errorBuilder: (context, error, stackTrace) {
-                            return const Icon(
-                              Icons.person,
-                              size: 60,
-                              color: AppColors.gray,
-                            );
+                            return _buildDefaultAvatar(vm.firstName, vm.lastName);
                           },
                         ),
-                      )
-                    : const Icon(
-                        Icons.person,
-                        size: 60,
-                        color: AppColors.gray,
                       ),
-              ),
+                    )
+                  : _buildDefaultAvatar(vm.firstName, vm.lastName),
             ),
             Positioned(
               bottom: 0,
@@ -418,6 +415,30 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
     );
   }
 
+  Widget _buildDefaultAvatar(String firstName, String lastName) {
+    final initial = (firstName.isNotEmpty ? firstName[0] : '') +
+        (lastName.isNotEmpty ? lastName[0] : '');
+    final displayInitial = initial.isNotEmpty ? initial.toUpperCase() : '?';
+
+    return Container(
+      width: 120,
+      height: 120,
+      decoration: BoxDecoration(
+        color: AppColors.primary,
+        shape: BoxShape.circle,
+      ),
+      child: Center(
+        child: Text(
+          displayInitial,
+          style: AppTextStyles.h3(context).copyWith(
+            color: AppColors.white,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+    );
+  }
+
   void _showEditProfileDialog(BuildContext context, ProfileTabViewModel vm) {
     showDialog(
       context: context,
@@ -440,6 +461,9 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
   late TextEditingController _lastNameController;
   late TextEditingController _usernameController;
   bool _isLoading = false;
+  String? _errorMessage;
+  bool _shouldRemoveAvatar = false;
+  bool _avatarLoadedSuccessfully = false;
 
   @override
   void initState() {
@@ -450,6 +474,7 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
         TextEditingController(text: widget.viewModel.lastName);
     _usernameController =
         TextEditingController(text: widget.viewModel.username);
+    _avatarLoadedSuccessfully = widget.viewModel.avatarUrl != null;
   }
 
   @override
@@ -460,18 +485,60 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
     super.dispose();
   }
 
+  Widget _buildDefaultAvatarDialog(String firstName, String lastName) {
+    final initial = (firstName.isNotEmpty ? firstName[0] : '') +
+        (lastName.isNotEmpty ? lastName[0] : '');
+    final displayInitial = initial.isNotEmpty ? initial.toUpperCase() : '?';
+
+    return Container(
+      width: 100,
+      height: 100,
+      decoration: BoxDecoration(
+        color: AppColors.primary,
+        shape: BoxShape.circle,
+      ),
+      child: Center(
+        child: Text(
+          displayInitial,
+          style: AppTextStyles.h4(context).copyWith(
+            color: AppColors.white,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showError(String message) {
+    setState(() => _errorMessage = message);
+  }
+
+  void _clearError() {
+    setState(() => _errorMessage = null);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final keyboardHeight = MediaQuery.of(context).viewInsets.bottom;
+    final screenHeight = MediaQuery.of(context).size.height;
+    final availableHeight = screenHeight - keyboardHeight - 48; // 48 for top/bottom padding
+
     return Dialog(
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: availableHeight * 0.9,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -490,6 +557,33 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
             ),
             const SizedBox(height: 24),
 
+            // Error message display
+            if (_errorMessage != null)
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.red.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.red.withOpacity(0.3)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.error_outline, color: Colors.red, size: 20),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _errorMessage!,
+                        style: AppTextStyles.bodyM(context).copyWith(
+                          color: Colors.red,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+            if (_errorMessage != null) const SizedBox(height: 16),
+
             // Avatar section
             Center(
               child: Stack(
@@ -505,26 +599,46 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
                         width: 2,
                       ),
                     ),
-                    child: widget.viewModel.avatarUrl != null
+                    child: (widget.viewModel.avatarUrl != null && !_shouldRemoveAvatar)
                         ? ClipOval(
                             child: Image.network(
                               widget.viewModel.avatarUrl!,
                               width: 100,
                               height: 100,
                               fit: BoxFit.cover,
+                              loadingBuilder: (context, child, loadingProgress) {
+                                if (loadingProgress == null) {
+                                  // Image loaded successfully
+                                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                                    if (mounted) {
+                                      setState(() {
+                                        _avatarLoadedSuccessfully = true;
+                                      });
+                                    }
+                                  });
+                                  return child;
+                                }
+                                return child; // Show loading child
+                              },
                               errorBuilder: (context, error, stackTrace) {
-                                return const Icon(
-                                  Icons.person,
-                                  size: 50,
-                                  color: AppColors.gray,
+                                // Image failed to load
+                                WidgetsBinding.instance.addPostFrameCallback((_) {
+                                  if (mounted) {
+                                    setState(() {
+                                      _avatarLoadedSuccessfully = false;
+                                    });
+                                  }
+                                });
+                                return _buildDefaultAvatarDialog(
+                                  _firstNameController.text.trim(),
+                                  _lastNameController.text.trim(),
                                 );
                               },
                             ),
                           )
-                        : const Icon(
-                            Icons.person,
-                            size: 50,
-                            color: AppColors.gray,
+                        : _buildDefaultAvatarDialog(
+                            _firstNameController.text.trim(),
+                            _lastNameController.text.trim(),
                           ),
                   ),
                   Positioned(
@@ -548,6 +662,28 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
                       ),
                     ),
                   ),
+                  // if (widget.viewModel.avatarUrl != null && !_shouldRemoveAvatar && _avatarLoadedSuccessfully)
+                  //   Positioned(
+                  //     top: 0,
+                  //     right: 0,
+                  //     child: GestureDetector(
+                  //       onTap: _removeAvatar,
+                  //       child: Container(
+                  //         width: 24,
+                  //         height: 24,
+                  //         decoration: BoxDecoration(
+                  //           color: Colors.red,
+                  //           shape: BoxShape.circle,
+                  //           border: Border.all(color: AppColors.white, width: 2),
+                  //         ),
+                  //         child: const Icon(
+                  //           Icons.close,
+                  //           color: AppColors.white,
+                  //           size: 14,
+                  //         ),
+                  //       ),
+                  //     ),
+                  //   ),
                 ],
               ),
             ),
@@ -636,41 +772,72 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
                 ),
               ],
             ),
-          ],
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
 
+  Future<bool> _checkUsernameAvailability(String username) async {
+    try {
+      // Import the profile service to check username availability
+      final profileService = ProfileService();
+      final isAvailable = await profileService.isUsernameAvailable(username);
+
+      if (!isAvailable) {
+        _showError('Username is already taken');
+        return false;
+      }
+
+      return true;
+    } catch (e) {
+      _showError('Error checking username: ${e.toString()}');
+      return false;
+    }
+  }
+
   Future<void> _updateAvatar() async {
+    _clearError();
     setState(() => _isLoading = true);
 
     try {
       final success = await widget.viewModel.updateAvatar();
       if (success && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Avatar updated successfully!'),
-            backgroundColor: Colors.green,
-          ),
-        );
+        // Success - avatar will be updated automatically
+        setState(() {
+          _avatarLoadedSuccessfully = false; // Reset to check loading again
+        });
       } else if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(widget.viewModel.error ?? 'Failed to update avatar'),
-            backgroundColor: Colors.red,
-          ),
-        );
+        _showError(widget.viewModel.error ?? 'Failed to update avatar');
       }
     } catch (e) {
+      _showError('Error: ${e.toString()}');
+    } finally {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error: ${e.toString()}'),
-            backgroundColor: Colors.red,
-          ),
-        );
+        setState(() => _isLoading = false);
       }
+    }
+  }
+
+  Future<void> _removeAvatar() async {
+    _clearError();
+    setState(() => _isLoading = true);
+
+    try {
+      final success = await widget.viewModel.removeAvatar();
+      if (success && mounted) {
+        // Avatar removed successfully - update local state
+        setState(() {
+          _shouldRemoveAvatar = false;
+          _avatarLoadedSuccessfully = false;
+        });
+      } else if (mounted) {
+        _showError(widget.viewModel.error ?? 'Failed to remove avatar');
+      }
+    } catch (e) {
+      _showError('Error: ${e.toString()}');
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
@@ -679,6 +846,44 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
   }
 
   Future<void> _saveProfile() async {
+    _clearError();
+
+    // Form validation
+    final firstName = _firstNameController.text.trim();
+    final lastName = _lastNameController.text.trim();
+    final username = _usernameController.text.trim();
+
+    if (firstName.isEmpty) {
+      _showError('First name is required');
+      return;
+    }
+
+    if (lastName.isEmpty) {
+      _showError('Last name is required');
+      return;
+    }
+
+    if (username.isEmpty) {
+      _showError('Username is required');
+      return;
+    }
+
+    if (username.length < 3) {
+      _showError('Username must be at least 3 characters long');
+      return;
+    }
+
+    // Check username availability if it's being changed
+    if (username != widget.viewModel.username) {
+      setState(() => _isLoading = true);
+      final isAvailable = await _checkUsernameAvailability(username);
+      setState(() => _isLoading = false);
+
+      if (!isAvailable) {
+        return; // Error already shown
+      }
+    }
+
     setState(() => _isLoading = true);
 
     try {
@@ -689,30 +894,22 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
       );
 
       if (success && mounted) {
+        // Reset the remove avatar flag on successful save
+        _shouldRemoveAvatar = false;
         Navigator.of(context).pop();
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Profile updated successfully!'),
-            backgroundColor: Colors.green,
-          ),
-        );
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Profile updated successfully!'),
+              backgroundColor: Colors.green,
+            ),
+          );
+        }
       } else if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(widget.viewModel.error ?? 'Failed to update profile'),
-            backgroundColor: Colors.red,
-          ),
-        );
+        _showError(widget.viewModel.error ?? 'Failed to update profile');
       }
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error: ${e.toString()}'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
+      _showError('Error: ${e.toString()}');
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);

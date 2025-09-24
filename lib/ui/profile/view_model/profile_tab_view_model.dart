@@ -274,6 +274,44 @@ class ProfileTabViewModel extends ChangeNotifier {
     }
   }
 
+  /// Remove avatar
+  Future<bool> removeAvatar() async {
+    try {
+      _isLoading = true;
+      notifyListeners();
+
+      if (_profile?.avatarUrl != null) {
+        // Delete avatar from storage
+        await _profileService.deleteAvatar(_profile!.avatarUrl!);
+
+        // Update profile to remove avatar URL
+        final updatedProfile = await _profileService.updateProfile(avatarUrl: null);
+        if (updatedProfile != null) {
+          _profile = updatedProfile;
+          _error = null;
+          _isLoading = false;
+          notifyListeners();
+          return true;
+        } else {
+          _error = 'Failed to remove avatar';
+          _isLoading = false;
+          notifyListeners();
+          return false;
+        }
+      } else {
+        _error = 'No avatar to remove';
+        _isLoading = false;
+        notifyListeners();
+        return false;
+      }
+    } catch (e) {
+      _error = 'Error removing avatar: ${e.toString()}';
+      _isLoading = false;
+      notifyListeners();
+      return false;
+    }
+  }
+
   /// Logout user
   Future<bool> logout() async {
     try {
