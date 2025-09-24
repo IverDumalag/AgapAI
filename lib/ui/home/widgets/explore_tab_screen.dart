@@ -215,12 +215,18 @@ class _ExploreTabScreenState extends State<ExploreTabScreen> {
               date: session.dateCreated,
               durationSeconds: session.sessionLength,
               rating: session.sessionRating,
+
               isRatingPercentage: false, // RecentSessionItem uses 0-1 scale
-              listens: 127,
+
+
+              listens: session.listens,
+
               isBookmarked: false,
               onBookmarkTap: () {},
               onTap: () => context.push('/session/${session.id}'),
               uploader: session.uploader,
+              showPublicBadge: false,
+              showMenu: false,
             ),
           );
         },
@@ -246,11 +252,13 @@ class _ExploreTabScreenState extends State<ExploreTabScreen> {
               durationSeconds: session.sessionLength,
               rating: session.sessionRating,
               isRatingPercentage: false, // RecentSessionItem uses 0-1 scale
-              listens: 89,
+              listens: session.listens,
               isBookmarked: false,
               onBookmarkTap: () {},
               onTap: () => context.push('/session/${session.id}'),
               uploader: session.uploader,
+              showPublicBadge: false,
+              showMenu: false,
             ),
           );
         },

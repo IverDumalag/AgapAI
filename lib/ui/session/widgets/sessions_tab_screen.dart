@@ -126,7 +126,7 @@ class _SessionsTabScreenState extends State<SessionsTabScreen> {
                                     rating: s.sessionRating,
                                     isRatingPercentage: s.isRatingPercentage,
                                     donutSize: 60,
-                                    listens: 45,
+                                    listens: s.listens,
                                     isBookmarked: i % 3 == 0,
                                     onBookmarkTap: () {
                                       // TODO: Handle bookmark toggle
@@ -248,10 +248,13 @@ class _SessionsTabScreenState extends State<SessionsTabScreen> {
               onSelected: (value) {
                 switch (value) {
                   case 'recent':
+                    vm.setSortOption(SessionSortOption.recent);
                     break;
                   case 'popular':
+                    vm.setSortOption(SessionSortOption.popular);
                     break;
                   case 'accuracy':
+                    vm.setSortOption(SessionSortOption.accuracy);
                     break;
                 }
               },

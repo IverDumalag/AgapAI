@@ -44,19 +44,6 @@ class _SessionEditScreenState extends State<SessionEditScreen> {
               color: AppColors.primary,
               onPressed: () => Navigator.of(context).maybePop(),
             ),
-            actions: [
-              if (!vm.isLoading)
-                TextButton(
-                  onPressed: vm.canUpdate ? () => _updateSession(vm) : null,
-                  child: Text(
-                    'Save',
-                    style: TextStyle(
-                      color: vm.canUpdate ? AppColors.primary : AppColors.gray,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-            ],
           ),
           body: _buildBody(vm),
         );
@@ -115,22 +102,6 @@ class _SessionEditScreenState extends State<SessionEditScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Edit Session Information',
-            style: AppTextStyles.titleL(context).copyWith(
-              color: AppColors.textDark,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Update your session details below.',
-            style: AppTextStyles.bodyM(context).copyWith(
-              color: AppColors.gray,
-            ),
-          ),
-          const SizedBox(height: 24),
-
           // Session Name
           TextFormField(
             initialValue: vm.sessionName,
@@ -143,13 +114,12 @@ class _SessionEditScreenState extends State<SessionEditScreen> {
           ),
           const SizedBox(height: 16),
 
-          // Category (readonly for now)
+          // Category
           DropdownButtonFormField<int>(
             value: vm.categoryId,
             decoration: const InputDecoration(
-              labelText: 'Category',
+              labelText: 'Category *',
               border: OutlineInputBorder(),
-              helperText: 'Category cannot be changed after creation',
             ),
             items: vm.categories.map((category) {
               return DropdownMenuItem(
@@ -157,7 +127,7 @@ class _SessionEditScreenState extends State<SessionEditScreen> {
                 child: Text(category.categoryName),
               );
             }).toList(),
-            onChanged: null, // Disabled for now
+            onChanged: vm.setCategoryId,
           ),
           const SizedBox(height: 16),
 
@@ -171,18 +141,6 @@ class _SessionEditScreenState extends State<SessionEditScreen> {
             ),
             maxLines: 4,
             onChanged: vm.setSummaryText,
-          ),
-          const SizedBox(height: 16),
-
-          // Image URL (optional)
-          TextFormField(
-            initialValue: vm.sessionImageUrl ?? '',
-            decoration: const InputDecoration(
-              labelText: 'Image URL (Optional)',
-              hintText: 'Enter image URL',
-              border: OutlineInputBorder(),
-            ),
-            onChanged: vm.setSessionImageUrl,
           ),
           const SizedBox(height: 16),
 

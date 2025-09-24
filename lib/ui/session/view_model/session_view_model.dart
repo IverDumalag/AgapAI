@@ -2,9 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:agapai/domain/models/session_item_model.dart';
 import 'package:agapai/data/services/categories_services.dart';
 import 'package:agapai/data/services/sessions_services.dart';
+
 import 'package:agapai/data/services/session_history_services.dart';
 import 'package:agapai/data/services/session_history_score_services.dart';
+
+import 'package:agapai/data/services/session_history_score_services.dart';
+import 'package:agapai/domain/models/sessions_history_scores_model.dart';
+
 import 'package:agapai/domain/models/category_model.dart';
+
+enum SessionSortOption {
+  recent,
+  popular,
+  accuracy,
+}
 
 class SessionDisplay {
   final SessionItem item;
@@ -12,7 +23,12 @@ class SessionDisplay {
   final double sessionRating;
   final String uploader;
   final bool isPublic;
+
   final bool isRatingPercentage; // If true, sessionRating is 1-100 scale
+
+
+  final int listens;
+  final double? accuracyScore; // Best accuracy score from session history
 
   SessionDisplay({
     required this.item,
@@ -20,14 +36,21 @@ class SessionDisplay {
     required this.sessionRating,
     required this.uploader,
     required this.isPublic,
+
     this.isRatingPercentage = false,
+
+    required this.listens,
+    this.accuracyScore,
+
   });
 }
 
 class SessionsTabViewModel extends ChangeNotifier {
   final CategoriesService _categoriesService = CategoriesService();
   final SessionsService _sessionsService = SessionsService();
+
   final SessionHistoryService _historyService = SessionHistoryService();
+
   final SessionHistoryScoreService _scoreService = SessionHistoryScoreService();
 
   // Categories data
@@ -43,24 +66,24 @@ class SessionsTabViewModel extends ChangeNotifier {
   String _query = '';
   String? _activeSubject;
   String? _selectedCategory;
-
-  // Sessions data
-
-  // Filters
+  SessionSortOption _sortOption = SessionSortOption.recent;
 
   // Getters
   String get query => _query;
   String? get activeSubject => _activeSubject;
   String? get selectedCategory => _selectedCategory;
+  SessionSortOption get sortOption => _sortOption;
   List<CategoryModel> get categories => _categories;
   bool get categoriesLoading => _categoriesLoading;
   bool get sessionsLoading => _sessionsLoading;
   List<String> get categoryNames =>
       ['All'] + _categories.map((c) => c.categoryName).toList();
 
-  // Get filtered sessions
+  // Get filtered and sorted sessions
   List<SessionDisplay> get sessions {
     Iterable<SessionDisplay> list = _sessions;
+    
+    // Apply filters
     if (_activeSubject != null) {
       list = list.where((s) => s.item.subtitle == _activeSubject);
     }
@@ -73,7 +96,30 @@ class SessionsTabViewModel extends ChangeNotifier {
           s.item.title.toLowerCase().contains(q) ||
           s.item.subtitle.toLowerCase().contains(q));
     }
-    return list.toList();
+    
+    // Convert to list for sorting
+    final sortedList = list.toList();
+    
+    // Apply sorting
+    switch (_sortOption) {
+      case SessionSortOption.recent:
+        sortedList.sort((a, b) => b.item.date.compareTo(a.item.date));
+        break;
+      case SessionSortOption.popular:
+        sortedList.sort((a, b) => b.listens.compareTo(a.listens));
+        break;
+      case SessionSortOption.accuracy:
+        sortedList.sort((a, b) {
+          // Sort by accuracy score (descending), nulls at the end
+          if (a.accuracyScore == null && b.accuracyScore == null) return 0;
+          if (a.accuracyScore == null) return 1;
+          if (b.accuracyScore == null) return -1;
+          return b.accuracyScore!.compareTo(a.accuracyScore!);
+        });
+        break;
+    }
+    
+    return sortedList;
   }
 
   // Load user sessions from database
@@ -83,11 +129,18 @@ class SessionsTabViewModel extends ChangeNotifier {
 
     try {
       final userSessions = await _sessionsService.getUserSessions();
+      
+      // Get all user scores to match with sessions
+      final allScores = await _scoreService.getUserScores();
+      
       _sessions = [];
 
       for (final session in userSessions) {
         // Get category name
         final categoryName = await _getCategoryName(session.categoryId);
+
+        // Get best accuracy score for this session
+        final accuracyScore = _getBestAccuracyScoreForSession(session.sessionId, allScores);
 
         // Convert to SessionItem format
         final sessionItem = SessionItem(
@@ -107,7 +160,12 @@ class SessionsTabViewModel extends ChangeNotifier {
           sessionRating: actualRating, // Now using actual scores!
           uploader: 'You', // Since these are user's own sessions
           isPublic: session.isPublic,
+
           isRatingPercentage: false, // Using ratio format (0-1 scale)
+
+          listens: session.numOfListens,
+          accuracyScore: accuracyScore,
+
         );
 
         _sessions.add(sessionDisplay);
@@ -176,6 +234,33 @@ class SessionsTabViewModel extends ChangeNotifier {
     }
   }
 
+  // Get the best accuracy score for a session from the provided scores list
+  double? _getBestAccuracyScoreForSession(int sessionId, List<SessionHistoryScoreModel> allScores) {
+    try {
+      // Filter scores for this specific session
+      // The scores contain session_history relation which has session_id
+      final sessionScores = allScores.where((score) {
+        // Access the nested session_history data
+        final sessionHistory = (score as dynamic).session_history;
+        if (sessionHistory != null) {
+          final sessionIdFromScore = sessionHistory['session_id'];
+          return sessionIdFromScore == sessionId;
+        }
+        return false;
+      }).toList();
+      
+      if (sessionScores.isEmpty) return null;
+      
+      // Return the highest overall score
+      return sessionScores
+          .map((score) => score.overallScore)
+          .reduce((a, b) => a > b ? a : b);
+    } catch (e) {
+      print('Error getting accuracy score for session $sessionId: $e');
+      return null;
+    }
+  }
+
   // Filter methods
   void setQuery(String value) {
     if (value == _query) return;
@@ -197,6 +282,12 @@ class SessionsTabViewModel extends ChangeNotifier {
     _selectedCategory = category;
     // Clear active subject when using category filter
     _activeSubject = null;
+    notifyListeners();
+  }
+
+  void setSortOption(SessionSortOption option) {
+    if (_sortOption == option) return;
+    _sortOption = option;
     notifyListeners();
   }
 

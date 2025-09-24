@@ -393,13 +393,14 @@ class _CategoryDetailsBody extends StatelessWidget {
             durationSeconds: session.sessionLength,
             rating: session.sessionRating,
             isRatingPercentage: false, // RecentSessionItem uses 0-1 scale
-            listens: 78, // Placeholder for listen count
+            listens: session.listens,
             isBookmarked: false, // TODO: Handle bookmark state
             onBookmarkTap: () {
               // TODO: Handle bookmark toggle
             },
             onTap: () => context.push('/session/${session.id}'),
             uploader: session.uploader,
+            showMenu: false,
           ),
         );
       },
