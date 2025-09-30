@@ -49,26 +49,4 @@ class PendingDeletionModel {
 
   @override
   int get hashCode => sessionId.hashCode;
-
-  /// Check if this pending deletion has expired (10 minutes)
-  bool get isExpired {
-    final now = DateTime.now();
-    final expiryTime =
-        markedForDeletionAt.add(const Duration(minutes: 10, seconds: 1));
-    return now.isAfter(expiryTime);
-  }
-
-  /// Get remaining time before automatic deletion
-  Duration get timeUntilExpiry {
-    final now = DateTime.now();
-    final expiryTime =
-        markedForDeletionAt.add(const Duration(minutes: 10, seconds: 1));
-    final remaining = expiryTime.difference(now);
-    return remaining.isNegative ? Duration.zero : remaining;
-  }
-
-  /// Get expiry time
-  DateTime get expiryTime {
-    return markedForDeletionAt.add(const Duration(minutes: 10, seconds: 1));
-  }
 }

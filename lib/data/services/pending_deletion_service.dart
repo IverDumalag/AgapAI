@@ -81,45 +81,4 @@ class PendingDeletionService {
     final pendingDeletions = await getPendingDeletions();
     return pendingDeletions.length;
   }
-
-  /// Get sessions that have expired (10 minutes default)
-  Future<List<PendingDeletionModel>> getExpiredPendingDeletions({
-    Duration expiry = const Duration(minutes: 10),
-  }) async {
-    final pendingDeletions = await getPendingDeletions();
-
-    return pendingDeletions.where((item) => item.isExpired).toList();
-  }
-
-  /// Remove expired pending deletions and return their IDs
-  Future<List<int>> removeExpiredPendingDeletions() async {
-    final expiredItems = await getExpiredPendingDeletions();
-    final expiredSessionIds =
-        expiredItems.map((item) => item.sessionId).toList();
-
-    if (expiredItems.isNotEmpty) {
-      final prefs = await SharedPreferences.getInstance();
-      final key = await _getStorageKey();
-
-      // Get all pending deletions and remove expired ones
-      final allPendingDeletions = await getPendingDeletions();
-      final filteredDeletions =
-          allPendingDeletions.where((item) => !item.isExpired).toList();
-
-      // Save the filtered list back to storage
-      final jsonList = filteredDeletions.map((item) => item.toJson()).toList();
-      await prefs.setString(key, jsonEncode(jsonList));
-
-      print(
-          'PendingDeletionService: Removed ${expiredItems.length} expired pending deletions');
-    }
-
-    return expiredSessionIds;
-  }
-
-  /// Check if there are any expired pending deletions
-  Future<bool> hasExpiredPendingDeletions() async {
-    final expired = await getExpiredPendingDeletions();
-    return expired.isNotEmpty;
-  }
 }

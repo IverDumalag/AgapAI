@@ -94,6 +94,39 @@ class SessionsService {
     }
   }
 
+  /// Get sessions by category
+  Future<List<SessionModel>> getSessionsByCategory(int categoryId,
+      {int limit = 50}) async {
+    try {
+      print('SessionsService: Fetching sessions for category ID: $categoryId');
+
+      final response = await _client
+          .from('sessions')
+          .select('*')
+          .eq('category_id', categoryId)
+          .eq('public', true)
+          .order('date_created', ascending: false)
+          .limit(limit);
+
+      print('SessionsService: Raw response: $response');
+      print('SessionsService: Found ${response.length} sessions');
+
+      final sessions = response
+          .map<SessionModel>((json) => SessionModel.fromJson(json))
+          .toList();
+
+      print('SessionsService: Converted ${sessions.length} sessions to models');
+      return sessions;
+    } on PostgrestException catch (e) {
+      print(
+          'SessionsService: Error fetching sessions by category: ${e.message}');
+      return [];
+    } catch (e) {
+      print('SessionsService: General error fetching sessions by category: $e');
+      return [];
+    }
+  }
+
   /// Create a new session
   Future<SessionModel?> createSession({
     required String sessionName,
@@ -244,35 +277,6 @@ class SessionsService {
     } catch (e) {
       print('SessionsService: General error permanently deleting session: $e');
       return false;
-    }
-  }
-
-  /// Automatically delete expired pending sessions (after 10 minutes)
-  Future<int> deleteExpiredPendingSessions() async {
-    try {
-      // Get expired session IDs from pending deletions service
-      final expiredSessionIds =
-          await _pendingDeletionService.removeExpiredPendingDeletions();
-      int deletedCount = 0;
-
-      // Permanently delete each expired session from the database
-      for (final sessionId in expiredSessionIds) {
-        final success = await permanentlyDeleteSession(sessionId);
-        if (success) {
-          deletedCount++;
-        } else {
-          print('SessionsService: Failed to delete expired session $sessionId');
-        }
-      }
-
-      if (deletedCount > 0) {
-        print('SessionsService: Auto-deleted $deletedCount expired sessions');
-      }
-
-      return deletedCount;
-    } catch (e) {
-      print('SessionsService: Error deleting expired sessions: $e');
-      return 0;
     }
   }
 

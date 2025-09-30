@@ -123,23 +123,34 @@ class CategoriesService {
   /// Get categories with session count
   Future<List<Map<String, dynamic>>> getCategoriesWithSessionCount() async {
     try {
-      final response = await _client
+      // Get all categories first
+      final categoriesResponse = await _client
           .from('categories')
-          .select('*, sessions(count)')
+          .select('*')
           .order('category_name', ascending: true);
 
-      return response.map<Map<String, dynamic>>((json) {
-        final category = CategoryModel.fromJson(json);
-        final sessionCount =
-            json['sessions'] != null && json['sessions'].isNotEmpty
-                ? json['sessions'][0]['count'] as int? ?? 0
-                : 0;
+      final results = <Map<String, dynamic>>[];
 
-        return {
+      // For each category, count only public sessions
+      for (final categoryJson in categoriesResponse) {
+        final category = CategoryModel.fromJson(categoryJson);
+
+        // Count public sessions for this category
+        final sessionsResponse = await _client
+            .from('sessions')
+            .select('session_id')
+            .eq('category_id', category.categoryId)
+            .eq('public', true);
+
+        final sessionCount = sessionsResponse.length;
+
+        results.add({
           'category': category,
           'sessionCount': sessionCount,
-        };
-      }).toList();
+        });
+      }
+
+      return results;
     } on PostgrestException catch (e) {
       print(
           'CategoriesService: Error fetching categories with count: ${e.message}');
@@ -155,24 +166,37 @@ class CategoriesService {
   Future<List<Map<String, dynamic>>> getPopularCategories(
       {int limit = 10}) async {
     try {
-      final response = await _client
+      // Get all categories first
+      final categoriesResponse = await _client
           .from('categories')
-          .select('*, sessions(count)')
-          .order('sessions.count', ascending: false)
-          .limit(limit);
+          .select('*')
+          .order('category_name', ascending: true);
 
-      return response.map<Map<String, dynamic>>((json) {
-        final category = CategoryModel.fromJson(json);
-        final sessionCount =
-            json['sessions'] != null && json['sessions'].isNotEmpty
-                ? json['sessions'][0]['count'] as int? ?? 0
-                : 0;
+      final results = <Map<String, dynamic>>[];
 
-        return {
+      // For each category, count only public sessions
+      for (final categoryJson in categoriesResponse) {
+        final category = CategoryModel.fromJson(categoryJson);
+
+        // Count public sessions for this category
+        final sessionsResponse = await _client
+            .from('sessions')
+            .select('session_id')
+            .eq('category_id', category.categoryId)
+            .eq('public', true);
+
+        final sessionCount = sessionsResponse.length;
+
+        results.add({
           'category': category,
           'sessionCount': sessionCount,
-        };
-      }).toList();
+        });
+      }
+
+      // Sort by session count (descending) and limit
+      results.sort((a, b) =>
+          (b['sessionCount'] as int).compareTo(a['sessionCount'] as int));
+      return results.take(limit).toList();
     } on PostgrestException catch (e) {
       print(
           'CategoriesService: Error fetching popular categories: ${e.message}');

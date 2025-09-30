@@ -18,18 +18,6 @@ class CategoryDetailsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider(
-      create: (_) => CategoryViewModel(categoryId, categoryName),
-      child: const _CategoryDetailsBody(),
-    );
-  }
-}
-
-class _CategoryDetailsBody extends StatelessWidget {
-  const _CategoryDetailsBody();
-
-  @override
-  Widget build(BuildContext context) {
     final vm = context.watch<CategoryViewModel>();
 
     return Scaffold(
@@ -46,20 +34,6 @@ class _CategoryDetailsBody extends StatelessWidget {
               icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white),
               onPressed: () => Navigator.of(context).pop(),
             ),
-            actions: [
-              IconButton(
-                icon: const Icon(Icons.bookmark_border, color: Colors.white),
-                onPressed: () {
-                  // TODO: Handle bookmark
-                },
-              ),
-              IconButton(
-                icon: const Icon(Icons.share, color: Colors.white),
-                onPressed: () {
-                  // TODO: Handle share
-                },
-              ),
-            ],
             flexibleSpace: FlexibleSpaceBar(
               title: Text(
                 vm.categoryName,
@@ -339,6 +313,22 @@ class _CategoryDetailsBody extends StatelessWidget {
 
   Widget _buildAvailableSessionsList(
       BuildContext context, CategoryViewModel vm) {
+    // Show loading state
+    if (vm.isLoading) {
+      return const SliverFillRemaining(
+        child: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              CircularProgressIndicator(),
+              SizedBox(height: 16),
+              Text('Loading sessions...'),
+            ],
+          ),
+        ),
+      );
+    }
+
     if (vm.filteredSessions.isEmpty) {
       return SliverFillRemaining(
         child: Padding(

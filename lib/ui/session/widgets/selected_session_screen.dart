@@ -514,6 +514,10 @@ class _SelectedSessionBodyState extends State<_SelectedSessionBody>
                                             true, // Using 1-100 scale from session scores
                                         feedbackText:
                                             vm.latestScores?.feedbackText,
+                                        sessionId: vm.sessionId,
+                                        sessionTitle: vm.title,
+                                        sessionContent: vm.content,
+                                        isOwner: vm.isOwner,
                                       ),
                                     );
                                   },
