@@ -2,13 +2,14 @@ import 'dart:io';
 import 'package:agapai/ui/core/themes/colors.dart';
 import 'package:agapai/ui/core/themes/text_styles.dart';
 import 'package:agapai/ui/explain/view_model/explain_view_model.dart';
-import 'package:agapai/ui/explain/widgets/feedback_screen.dart';
+import 'package:agapai/ui/scan/widgets/assessment_result_screen.dart';
+import 'package:agapai/services/assessment_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:audio_waveforms/audio_waveforms.dart';
 import 'dart:ui';
-import 'package:agapai/services/scan_data_service.dart'; // Add this import
+import 'package:agapai/services/scan_data_service.dart';
 
 class ExplainScreen extends StatelessWidget {
   const ExplainScreen({super.key});
@@ -307,41 +308,52 @@ class _ExplainBodyState extends State<_ExplainBody>
                               if (!context.mounted) return;
                               Navigator.pop(context); // Close loading dialog
 
-                              // Show result dialog
-                              showDialog(
-                                context: context,
-                                builder: (_) => AlertDialog(
-                                  shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(16)),
-                                  title: Text(
-                                    result['status'] == 'success'
-                                        ? 'Analysis Complete'
-                                        : 'Error',
-                                    style:
-                                        AppTextStyles.titleS(context).copyWith(
-                                      fontWeight: FontWeight.w700,
+                              if (result['status'] == 'success') {
+                                // Navigate to assessment result screen
+                                final audioFile = result['audioFile'] as File;
+                                final summary = result['summary'] as String;
+                                final assessmentResult = result['assessmentResult'] as AssessmentResult?;
+                                
+                                await Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (context) => AssessmentResultScreen(
+                                      audioFile: audioFile,
+                                      summary: summary,
+                                      sessionName: 'Explanation Session',
+                                      precomputedResult: assessmentResult,
                                     ),
                                   ),
-                                  content: SingleChildScrollView(
-                                    child: Text(
-                                      result['status'] == 'success'
-                                          ? result['data'].toString()
-                                          : 'Error: ${result['code'] ?? result['message'] ?? "Unknown error"}',
-                                      style: AppTextStyles.bodyM(context),
-                                    ),
-                                  ),
-                                  actions: [
-                                    TextButton(
-                                      onPressed: () => Navigator.pop(context),
-                                      child: Text(
-                                        'OK',
-                                        style:
-                                            TextStyle(color: AppColors.primary),
+                                );
+                              } else {
+                                // Show error dialog
+                                showDialog(
+                                  context: context,
+                                  builder: (_) => AlertDialog(
+                                    shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(16)),
+                                    title: Text(
+                                      'Analysis Failed',
+                                      style: AppTextStyles.titleS(context).copyWith(
+                                        fontWeight: FontWeight.w700,
+                                        color: Colors.red,
                                       ),
                                     ),
-                                  ],
-                                ),
-                              );
+                                    content: Text(
+                                      'Error: ${result['message'] ?? "Unknown error occurred during analysis"}',
+                                      style: AppTextStyles.bodyM(context),
+                                    ),
+                                    actions: [
+                                      TextButton(
+                                        onPressed: () => Navigator.pop(context),
+                                        child: Text(
+                                          'OK',
+                                          style: TextStyle(color: AppColors.primary),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              }
                             } catch (e) {
                               print('[ExplainScreen] Error: $e');
                               if (!context.mounted) return;

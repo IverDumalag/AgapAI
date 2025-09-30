@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:camera/camera.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -39,34 +40,70 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
       return;
     }
 
-    if (state == AppLifecycleState.inactive) {
-      _pauseCamera();
-    } else if (state == AppLifecycleState.resumed && !_isPaused && !_navigating) {
-      _resumeCamera();
+    switch (state) {
+      case AppLifecycleState.inactive:
+      case AppLifecycleState.paused:
+        if (!_navigating) {
+          _pauseCamera();
+        }
+        break;
+      case AppLifecycleState.resumed:
+        if (!_navigating && _isPaused) {
+          _resumeCamera();
+        }
+        break;
+      case AppLifecycleState.detached:
+        // App is being terminated, dispose camera
+        _disposeCamera();
+        break;
+      default:
+        break;
     }
   }
 
   Future<void> _initCamera() async {
-    final camStatus = await Permission.camera.request();
-    if (!camStatus.isGranted) {
-      if (mounted) {
-        setState(() => _permissionDenied = true);
-      }
-      return;
-    }
-
     try {
-      final cams = await availableCameras();
-      if (cams.isEmpty) {
+      // Check camera permission first
+      final camStatus = await Permission.camera.request();
+      if (!camStatus.isGranted) {
+        if (mounted) {
+          setState(() => _permissionDenied = true);
+        }
+        return;
+      }
+
+      // Get available cameras with error handling
+      List<CameraDescription> cams = [];
+      try {
+        cams = await availableCameras();
+      } catch (e) {
+        debugPrint('Error getting available cameras: $e');
         if (mounted) setState(() => _cameraError = true);
         return;
       }
 
+      if (cams.isEmpty) {
+        debugPrint('No cameras available');
+        if (mounted) setState(() => _cameraError = true);
+        return;
+      }
+
+      // Find back camera or use first available
       final back = cams.firstWhere(
         (c) => c.lensDirection == CameraLensDirection.back,
         orElse: () => cams.first,
       );
 
+      // Dispose existing controller if any
+      if (_controller != null) {
+        try {
+          await _controller!.dispose();
+        } catch (e) {
+          debugPrint('Error disposing old controller: $e');
+        }
+      }
+
+      // Create new camera controller with conservative settings
       _controller = CameraController(
         back,
         ResolutionPreset.medium,
@@ -76,40 +113,68 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
 
       _initFuture = _controller!.initialize().then((_) async {
         if (!mounted) return;
-        await _controller?.setFlashMode(FlashMode.off);
+        
+        // Set initial camera settings with error handling
+        try {
+          await _controller?.setFlashMode(FlashMode.off);
+          await _controller?.setFocusMode(FocusMode.auto);
+          await _controller?.setExposureMode(ExposureMode.auto);
+          debugPrint('Camera initialized successfully');
+        } catch (e) {
+          debugPrint('Error setting camera modes: $e');
+          // Continue even if some settings fail
+        }
+        
         if (mounted) setState(() {});
       }).catchError((e) {
+        debugPrint('Camera initialization error: $e');
         if (mounted) setState(() => _cameraError = true);
       });
 
       if (mounted) setState(() {});
+      
     } catch (e) {
+      debugPrint('Critical camera initialization error: $e');
       if (mounted) setState(() => _cameraError = true);
     }
   }
 
   Future<void> _pauseCamera() async {
-    if (_controller != null && _controller!.value.isInitialized) {
+    if (_controller != null && _controller!.value.isInitialized && !_isPaused) {
       try {
-        await _controller!.pausePreview();
+        // Turn off flash first to avoid surface conflicts
         if (_flashOn) {
           await _controller!.setFlashMode(FlashMode.off);
         }
+        
+        // Pause preview but keep surface alive
+        await _controller!.pausePreview();
         _isPaused = true;
-      } catch (_) {}
+        debugPrint('Camera paused successfully');
+      } catch (e) {
+        debugPrint('Error pausing camera: $e');
+      }
     }
   }
 
   Future<void> _resumeCamera() async {
     if (_controller != null && _controller!.value.isInitialized && _isPaused) {
       try {
+        // Resume preview
         await _controller!.resumePreview();
+        
+        // Restore flash if it was on
         if (_flashOn) {
           await _controller!.setFlashMode(FlashMode.torch);
         }
+        
         _isPaused = false;
-      } catch (_) {
-        _initCamera();
+        debugPrint('Camera resumed successfully');
+      } catch (e) {
+        debugPrint('Error resuming camera: $e');
+        // If resume fails, try to reinitialize
+        _isPaused = false;
+        await _initCamera();
       }
     }
   }
@@ -117,6 +182,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
   Future<void> _disposeCamera() async {
     final controller = _controller;
     _controller = null;
+    _initFuture = null;
 
     if (controller != null) {
       try {
@@ -125,43 +191,74 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
           await controller.setFlashMode(FlashMode.off);
           _flashOn = false;
         }
+        
+        // Pause preview first to stop active surface usage
         await controller.pausePreview();
-      } catch (_) {}
-      try {
+        
+        // Add a small delay to ensure surfaces are properly released
+        await Future.delayed(const Duration(milliseconds: 100));
+        
+        // Dispose the controller
         await controller.dispose();
-      } catch (_) {}
+      } catch (e) {
+        // Log the error but don't throw to prevent cascading issues
+        debugPrint('Error disposing camera: $e');
+      }
     }
   }
 
   Future<void> _navigateToResult(File file) async {
     if (!mounted) return;
+    
+    debugPrint('Starting navigation to result screen with file: ${file.path}');
+    debugPrint('File exists: ${file.existsSync()}');
+    debugPrint('File size: ${file.existsSync() ? file.lengthSync() : 'N/A'} bytes');
+    
     _navigating = true;
-    // Fully dispose camera BEFORE navigation to prevent ImageReader buffer issues
-    await _disposeCamera();
+    
+    // Pause camera instead of disposing to prevent surface abandonment
+    await _pauseCamera();
+    
+    try {
+      // Navigate to result screen
+      debugPrint('Navigating to ScanResultScreen...');
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => ScanResultScreen(file: file),
+        ),
+      );
+      debugPrint('Returned from ScanResultScreen');
+    } catch (e) {
+      debugPrint('Error during navigation: $e');
+    }
 
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => ScanResultScreen(file: file),
-      ),
-    );
-
-    // Re-initialize camera after returning
+    // After returning from navigation, properly handle camera state
     if (mounted) {
       setState(() {
         _isCapturing = false;
         _navigating = false;
       });
-      await _initCamera();
+      
+      // Resume camera or reinitialize if needed
+      try {
+        if (_controller != null && _controller!.value.isInitialized) {
+          await _resumeCamera();
+        } else {
+          await _initCamera();
+        }
+      } catch (e) {
+        debugPrint('Error resuming camera after navigation: $e');
+        await _initCamera();
+      }
     }
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    Future.microtask(() async {
-      await _disposeCamera();
-      super.dispose();
-    });
+    // Dispose camera synchronously to avoid race conditions
+    _disposeCamera();
+    super.dispose();
   }
 
   Future<void> _captureAndNavigate() async {
@@ -170,12 +267,14 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
     setState(() => _isCapturing = true);
 
     try {
+      // Capture image without interrupting the camera surface
       final file = await _controller!.takePicture();
       if (!mounted) return;
 
-      // Immediately navigate after capture (camera will be disposed inside)
+      // Navigate with the captured file (camera surface stays alive)
       await _navigateToResult(File(file.path));
     } catch (e) {
+      debugPrint('Image capture error: $e');
       if (mounted) {
         setState(() => _isCapturing = false);
         _showErrorDialog('Failed to capture image. Please try again.');
