@@ -76,8 +76,8 @@ class PointsService {
         result.sort((a, b) =>
             (b['total_points'] as int).compareTo(a['total_points'] as int));
 
-        // All-time leaderboard final result
-        return result.take(100).toList();
+        print('All-time leaderboard final result: $result');
+        return result.take(10).toList();
       }
 
       // If profiles query returns empty due to RLS, fall back to points-based calculation
@@ -188,8 +188,8 @@ class PointsService {
     result.sort((a, b) =>
         (b['total_points'] as int).compareTo(a['total_points'] as int));
 
-    // Leaderboard final result
-    return result.take(100).toList();
+    print('Leaderboard final result: $result');
+    return result.take(10).toList();
   }
 
   // Get monthly leaderboard (from points table)
@@ -271,7 +271,7 @@ class PointsService {
           (b['total_points'] as int).compareTo(a['total_points'] as int));
 
       print('Weekly leaderboard final result: $result');
-      return result.take(100).toList();
+      return result.take(10).toList();
     } catch (e) {
       print('Error getting weekly leaderboard: $e');
       return [];

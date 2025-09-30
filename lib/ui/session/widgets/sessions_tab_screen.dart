@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:agapai/ui/core/themes/text_styles.dart';
 import 'package:agapai/ui/core/themes/colors.dart';
 import 'package:agapai/ui/session/widgets/session_progress_card.dart';
-import 'package:agapai/ui/session/widgets/pending_deletion_banner.dart';
+import 'package:agapai/ui/session/widgets/bin_screen.dart';
 import 'package:go_router/go_router.dart';
 
 class SessionsTabScreen extends StatefulWidget {
@@ -20,7 +20,6 @@ class _SessionsTabScreenState extends State<SessionsTabScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final vm = context.read<SessionsTabViewModel>();
-      vm.initialize(); // Initialize auto-deletion timer
       vm.loadCategories();
       vm.loadSessions();
     });
@@ -41,18 +40,6 @@ class _SessionsTabScreenState extends State<SessionsTabScreen> {
 
           // Category Filter Tabs
           _buildCategoryTabs(context, vm),
-
-          // Pending Deletion Banner
-          if (vm.hasPendingDeletions)
-            PendingDeletionBanner(
-              pendingDeletions: vm.pendingDeletions,
-              onUndoAll: () async {
-                await vm.restoreAllPendingSessions();
-              },
-              onUndoSingle: (sessionId) async {
-                await vm.restoreSession(sessionId);
-              },
-            ),
 
           // Sessions List
           Expanded(
@@ -188,6 +175,12 @@ class _SessionsTabScreenState extends State<SessionsTabScreen> {
           ),
         ],
       ),
+      actions: [
+        Consumer<SessionsTabViewModel>(
+          builder: (context, vm, child) => _buildBinButton(context, vm),
+        ),
+        const SizedBox(width: 16),
+      ],
       bottom: PreferredSize(
         preferredSize: const Size.fromHeight(1.0),
         child: Container(
@@ -399,6 +392,68 @@ class _SessionsTabScreenState extends State<SessionsTabScreen> {
             child: const Text('Delete'),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildBinButton(BuildContext context, SessionsTabViewModel vm) {
+    final pendingCount = vm.pendingDeletionCount;
+
+    return Stack(
+      children: [
+        IconButton(
+          onPressed: () => _navigateToBinScreen(context),
+          icon: Icon(
+            Icons.delete_outline,
+            color: AppColors.textDark,
+            size: 24,
+          ),
+        ),
+        if (pendingCount > 0)
+          Positioned(
+            right: 4,
+            top: 4,
+            child: Container(
+              constraints: BoxConstraints(minWidth: 18),
+              height: 18,
+              padding: EdgeInsets.symmetric(horizontal: 6),
+              decoration: BoxDecoration(
+                color: Colors.red,
+                borderRadius: BorderRadius.circular(9),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.2),
+                    blurRadius: 4,
+                    offset: Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: Center(
+                child: Text(
+                  pendingCount > 99 ? '99+' : pendingCount.toString(),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  void _navigateToBinScreen(BuildContext context) {
+    final vm = context.read<SessionsTabViewModel>();
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => ChangeNotifierProvider.value(
+          value: vm,
+          child: const BinScreen(),
+        ),
       ),
     );
   }

@@ -201,9 +201,8 @@ class _HomeTabScreenState extends State<HomeTabScreen> {
                 right: index == vm.categories.length - 1 ? 0 : 16),
             child: GestureDetector(
               onTap: () {
-                final categoryId = category.name.toLowerCase();
                 context.push(
-                    '/home/category/$categoryId?name=${Uri.encodeComponent(category.name)}');
+                    '/home/category/${category.id}?name=${Uri.encodeComponent(category.name)}');
               },
               child: Column(
                 children: [

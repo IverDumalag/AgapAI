@@ -270,7 +270,6 @@ class _ExploreTabScreenState extends State<ExploreTabScreen> {
 
               isRatingPercentage: false, // RecentSessionItem uses 0-1 scale
 
-
               listens: session.listens,
 
               isBookmarked: false,
@@ -407,9 +406,8 @@ class _ExploreTabScreenState extends State<ExploreTabScreen> {
             final category = vm.categories[index];
             return GestureDetector(
               onTap: () {
-                final categoryId = category.name.toLowerCase();
                 context.push(
-                    '/home/category/$categoryId?name=${Uri.encodeComponent(category.name)}');
+                    '/home/category/${category.id}?name=${Uri.encodeComponent(category.name)}');
               },
               child: Container(
                 decoration: BoxDecoration(

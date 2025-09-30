@@ -10,6 +10,7 @@ import 'package:agapai/data/services/session_history_score_services.dart';
 import 'package:agapai/data/services/categories_services.dart';
 import 'package:agapai/data/services/points_services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:agapai/data/services/auth_service.dart';
 import 'package:agapai/domain/models/sessions_model.dart';
 import 'package:agapai/domain/models/sessions_history_model.dart';
 import 'package:agapai/domain/models/sessions_history_scores_model.dart';
@@ -25,6 +26,7 @@ class SelectedSessionViewModel extends ChangeNotifier {
   final SessionHistoryScoreService _scoresService =
       SessionHistoryScoreService();
   final CategoriesService _categoriesService = CategoriesService();
+  final AuthService _authService = AuthService();
   final PointsService _pointsService = PointsService();
 
   SelectedSessionViewModel(this.sessionId) {
@@ -67,8 +69,17 @@ class SelectedSessionViewModel extends ChangeNotifier {
   // Session rating (from latest scores or default)
   double get rating => latestScores?.overallScore ?? 0.0;
 
+  // Check if current user owns this session
+  bool get isOwner {
+    final currentUser = _authService.getCurrentUser();
+    return currentUser != null &&
+        _session != null &&
+        _session!.userId == currentUser.id;
+  }
+
   // Audio URL getter
-  String? get currentAudioUrl => _sessionHistory.isNotEmpty ? _sessionHistory.first.audioUrl : null;
+  String? get currentAudioUrl =>
+      _sessionHistory.isNotEmpty ? _sessionHistory.first.audioUrl : null;
 
   // Text to speech state (placeholder only)
   final FlutterTts _tts = FlutterTts();
@@ -200,12 +211,12 @@ class SelectedSessionViewModel extends ChangeNotifier {
         // Use the most recent audio recording (first in list as they're ordered by history_id desc)
         audioUrl = _sessionHistory.first.audioUrl;
       }
-      
+
       // Fallback to sample URL if no audio URL found
-      final urlToLoad = audioUrl?.isNotEmpty == true 
-          ? audioUrl! 
+      final urlToLoad = audioUrl?.isNotEmpty == true
+          ? audioUrl!
           : 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3';
-      
+
       print('SelectedSessionViewModel: Loading audio from: $urlToLoad');
 
       // Set up listeners before loading the audio
