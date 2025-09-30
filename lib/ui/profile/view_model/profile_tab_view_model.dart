@@ -1,9 +1,12 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:agapai/data/services/auth_service.dart';
 import 'package:agapai/data/services/profile_services.dart';
 import 'package:agapai/data/services/session_history_services.dart';
 import 'package:agapai/data/services/session_history_score_services.dart';
 import 'package:agapai/data/services/points_services.dart';
+import 'package:agapai/data/services/streak_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:agapai/domain/models/profile_model.dart';
 import 'package:agapai/domain/models/points_model.dart';
@@ -14,12 +17,14 @@ class ProfileTabViewModel extends ChangeNotifier {
   final SessionHistoryService _sessionHistoryService;
   final SessionHistoryScoreService _sessionHistoryScoreService;
   final PointsService _pointsService;
+  final StreakService _streakService;
 
   ProfileTabViewModel(this._authService)
       : _profileService = ProfileService(),
         _sessionHistoryService = SessionHistoryService(),
         _sessionHistoryScoreService = SessionHistoryScoreService(),
-        _pointsService = PointsService();
+        _pointsService = PointsService(),
+        _streakService = StreakService();
 
   ProfileModel? _profile;
   bool _isLoading = true;
@@ -37,6 +42,14 @@ class ProfileTabViewModel extends ChangeNotifier {
   List<int>? _weeklySessions;
   List<double>? _accuracyHistory;
   List<PointsModel>? _pointHistory;
+
+  // NEW: realtime subscription
+  RealtimeChannel? _pointsChannel;
+
+  // Streak-related fields
+  StreakStatus? _streakStatus;
+  Timer? _streakTimer;
+  Duration _timeUntilNextStreak = Duration.zero;
 
   // Profile getters
   ProfileModel? get profile => _profile;
@@ -74,6 +87,10 @@ class ProfileTabViewModel extends ChangeNotifier {
   List<double> get accuracyHistory => _accuracyHistory ?? [];
   List<PointsModel> get pointHistory => _pointHistory ?? [];
 
+  // Streak getters
+  StreakStatus? get streakStatus => _streakStatus;
+  Duration get timeUntilNextStreak => _timeUntilNextStreak;
+
   String get joinDateFormatted {
     final months = [
       'January',
@@ -106,6 +123,10 @@ class ProfileTabViewModel extends ChangeNotifier {
       } else {
         // Load statistics data in parallel
         await _loadStatistics();
+        // Load streak status
+        await _loadStreakStatus();
+        // Start realtime after first successful load
+        _subscribeToPointsChanges();
       }
     } catch (e) {
       _error = 'Failed to load profile: ${e.toString()}';
@@ -116,15 +137,46 @@ class ProfileTabViewModel extends ChangeNotifier {
     }
   }
 
+  /// Load streak status and start countdown timer
+  Future<void> _loadStreakStatus() async {
+    try {
+      _streakStatus = await _streakService.fetch();
+      _startStreakTimer();
+      print('ProfileTabViewModel: Loaded streak status - $_streakStatus');
+    } catch (e) {
+      print('Error loading streak status: $e');
+      _streakStatus = null;
+    }
+  }
+
+  /// Start countdown timer for next streak opportunity
+  void _startStreakTimer() {
+    _streakTimer?.cancel();
+    if (_streakStatus == null) return;
+
+    _timeUntilNextStreak = _streakStatus!.timeToReset;
+
+    _streakTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      _timeUntilNextStreak = _timeUntilNextStreak - const Duration(seconds: 1);
+      if (_timeUntilNextStreak <= Duration.zero) {
+        _timeUntilNextStreak = Duration.zero;
+        timer.cancel();
+        // Optionally refresh streak status when timer expires
+        _loadStreakStatus();
+      }
+      notifyListeners();
+    });
+  }
+
   /// Load user statistics from session services
   Future<void> _loadStatistics() async {
     try {
-      // Load statistics in parallel
+      // Load statistics in parallel using new RPC-based methods
       final futures = await Future.wait([
         _sessionHistoryService.getUserSessionStats(),
-        _sessionHistoryScoreService.getUserScoreStats(),
-        _sessionHistoryScoreService.getMostActiveCategory(),
-        _sessionHistoryScoreService.getAccuracyTrend(),
+        _loadAccuracyStats(),
+        _loadMostActiveCategory(),
+        _loadAccuracyTrend(),
         _loadCategoryStats(),
         _loadTopSessionStats(),
       ]);
@@ -174,13 +226,105 @@ class ProfileTabViewModel extends ChangeNotifier {
     }
   }
 
+  /// Load accuracy statistics using new RPC method
+  Future<Map<String, dynamic>> _loadAccuracyStats() async {
+    try {
+      final trendRows = await _sessionHistoryScoreService.accuracyTrend(lastN: 10);
+      final scores = trendRows.map((r) => (r['overall_score'] as num).toDouble()).toList();
+
+      if (scores.isEmpty) {
+        return {
+          'avgAccuracy': 0.0,
+          'bestAccuracyScore': 0.0,
+          'avgOverallScore': 0.0,
+          'bestOverallScore': 0.0,
+          'totalScoreEntries': 0,
+        };
+      }
+
+      final avgAccuracy = scores.reduce((a, b) => a + b) / scores.length;
+      final bestAccuracyScore = scores.reduce((a, b) => a > b ? a : b);
+
+      return {
+        'avgAccuracy': avgAccuracy,
+        'bestAccuracyScore': bestAccuracyScore,
+        'avgOverallScore': avgAccuracy,
+        'bestOverallScore': bestAccuracyScore,
+        'totalScoreEntries': scores.length,
+      };
+    } catch (e) {
+      print('Error loading accuracy stats: $e');
+      return {
+        'avgAccuracy': 0.0,
+        'bestAccuracyScore': 0.0,
+        'avgOverallScore': 0.0,
+        'bestOverallScore': 0.0,
+        'totalScoreEntries': 0,
+      };
+    }
+  }
+
+  /// Load most active category using new RPC method
+  Future<String> _loadMostActiveCategory() async {
+    try {
+      final mostActive = await _sessionHistoryScoreService.mostActiveCategory();
+      return mostActive?['category_name'] as String? ?? 'No Category';
+    } catch (e) {
+      print('Error loading most active category: $e');
+      return 'No Category';
+    }
+  }
+
+  /// Load accuracy trend using new RPC method
+  Future<Map<String, dynamic>> _loadAccuracyTrend() async {
+    try {
+      final trendRows = await _sessionHistoryScoreService.accuracyTrend(lastN: 20);
+      final scores = trendRows.map((r) => (r['overall_score'] as num).toDouble()).toList();
+
+      if (scores.length < 2) {
+        return {
+          'recentAvgAccuracy': 0.0,
+          'historicalAvgAccuracy': 0.0,
+          'trendPercentage': 0,
+          'hasEnoughData': false,
+        };
+      }
+
+      // Split into recent (last 5) and historical (rest)
+      final recentScores = scores.take(5).toList();
+      final historicalScores = scores.skip(5).toList();
+
+      final recentAvg = recentScores.reduce((a, b) => a + b) / recentScores.length;
+      final historicalAvg = historicalScores.reduce((a, b) => a + b) / historicalScores.length;
+
+      final trendPercentage = historicalAvg > 0
+          ? ((recentAvg - historicalAvg) / historicalAvg * 100).round()
+          : 0;
+
+      return {
+        'recentAvgAccuracy': recentAvg,
+        'historicalAvgAccuracy': historicalAvg,
+        'trendPercentage': trendPercentage,
+        'hasEnoughData': scores.length >= 10,
+      };
+    } catch (e) {
+      print('Error loading accuracy trend: $e');
+      return {
+        'recentAvgAccuracy': 0.0,
+        'historicalAvgAccuracy': 0.0,
+        'trendPercentage': 0,
+        'hasEnoughData': false,
+      };
+    }
+  }
+
   /// Load category statistics
   Future<Map<String, dynamic>> _loadCategoryStats() async {
     try {
       // Get the count of sessions per category
       final categoryCount = await _sessionHistoryService.getCategorySessionCount();
       // Get the subject with best accuracy
-      final bestSubject = await _sessionHistoryScoreService.getBestAccuracySubject();
+      final bestSubject = await _sessionHistoryScoreService.bestAccuracySubject();
 
       return {
         'sessionCount': categoryCount,
@@ -416,6 +560,84 @@ class ProfileTabViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  void _subscribeToPointsChanges() {
+    _pointsChannel?.unsubscribe();
+    final uid = Supabase.instance.client.auth.currentUser?.id;
+    if (uid == null) return;
+
+    _pointsChannel = Supabase.instance.client
+        .channel('points-changes-${uid}')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: 'points',
+          filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'user_id', value: uid),
+          callback: (payload) async {
+            // On any new points row, refresh balance & latest history
+            try {
+              final currentPoints = await _pointsService.getCurrentPoints();
+              final latest = await _pointsService.getPointHistory(limit: 100);
+              _profile = _profile?.copyWith(totalPoints: currentPoints);
+              _pointHistory = latest;
+              notifyListeners();
+            } catch (_) {}
+          },
+        )
+        .subscribe();
+  }
+
+  @override
+  void dispose() {
+    _pointsChannel?.unsubscribe();
+    _streakTimer?.cancel();
+    super.dispose();
+  }
+
+  // UI actions
+  Future<void> dailyCheckin() async {
+    try {
+      _isLoading = true;
+      notifyListeners();
+
+      await _streakService.dailyCheckin();
+      // Refresh streak status after check-in
+      await _loadStreakStatus();
+      // Realtime will update points, but refresh quickly for snappy UX
+      final currentPoints = await _pointsService.getCurrentPoints();
+      _profile = _profile?.copyWith(totalPoints: currentPoints);
+      _error = null; // Clear any previous errors
+
+      _isLoading = false;
+      notifyListeners();
+    } catch (e) {
+      _error = 'Check-in failed: $e';
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  /// Recalculate streak for the current user
+  Future<void> recalculateStreak() async {
+    try {
+      await _streakService.recalcForMe();
+      // Refresh streak status after recalculation
+      await _loadStreakStatus();
+    } catch (e) {
+      _error = 'Failed to recalculate streak: $e';
+      notifyListeners();
+    }
+  }
+
+  Future<void> recordListen(int sessionId) async {
+    try {
+      await _pointsService.recordListen(sessionId);
+      // optional: optimistic update not required; realtime will handle
+    } catch (e) {
+      _error = 'Listen failed: $e';
+      notifyListeners();
+    }
+  }
+
   /// Get the best accuracy score as a formatted percentage
   String get bestAccuracyScore {
     try {
@@ -431,8 +653,8 @@ class ProfileTabViewModel extends ChangeNotifier {
     try {
       // Load chart data in parallel
       final futures = await Future.wait([
-        _loadWeeklySessions(),
-        _loadAccuracyHistory(),
+        _pointsService.weeklySessions(),
+        _pointsService.accuracyTrend(lastN: 10),
         _loadPointHistory(),
       ]);
 
@@ -450,85 +672,6 @@ class ProfileTabViewModel extends ChangeNotifier {
     }
   }
 
-  /// Load weekly sessions data for the last 12 weeks
-  Future<List<int>> _loadWeeklySessions() async {
-    try {
-      final sessionHistory = await _sessionHistoryService.getUserSessionHistory();
-
-      // Group sessions by week (last 12 weeks)
-      final now = DateTime.now();
-      final weeks = <DateTime, int>{};
-
-      // Initialize last 12 weeks with 0
-      for (int i = 11; i >= 0; i--) {
-        final weekStart = now.subtract(Duration(days: i * 7));
-        final weekKey = DateTime(weekStart.year, weekStart.month, weekStart.day - weekStart.weekday + 1);
-        weeks[weekKey] = 0;
-      }
-
-      // Count sessions per week
-      for (final history in sessionHistory) {
-        final createdAt = history.createdAt;
-        final weekKey = DateTime(createdAt.year, createdAt.month, createdAt.day - createdAt.weekday + 1);
-
-        if (weeks.containsKey(weekKey)) {
-          weeks[weekKey] = (weeks[weekKey] ?? 0) + 1;
-        }
-      }
-
-      // Return sessions count in chronological order
-      return weeks.values.toList();
-    } catch (e) {
-      print('Error loading weekly sessions: $e');
-      return List.filled(12, 0);
-    }
-  }
-
-  /// Load accuracy history data for the last 12 weeks
-  Future<List<double>> _loadAccuracyHistory() async {
-    try {
-      final scores = await _sessionHistoryScoreService.getUserScores();
-
-      // Group accuracy by week (last 12 weeks)
-      final now = DateTime.now();
-      final weeks = <DateTime, List<double>>{};
-
-      // Initialize last 12 weeks
-      for (int i = 11; i >= 0; i--) {
-        final weekStart = now.subtract(Duration(days: i * 7));
-        final weekKey = DateTime(weekStart.year, weekStart.month, weekStart.day - weekStart.weekday + 1);
-        weeks[weekKey] = [];
-      }
-
-      // Collect accuracy scores per week
-      for (final score in scores) {
-        final evaluatedAt = score.evaluatedAt;
-        final weekKey = DateTime(evaluatedAt.year, evaluatedAt.month, evaluatedAt.day - evaluatedAt.weekday + 1);
-
-        if (weeks.containsKey(weekKey)) {
-          // Calculate combined accuracy (accuracy + grammar + vocab) / 3
-          final accuracy = (score.accuracy + score.grammar + score.vocab) / 3;
-          weeks[weekKey]!.add(accuracy);
-        }
-      }
-
-      // Calculate average accuracy per week
-      final accuracyHistory = <double>[];
-      for (final weekKey in weeks.keys.toList()..sort()) {
-        final accuracies = weeks[weekKey]!;
-        final avgAccuracy = accuracies.isNotEmpty
-            ? accuracies.reduce((a, b) => a + b) / accuracies.length
-            : 0.0;
-        accuracyHistory.add(avgAccuracy);
-      }
-
-      return accuracyHistory;
-    } catch (e) {
-      print('Error loading accuracy history: $e');
-      return List.filled(12, 0.0);
-    }
-  }
-
   /// Load point history data
   Future<List<PointsModel>> _loadPointHistory() async {
     try {
@@ -541,6 +684,60 @@ class ProfileTabViewModel extends ChangeNotifier {
     } catch (e) {
       print('Error loading point history: $e');
       return [];
+    }
+  }
+
+  /// Get appropriate icon for activity type
+  static IconData getActivityIcon(String activityName) {
+    final name = activityName.toLowerCase();
+
+    // Session and practice related activities
+    if (name.contains('session') || name.contains('practice') || name.contains('attempt')) {
+      return Icons.play_circle_outline;
+    }
+
+    // Check-in and daily activities
+    if (name.contains('check') || name.contains('daily') || name.contains('streak')) {
+      return Icons.calendar_today;
+    }
+
+    // Achievement and milestone activities
+    if (name.contains('achievement') || name.contains('milestone') || name.contains('goal')) {
+      return Icons.emoji_events;
+    }
+
+    // Accuracy and performance related
+    if (name.contains('accuracy') || name.contains('score') || name.contains('performance')) {
+      return Icons.trending_up;
+    }
+
+    // Listening and audio related
+    if (name.contains('listen') || name.contains('audio') || name.contains('record')) {
+      return Icons.headphones;
+    }
+
+    // Bonus and reward activities
+    if (name.contains('bonus') || name.contains('reward') || name.contains('gift')) {
+      return Icons.card_giftcard;
+    }
+
+    // Default fallback
+    return Icons.star;
+  }
+
+  /// Format date for display
+  static String formatDate(DateTime date) {
+    final now = DateTime.now();
+    final difference = now.difference(date);
+
+    if (difference.inDays == 0) {
+      return 'Today';
+    } else if (difference.inDays == 1) {
+      return 'Yesterday';
+    } else if (difference.inDays < 7) {
+      return '${difference.inDays} days ago';
+    } else {
+      return '${date.month}/${date.day}/${date.year}';
     }
   }
 }

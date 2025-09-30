@@ -16,15 +16,16 @@ class ScaffoldWithNestedNavigation extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Check if we're on the trending page to hide FABs
+    // Check if we're on the trending page or any explore page to hide FABs
     final currentLocation = GoRouterState.of(context).matchedLocation;
     final isOnTrendingPage = currentLocation.contains('/explore/trending');
+    final isOnExplorePage = currentLocation.contains('/explore');
 
     return Consumer<GlobalAudioProvider>(
       builder: (context, audioProvider, child) {
         return Scaffold(
           body: navigationShell,
-          floatingActionButton: (navigationShell.currentIndex != 4 && !isOnTrendingPage)
+          floatingActionButton: (navigationShell.currentIndex != 4 && !isOnTrendingPage && !isOnExplorePage)
               ? Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [

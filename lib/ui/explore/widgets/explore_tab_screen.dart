@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:agapai/ui/home/view_model/home_view_models.dart';
 import 'package:agapai/ui/core/themes/text_styles.dart';
 import 'package:agapai/ui/core/themes/colors.dart';
 import 'package:agapai/ui/session/widgets/session_progress_card.dart';
 import 'package:go_router/go_router.dart';
+import 'package:agapai/ui/explore/view_model/explore_view_model.dart';
 import 'package:agapai/ui/core/widgets/skeleton_loaders.dart';
 
 class ExploreTabScreen extends StatefulWidget {
@@ -15,24 +15,30 @@ class ExploreTabScreen extends StatefulWidget {
 }
 
 class _ExploreTabScreenState extends State<ExploreTabScreen> {
+  bool _initialized = false;
+
   @override
   void initState() {
     super.initState();
-    // Start loading data immediately when the screen is created
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final vm = context.read<ExploreTabViewModel>();
-      vm.initializeExploreData();
-    });
+    // Data initialization will happen in build method after provider is available
   }
 
   Future<void> _refreshData() async {
-    final vm = context.read<ExploreTabViewModel>();
-    await vm.initializeExploreData();
+    final vm = context.read<ExploreViewModel>();
+    await vm.refreshData();
   }
 
   @override
   Widget build(BuildContext context) {
-    final vm = context.watch<ExploreTabViewModel>();
+    final vm = context.watch<ExploreViewModel>();
+
+    // Initialize data only once after the provider is available
+    if (!_initialized) {
+      _initialized = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        vm.initializeData();
+      });
+    }
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -54,14 +60,14 @@ class _ExploreTabScreenState extends State<ExploreTabScreen> {
                   children: [
                     // Recommended for You Section
                     _buildSectionHeader(context, 'Recommended for You',
-                        onViewAll: () {}),
+                        onViewAll: () => context.push('/explore/recommended')),
                     const SizedBox(height: 12),
                     Semantics(
                       label: vm.isInitializing || vm.sessionsLoading
                           ? 'Loading recommended sessions'
                           : 'Recommended sessions list',
                       liveRegion: vm.isInitializing || vm.sessionsLoading,
-                      child: _buildRecommendedSessions(context, vm),
+                      child: _buildRecommendedSessions(context),
                     ),
                     const SizedBox(height: 15),
 
@@ -74,7 +80,7 @@ class _ExploreTabScreenState extends State<ExploreTabScreen> {
                           ? 'Loading trending sessions'
                           : 'Trending sessions list',
                       liveRegion: vm.isInitializing || vm.sessionsLoading,
-                      child: _buildTrendingSessions(context, vm),
+                      child: _buildTrendingSessions(context),
                     ),
                     const SizedBox(height: 15),
 
@@ -87,7 +93,7 @@ class _ExploreTabScreenState extends State<ExploreTabScreen> {
                           ? 'Loading categories'
                           : 'Categories grid',
                       liveRegion: vm.isInitializing || vm.categoriesLoading,
-                      child: _buildBrowseCategories(context, vm),
+                      child: _buildBrowseCategories(context),
                     ),
                     const SizedBox(height: 40),
                   ],
@@ -225,9 +231,9 @@ class _ExploreTabScreenState extends State<ExploreTabScreen> {
     );
   }
 
-  Widget _buildRecommendedSessions(
-      BuildContext context, ExploreTabViewModel vm) {
-    if (vm.isInitializing || vm.sessionsLoading) {
+  Widget _buildRecommendedSessions(BuildContext context) {
+    final vm = context.watch<ExploreViewModel>();
+    if ((vm.isInitializing || vm.sessionsLoading) && vm.recommendedSessions.isEmpty) {
       return const SessionsListSkeleton(itemCount: 3);
     }
 
@@ -280,8 +286,9 @@ class _ExploreTabScreenState extends State<ExploreTabScreen> {
     );
   }
 
-  Widget _buildTrendingSessions(BuildContext context, ExploreTabViewModel vm) {
-    if (vm.isInitializing || vm.sessionsLoading) {
+  Widget _buildTrendingSessions(BuildContext context) {
+    final vm = context.watch<ExploreViewModel>();
+    if ((vm.isInitializing || vm.sessionsLoading) && vm.trendingSessions.isEmpty) {
       return const SessionsListSkeleton(itemCount: 3);
     }
 
@@ -330,8 +337,9 @@ class _ExploreTabScreenState extends State<ExploreTabScreen> {
     );
   }
 
-  Widget _buildBrowseCategories(BuildContext context, ExploreTabViewModel vm) {
-    if (vm.isInitializing || vm.categoriesLoading) {
+  Widget _buildBrowseCategories(BuildContext context) {
+    final vm = context.watch<ExploreViewModel>();
+    if ((vm.isInitializing || vm.categoriesLoading) && vm.categories.isEmpty) {
       return SizedBox(
         height: 300, // Fixed height to prevent overflow
         child: CategoriesGridSkeleton(itemCount: 6),

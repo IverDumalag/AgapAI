@@ -37,7 +37,6 @@ class _HomeTabScreenState extends State<HomeTabScreen> {
           username: vm.firstName.isNotEmpty ? vm.firstName : vm.username,
           avatarUrl: vm.avatarUrl,
           isLoading: vm.isLoading,
-          notificationCount: vm.unreadNotificationCount,
           onNotificationTap: () {
             context.push('/notifications');
           },

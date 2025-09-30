@@ -8,6 +8,8 @@ import 'package:agapai/data/services/sessions_services.dart';
 import 'package:agapai/data/services/session_history_services.dart';
 import 'package:agapai/data/services/session_history_score_services.dart';
 import 'package:agapai/data/services/categories_services.dart';
+import 'package:agapai/data/services/points_services.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:agapai/domain/models/sessions_model.dart';
 import 'package:agapai/domain/models/sessions_history_model.dart';
 import 'package:agapai/domain/models/sessions_history_scores_model.dart';
@@ -23,6 +25,7 @@ class SelectedSessionViewModel extends ChangeNotifier {
   final SessionHistoryScoreService _scoresService =
       SessionHistoryScoreService();
   final CategoriesService _categoriesService = CategoriesService();
+  final PointsService _pointsService = PointsService();
 
   SelectedSessionViewModel(this.sessionId) {
     // Defer heavy loading (TTS/audio) until after first frame to avoid semantics rebuild timing issues.
@@ -320,6 +323,19 @@ class SelectedSessionViewModel extends ChangeNotifier {
           _audioPosition = Duration.zero;
         }
         await _player.play();
+        
+        // Record listen for points if this is not the user's own session
+        if (_session != null) {
+          final currentUserId = Supabase.instance.client.auth.currentUser?.id;
+          if (currentUserId != null && _session!.userId != currentUserId) {
+            try {
+              await _pointsService.recordListen(_session!.sessionId);
+            } catch (e) {
+              print('Error recording listen: $e');
+            }
+          }
+        }
+        
         // State will be updated by the playerStateStream listener
       }
       // State will be updated by the playerStateStream listener

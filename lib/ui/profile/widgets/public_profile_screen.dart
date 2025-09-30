@@ -223,7 +223,7 @@ class _PublicProfileContent extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
       children: [
         _buildStatItem(context, vm.totalSessions.toString(), 'Sessions'),
-        _buildStatItem(context, vm.totalPlays.toString(), 'Plays'),
+        _buildStatItem(context, vm.totalPlays.toString(), 'Listens'),
         _buildStatItem(context, '${vm.avgAccuracy}%', 'Avg. Accuracy'),
       ],
     );
@@ -296,7 +296,7 @@ class _PublicProfileContent extends StatelessWidget {
               Icons.play_arrow,
               'Top Played Session',
               vm.topPlayedSession,
-              '${vm.topSessionPlays} plays',
+              '${vm.topSessionPlays} listens',
             ),
           ],
         ),

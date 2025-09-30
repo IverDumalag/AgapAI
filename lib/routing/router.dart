@@ -19,8 +19,10 @@ import 'package:agapai/ui/forgot_password/widgets/reset_password_new_screen.dart
 import 'package:agapai/ui/forgot_password/widgets/reset_password_success_screen.dart';
 import 'package:agapai/ui/home/widgets/home_tab_screen.dart';
 import 'package:agapai/ui/session/widgets/sessions_tab_screen.dart';
-import 'package:agapai/ui/home/widgets/explore_tab_screen.dart';
-import 'package:agapai/ui/home/widgets/trending_sessions_page.dart';
+import 'package:agapai/ui/explore/widgets/explore_tab_screen.dart';
+import 'package:agapai/ui/explore/widgets/trending_sessions_page.dart';
+import 'package:agapai/ui/explore/view_model/explore_view_model.dart';
+import 'package:agapai/ui/explore/widgets/view_all_recommended_page.dart';
 import 'package:agapai/ui/leaderboard/widgets/leaderboard_tab_screen.dart';
 import 'package:agapai/ui/profile/widgets/profile_tab_screen.dart';
 import 'package:agapai/ui/core/widgets/scaffold_with_nav.dart';
@@ -41,6 +43,7 @@ import 'package:agapai/ui/category/widgets/category_details_screen.dart';
 import 'package:agapai/ui/category/view_model/category_view_model.dart';
 import 'package:agapai/ui/notifications/widgets/notifications_screen.dart';
 import 'package:agapai/ui/profile/widgets/public_profile_screen.dart';
+import 'package:agapai/ui/profile/widgets/activity_log_screen.dart';
 
 // ViewModels
 import 'package:agapai/ui/landing_screen/view_model/landing_view_model.dart';
@@ -251,7 +254,13 @@ final goRouter = GoRouter(
             GoRoute(
               path: '/explore',
               pageBuilder: (context, state) => NoTransitionPage(
-                child: const ExploreTabScreen(),
+                child: ChangeNotifierProvider(
+                  create: (context) {
+                    final exploreTabVm = Provider.of<ExploreTabViewModel>(context, listen: false);
+                    return ExploreViewModel(exploreTabVm);
+                  },
+                  child: const ExploreTabScreen(),
+                ),
               ),
               routes: [
                 // Trending sessions page as a sub-route of explore
@@ -259,6 +268,13 @@ final goRouter = GoRouter(
                   path: 'trending',
                   pageBuilder: (context, state) => NoTransitionPage(
                     child: const TrendingSessionsPage(),
+                  ),
+                ),
+                // Recommended sessions page as a sub-route of explore
+                GoRoute(
+                  path: 'recommended',
+                  pageBuilder: (context, state) => NoTransitionPage(
+                    child: const ViewAllRecommendedPage(),
                   ),
                 ),
               ],
@@ -388,6 +404,11 @@ final goRouter = GoRouter(
           );
         }
       },
+    ),
+    // Activity Log
+    GoRoute(
+      path: AppRoutes.activityLog,
+      builder: (context, state) => const ActivityLogScreen(),
     ),
     // Creator public profile
     GoRoute(

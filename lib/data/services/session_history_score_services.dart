@@ -1,4 +1,4 @@
-import 'package:supabase_flutter/supabase_flutter.dart';
+﻿import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:agapai/domain/models/sessions_history_scores_model.dart';
 
 class SessionHistoryScoreService {
@@ -95,64 +95,6 @@ class SessionHistoryScoreService {
     } catch (e) {
       print('SessionHistoryScoreService: General error creating score: $e');
       rethrow;
-    }
-  }
-
-  /// Update score entry
-  Future<SessionHistoryScoreModel?> updateScore(
-    int scoreId, {
-    double? accuracy,
-    double? fluency,
-    double? coherence,
-    double? grammar,
-    double? vocab,
-    double? overallScore,
-    double? speakingRate,
-    String? feedbackText,
-  }) async {
-    try {
-      final updateData = <String, dynamic>{};
-      if (accuracy != null) updateData['accuracy'] = accuracy;
-      if (fluency != null) updateData['fluency'] = fluency;
-      if (coherence != null) updateData['coherence'] = coherence;
-      if (grammar != null) updateData['grammar'] = grammar;
-      if (vocab != null) updateData['vocab'] = vocab;
-      if (overallScore != null) updateData['overall_score'] = overallScore;
-      if (speakingRate != null) updateData['speaking_rate'] = speakingRate;
-      if (feedbackText != null) updateData['feedback_text'] = feedbackText;
-
-      final response = await _client
-          .from('session_history_scores')
-          .update(updateData)
-          .eq('score_id', scoreId)
-          .select('*')
-          .single();
-
-      return SessionHistoryScoreModel.fromJson(response);
-    } on PostgrestException catch (e) {
-      print('SessionHistoryScoreService: Error updating score: ${e.message}');
-      rethrow;
-    } catch (e) {
-      print('SessionHistoryScoreService: General error updating score: $e');
-      rethrow;
-    }
-  }
-
-  /// Delete score entry
-  Future<bool> deleteScore(int scoreId) async {
-    try {
-      await _client
-          .from('session_history_scores')
-          .delete()
-          .eq('score_id', scoreId);
-
-      return true;
-    } on PostgrestException catch (e) {
-      print('SessionHistoryScoreService: Error deleting score: ${e.message}');
-      return false;
-    } catch (e) {
-      print('SessionHistoryScoreService: General error deleting score: $e');
-      return false;
     }
   }
 
@@ -278,125 +220,6 @@ class SessionHistoryScoreService {
     }
   }
 
-  /// Get accuracy trend data comparing recent vs historical performance
-  Future<Map<String, dynamic>> getAccuracyTrend() async {
-    try {
-      final user = _client.auth.currentUser;
-      if (user == null) {
-        throw Exception('No authenticated user found');
-      }
-
-      // Get all scores ordered by date
-      final response = await _client
-          .from('session_history_scores')
-          .select('*, session_history!inner(session_history_id)')
-          .eq('user_id', user.id)
-          .order('evaluated_at', ascending: false);
-
-      if (response.isEmpty) {
-        return {
-          'recentAvgAccuracy': 0.0,
-          'historicalAvgAccuracy': 0.0,
-          'trendPercentage': 0,
-          'hasEnoughData': false,
-        };
-      }
-
-      final scores = response
-          .map<SessionHistoryScoreModel>(
-              (json) => SessionHistoryScoreModel.fromJson(json))
-          .toList();
-
-      // Define recent period (last 30 days)
-      final thirtyDaysAgo = DateTime.now().subtract(const Duration(days: 30));
-
-      // Separate recent vs historical scores
-      final recentScores = scores
-          .where((score) => score.evaluatedAt.isAfter(thirtyDaysAgo))
-          .toList();
-      final historicalScores = scores
-          .where((score) => score.evaluatedAt.isBefore(thirtyDaysAgo))
-          .toList();
-
-      if (recentScores.isEmpty) {
-        return {
-          'recentAvgAccuracy': 0.0,
-          'historicalAvgAccuracy': historicalScores.isNotEmpty
-              ? historicalScores
-                      .map((s) => (s.accuracy + s.grammar + s.vocab) / 3)
-                      .reduce((a, b) => a + b) /
-                  historicalScores.length
-              : 0.0,
-          'trendPercentage': 0,
-          'hasEnoughData': false,
-        };
-      }
-
-      // Calculate averages
-      final recentAvg = recentScores
-              .map((s) => (s.accuracy + s.grammar + s.vocab) / 3)
-              .reduce((a, b) => a + b) /
-          recentScores.length;
-      final historicalAvg = historicalScores.isNotEmpty
-          ? historicalScores
-                  .map((s) => (s.accuracy + s.grammar + s.vocab) / 3)
-                  .reduce((a, b) => a + b) /
-              historicalScores.length
-          : recentAvg; // If no historical data, use recent as baseline
-
-      // Calculate trend percentage
-      int trendPercentage = 0;
-      if (historicalAvg > 0) {
-        final percentageChange =
-            ((recentAvg - historicalAvg) / historicalAvg) * 100;
-        trendPercentage = percentageChange.round();
-      }
-
-      return {
-        'recentAvgAccuracy': recentAvg,
-        'historicalAvgAccuracy': historicalAvg,
-        'trendPercentage': trendPercentage,
-        'hasEnoughData': recentScores.length >=
-            3, // Need at least 3 recent scores for reliable trend
-      };
-    } catch (e) {
-      print('SessionHistoryScoreService: Error getting accuracy trend: $e');
-      return {
-        'recentAvgAccuracy': 0.0,
-        'historicalAvgAccuracy': 0.0,
-        'trendPercentage': 0,
-        'hasEnoughData': false,
-      };
-    }
-  }
-
-  /// Get the latest score for a specific session history
-  Future<SessionHistoryScoreModel?> getLatestScoreForSessionHistory(
-      int historyId) async {
-    try {
-      final response = await _client
-          .from('session_history_scores')
-          .select('*')
-          .eq('history_id', historyId)
-          .order('evaluated_at', ascending: false)
-          .limit(1);
-
-      if (response.isEmpty) {
-        return null;
-      }
-
-      return SessionHistoryScoreModel.fromJson(response.first);
-    } on PostgrestException catch (e) {
-      print(
-          'SessionHistoryScoreService: Error fetching latest score: ${e.message}');
-      return null;
-    } catch (e) {
-      print(
-          'SessionHistoryScoreService: General error fetching latest score: $e');
-      return null;
-    }
-  }
-
   /// Get the subject (category) with the best average accuracy for a user
   Future<String> getBestAccuracySubject({String? userId}) async {
     try {
@@ -458,24 +281,36 @@ class SessionHistoryScoreService {
     }
   }
 
-  /// Get score by ID
-  Future<SessionHistoryScoreModel?> getScoreById(int scoreId) async {
-    try {
-      final response = await _client
-          .from('session_history_scores')
-          .select('*')
-          .eq('score_id', scoreId)
-          .single();
+  /// Get accuracy trend data using RPC function
+  Future<List<Map<String, dynamic>>> accuracyTrend({int lastN = 10}) async {
+    final res = await _client.rpc('get_accuracy_trend', params: {'p_limit': lastN});
+    return (res as List).cast<Map<String, dynamic>>();
+  }
 
-      return SessionHistoryScoreModel.fromJson(response);
-    } on PostgrestException catch (e) {
-      print(
-          'SessionHistoryScoreService: Error fetching score by ID: ${e.message}');
-      return null;
-    } catch (e) {
-      print(
-          'SessionHistoryScoreService: General error fetching score by ID: $e');
-      return null;
+  /// Get most active category using RPC function
+  Future<Map<String, dynamic>?> mostActiveCategory() async {
+    final res = await _client.rpc('get_most_active_category');
+    if (res is List && res.isNotEmpty) return res.first as Map<String, dynamic>;
+    if (res is Map<String, dynamic>) return res;
+    return null;
+  }
+
+  /// Get best accuracy subject using RPC function
+  Future<String> bestAccuracySubject() async {
+    final res = await _client.rpc('get_best_accuracy_subject');
+    if (res is List && res.isNotEmpty) {
+      final data = res.first as Map<String, dynamic>;
+      return data['session_name'] as String? ?? 'No Subject';
     }
+    if (res is Map<String, dynamic>) {
+      return res['session_name'] as String? ?? 'No Subject';
+    }
+    return 'No Subject';
+  }
+
+  /// Get weekly attempt counts using RPC function
+  Future<List<Map<String, dynamic>>> weeklyAttemptCounts({int days = 7}) async {
+    final res = await _client.rpc('get_weekly_attempt_counts', params: {'p_days': days});
+    return (res as List).cast<Map<String, dynamic>>();
   }
 }

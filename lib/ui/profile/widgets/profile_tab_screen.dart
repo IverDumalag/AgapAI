@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
@@ -8,8 +10,9 @@ import 'package:agapai/ui/profile/view_model/profile_tab_view_model.dart';
 import 'package:agapai/ui/core/themes/colors.dart';
 import 'package:agapai/ui/core/themes/text_styles.dart';
 import 'package:agapai/routing/routes.dart';
-import 'package:agapai/data/services/profile_services.dart';
-import 'package:agapai/domain/models/points_model.dart';
+import 'package:agapai/ui/profile/widgets/edit_profile_dialog.dart';
+import 'package:agapai/ui/profile/view_model/activity_view_model.dart';
+import 'package:agapai/data/models/user_activity.dart';
 
 class ProfileTabScreen extends StatefulWidget {
   const ProfileTabScreen({super.key});
@@ -19,77 +22,87 @@ class ProfileTabScreen extends StatefulWidget {
 }
 
 class _ProfileTabScreenState extends State<ProfileTabScreen> {
+  late ActivityViewModel _activityViewModel;
+
   @override
   void initState() {
     super.initState();
+    _activityViewModel = ActivityViewModel();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<ProfileTabViewModel>().loadUserProfile();
+      _activityViewModel.loadInitial(recentDays: 30); // Load recent 30 days of activity
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    return Consumer<ProfileTabViewModel>(
-      builder: (context, vm, child) {
-        if (vm.isLoading) {
-          // Accessible skeleton loading matching real data load time
-          return _ProfileSkeleton();
-        }
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider.value(value: context.read<ProfileTabViewModel>()),
+        ChangeNotifierProvider.value(value: _activityViewModel),
+      ],
+      child: Consumer2<ProfileTabViewModel, ActivityViewModel>(
+        builder: (context, profileVm, activityVm, child) {
+          if (profileVm.isLoading) {
+            // Accessible skeleton loading matching real data load time
+            return _ProfileSkeleton();
+          }
 
-        if (vm.error != null) {
-          return Scaffold(
-            backgroundColor: AppColors.white,
-            body: SafeArea(
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.error_outline, size: 64, color: Colors.red[300]),
-                      const SizedBox(height: 16),
-                      Text(
-                        'Error loading profile',
-                        style: AppTextStyles.titleL(context).copyWith(
-                          color: AppColors.textDark,
-                          fontWeight: FontWeight.w700,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        vm.error!,
-                        style: AppTextStyles.bodyM(context).copyWith(color: AppColors.gray),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 24),
-                      Semantics(
-                        button: true,
-                        label: 'Retry loading profile',
-                        child: ElevatedButton(
-                          onPressed: vm.loadUserProfile,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primary,
-                            foregroundColor: AppColors.white,
-                            minimumSize: const Size.fromHeight(48),
+          if (profileVm.error != null) {
+            return Scaffold(
+              backgroundColor: AppColors.white,
+              body: SafeArea(
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.error_outline, size: 64, color: Colors.red[300]),
+                        const SizedBox(height: 16),
+                        Text(
+                          'Error loading profile',
+                          style: AppTextStyles.titleL(context).copyWith(
+                            color: AppColors.textDark,
+                            fontWeight: FontWeight.w700,
                           ),
-                          child: const Text('Retry'),
+                          textAlign: TextAlign.center,
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 8),
+                        Text(
+                          profileVm.error!,
+                          style: AppTextStyles.bodyM(context).copyWith(color: AppColors.gray),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 24),
+                        Semantics(
+                          button: true,
+                          label: 'Retry loading profile',
+                          child: ElevatedButton(
+                            onPressed: profileVm.loadUserProfile,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.primary,
+                              foregroundColor: AppColors.white,
+                              minimumSize: const Size.fromHeight(48),
+                            ),
+                            child: const Text('Retry'),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-          );
-        }
+            );
+          }
 
-        return _buildProfileContent(context, vm);
-      },
+          return _buildProfileContent(context, profileVm, activityVm);
+        },
+      ),
     );
   }
 
-  Widget _buildProfileContent(BuildContext context, ProfileTabViewModel vm) {
+  Widget _buildProfileContent(BuildContext context, ProfileTabViewModel vm, ActivityViewModel activityVm) {
     return Scaffold(
       backgroundColor: AppColors.white,
       appBar: AppBar(
@@ -159,23 +172,37 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
           onRefresh: () async => vm.loadUserProfile(),
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Column(
-                children: [
-                  const SizedBox(height: 28),
-                  _buildProfileSection(context, vm),
-                  const SizedBox(height: 28),
-                  _buildMainStats(context, vm),
-                  const SizedBox(height: 28),
-                  _StatsCharts(vm: vm), // New: small visual charts (hidden if no data)
-                  const SizedBox(height: 28),
-                  _buildStatisticsSection(context, vm),
-                  const SizedBox(height: 28),
-                  _PointsSection(vm: vm), // New: points & history
-                  const SizedBox(height: 100),
-                ],
-              ),
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: Column(
+                    children: [
+                      const SizedBox(height: 28),
+                      _buildProfileSection(context, vm),
+                      const SizedBox(height: 32),
+
+                      // Quick Overview Stats
+                      _buildMainStats(context, vm),
+                      const SizedBox(height: 32),
+
+                      // Points & Streaks - Prominent gamification section
+                      _PointsSection(vm: vm),
+                      const SizedBox(height: 32),
+
+                      // Recent Activity Feed
+                      _buildActivitySection(context, vm, activityVm),
+                      const SizedBox(height: 32),
+
+                      // Detailed Statistics (cards only)
+                      _buildStatisticsCards(context, vm),
+                    ],
+                  ),
+                ),
+                // Full-width charts section
+                _buildStatisticsCharts(context, vm),
+                const SizedBox(height: 100),
+              ],
             ),
           ),
         ),
@@ -320,7 +347,7 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
       children: [
         _buildStatItem(context, vm.totalSessions.toString(), 'Sessions', semantic: 'Total sessions'),
-        _buildStatItem(context, vm.totalPlays.toString(), 'Plays', semantic: 'Total plays'),
+        _buildStatItem(context, vm.totalPlays.toString(), 'Listens', semantic: 'Total listens'),
         _buildStatItem(context, '${vm.avgAccuracy}%', 'Avg. Accuracy', semantic: 'Average accuracy'),
       ],
     );
@@ -345,7 +372,7 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
     );
   }
 
-  Widget _buildStatisticsSection(BuildContext context, ProfileTabViewModel vm) {
+  Widget _buildStatisticsCards(BuildContext context, ProfileTabViewModel vm) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -368,11 +395,31 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
             _buildStatCard(context, Icons.calendar_today, 'Recent Activity', '${vm.recentSessions} sessions', 'this week'),
             _buildStatCard(context, Icons.bar_chart, 'Most Active Category', vm.mostActiveCategory, '${vm.categorySessionCount} sessions'),
             _buildStatCard(context, Icons.emoji_events, 'Best Accuracy Score', '${vm.bestAccuracyScore}%', vm.bestAccuracySubject),
-            _buildStatCard(context, Icons.play_arrow, 'Top Played Session', vm.topPlayedSession, '${vm.topSessionPlays} plays'),
-            _buildStatCard(context, Icons.bookmark, 'Saved Categories', vm.savedCategories.toString(), 'bookmarked'),
-            _buildStatCard(context, Icons.trending_up, 'Accuracy Trend', '+${vm.accuracyTrend}%', 'this week'),
+            _buildStatCard(context, Icons.play_arrow, 'Top Listened Session', vm.topPlayedSession, '${vm.topSessionPlays} listens'),
           ],
         ),
+      ],
+    );
+  }
+
+  Widget _buildStatisticsCharts(BuildContext context, ProfileTabViewModel vm) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 32),
+        // Performance Trends Charts - full width
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Text(
+            'Performance Trends',
+            style: AppTextStyles.titleL(context).copyWith(
+              color: AppColors.textDark,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        _buildPerformanceTrendsCharts(context, vm),
       ],
     );
   }
@@ -447,148 +494,65 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
   void _showEditProfileDialog(BuildContext context, ProfileTabViewModel vm) {
     showDialog(context: context, builder: (context) => EditProfileDialog(viewModel: vm));
   }
-}
 
-// =======================
-// Skeleton while loading
-// =======================
-class _ProfileSkeleton extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final shimmerBase = Colors.grey.shade300;
-    final shimmerHighlight = Colors.grey.shade100;
-
-    Widget bar({double width = 120, double height = 16, double radius = 8}) {
-      return Shimmer.fromColors(
-        baseColor: shimmerBase,
-        highlightColor: shimmerHighlight,
-        child: Container(
-          width: width,
-          height: height,
-          decoration: BoxDecoration(color: shimmerBase, borderRadius: BorderRadius.circular(radius)),
-        ),
-      );
-    }
-
-    Widget circle({double size = 120}) {
-      return Shimmer.fromColors(
-        baseColor: shimmerBase,
-        highlightColor: shimmerHighlight,
-        child: Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(color: shimmerBase, shape: BoxShape.circle),
-        ),
-      );
-    }
-
-    return Scaffold(
-      backgroundColor: AppColors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        automaticallyImplyLeading: false,
-        title: Row(children: [
-          const SizedBox(width: 16),
-          bar(width: 26, height: 26, radius: 6),
-          const SizedBox(width: 12),
-          bar(width: 100, height: 20),
-        ]),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Container(height: 1, color: AppColors.gray.withOpacity(0.1)),
-        ),
+  Widget _buildEmptyChartPlaceholder(BuildContext context, String title, String message) {
+    return Container(
+      constraints: const BoxConstraints(minHeight: 200),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.gray.withOpacity(0.1)),
       ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Column(children: [
-              const SizedBox(height: 28),
-              circle(),
-              const SizedBox(height: 12),
-              bar(width: 160),
-              const SizedBox(height: 8),
-              bar(width: 120),
-              const SizedBox(height: 24),
-              Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-                bar(width: 60), bar(width: 60), bar(width: 60),
-              ]),
-              const SizedBox(height: 24),
-              // skeleton cards
-              GridView.count(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                crossAxisCount: 2,
-                crossAxisSpacing: 16,
-                mainAxisSpacing: 16,
-                childAspectRatio: 1.2,
-                children: List.generate(
-                  6,
-                  (_) => Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: AppColors.surfaceVariant,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        bar(width: 24, height: 24, radius: 12),
-                        const SizedBox(height: 8),
-                        bar(width: 80),
-                        const SizedBox(height: 8),
-                        bar(width: 90, height: 18),
-                        const SizedBox(height: 4),
-                        bar(width: 70),
-                      ],
-                    ),
-                  ),
-                ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            width: 64,
+            height: 64,
+            decoration: BoxDecoration(
+              color: AppColors.primary.withOpacity(0.1),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              Icons.trending_up,
+              size: 32,
+              color: AppColors.primary,
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            title,
+            style: AppTextStyles.bodyL(context).copyWith(
+              fontWeight: FontWeight.w600,
+              color: AppColors.textDark,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            message,
+            style: AppTextStyles.bodyS(context).copyWith(
+              color: AppColors.gray,
+            ),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: AppColors.primary.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Text(
+              'Start a session to see trends',
+              style: AppTextStyles.bodyS(context).copyWith(
+                color: AppColors.primary,
+                fontWeight: FontWeight.w500,
               ),
-              const SizedBox(height: 100),
-            ]),
+            ),
           ),
-        ),
+        ],
       ),
-    );
-  }
-}
-
-// =======================
-// Simple charts section
-// =======================
-class _StatsCharts extends StatelessWidget {
-  const _StatsCharts({required this.vm});
-  final ProfileTabViewModel vm;
-
-  @override
-  Widget build(BuildContext context) {
-    final weeklySessions = vm.weeklySessions;
-    final accuracyHistory = vm.accuracyHistory;
-
-    final showAnything = weeklySessions.isNotEmpty || accuracyHistory.isNotEmpty;
-    if (!showAnything) return const SizedBox.shrink();
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Performance Trends',
-          style: AppTextStyles.h4(context).copyWith(
-            color: AppColors.gray,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        const SizedBox(height: 16),
-        if (weeklySessions.isNotEmpty) ...[
-          _buildWeeklySessionsChart(context, weeklySessions),
-          const SizedBox(height: 24),
-        ],
-        if (accuracyHistory.isNotEmpty) ...[
-          _buildAccuracyChart(context, accuracyHistory),
-        ],
-      ],
     );
   }
 
@@ -596,8 +560,16 @@ class _StatsCharts extends StatelessWidget {
     final maxSessions = weeklySessions.isNotEmpty ? weeklySessions.reduce((a, b) => a > b ? a : b) : 0;
     final maxY = maxSessions > 0 ? (maxSessions * 1.2).ceil() : 5;
 
+    // Calculate trend
+    final hasTrend = weeklySessions.length >= 2;
+    final recentAvg = hasTrend ? weeklySessions.sublist(max(0, weeklySessions.length - 3)).reduce((a, b) => a + b) / min(3, weeklySessions.length) : 0.0;
+    final earlierAvg = hasTrend && weeklySessions.length > 3 ? weeklySessions.sublist(0, weeklySessions.length - 3).reduce((a, b) => a + b) / (weeklySessions.length - 3) : 0.0;
+    final isTrendingUp = hasTrend && recentAvg > earlierAvg * 1.1;
+    final isTrendingDown = hasTrend && recentAvg < earlierAvg * 0.9;
+
     return Container(
-      height: 200,
+      width: double.infinity,
+      constraints: const BoxConstraints(minHeight: 200),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppColors.white,
@@ -607,12 +579,32 @@ class _StatsCharts extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Weekly Sessions',
-            style: AppTextStyles.bodyL(context).copyWith(
-              fontWeight: FontWeight.w600,
-              color: AppColors.gray,
-            ),
+          Row(
+            children: [
+              Text(
+                'Weekly Sessions',
+                style: AppTextStyles.bodyL(context).copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textDark,
+                ),
+              ),
+              if (hasTrend && (isTrendingUp || isTrendingDown)) ...[
+                const SizedBox(width: 8),
+                Icon(
+                  isTrendingUp ? Icons.trending_up : Icons.trending_down,
+                  size: 16,
+                  color: isTrendingUp ? Colors.green : Colors.red,
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  isTrendingUp ? 'Up' : 'Down',
+                  style: AppTextStyles.bodyS(context).copyWith(
+                    color: isTrendingUp ? Colors.green : Colors.red,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ],
           ),
           const SizedBox(height: 16),
           Expanded(
@@ -624,7 +616,7 @@ class _StatsCharts extends StatelessWidget {
                   horizontalInterval: maxY / 4,
                   getDrawingHorizontalLine: (value) {
                     return FlLine(
-                      color: AppColors.gray.withOpacity(0.2),
+                      color: AppColors.gray.withOpacity(0.15),
                       strokeWidth: 1,
                     );
                   },
@@ -681,12 +673,30 @@ class _StatsCharts extends StatelessWidget {
                     ),
                     isCurved: true,
                     color: AppColors.primary,
-                    barWidth: 3,
+                    barWidth: 4,
                     isStrokeCapRound: true,
-                    dotData: FlDotData(show: false),
+                    dotData: FlDotData(
+                      show: true,
+                      getDotPainter: (spot, percent, barData, index) {
+                        return FlDotCirclePainter(
+                          radius: 4,
+                          color: AppColors.primary,
+                          strokeWidth: 2,
+                          strokeColor: AppColors.white,
+                        );
+                      },
+                    ),
                     belowBarData: BarAreaData(
                       show: true,
-                      color: AppColors.primary.withOpacity(0.1),
+                      color: AppColors.primary.withOpacity(0.08),
+                      gradient: LinearGradient(
+                        colors: [
+                          AppColors.primary.withOpacity(0.15),
+                          AppColors.primary.withOpacity(0.02),
+                        ],
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                      ),
                     ),
                   ),
                 ],
@@ -707,7 +717,8 @@ class _StatsCharts extends StatelessWidget {
     final maxY = (maxAccuracy + padding).clamp(0.0, 100.0);
 
     return Container(
-      height: 200,
+      width: double.infinity,
+      constraints: const BoxConstraints(minHeight: 200),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppColors.white,
@@ -807,6 +818,473 @@ class _StatsCharts extends StatelessWidget {
       ),
     );
   }
+
+  Widget _buildPerformanceTrendsCharts(BuildContext context, ProfileTabViewModel vm) {
+    final weeklySessions = vm.weeklySessions;
+    final accuracyHistory = vm.accuracyHistory;
+
+    // Always show the section if we have any data or if we're not loading
+    final showAnything = weeklySessions.isNotEmpty || accuracyHistory.isNotEmpty || !vm.isLoading;
+    if (!showAnything) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (weeklySessions.isNotEmpty) ...[
+          _buildWeeklySessionsChart(context, weeklySessions),
+          const SizedBox(height: 24),
+        ] else if (!vm.isLoading) ...[
+          _buildEmptyChartPlaceholder(context, 'Weekly Sessions', 'Complete more sessions to see your activity trends'),
+          const SizedBox(height: 24),
+        ],
+        if (accuracyHistory.isNotEmpty) ...[
+          _buildAccuracyChart(context, accuracyHistory),
+        ] else if (!vm.isLoading) ...[
+          _buildEmptyChartPlaceholder(context, 'Accuracy Trend', 'Complete more assessments to see your accuracy trends'),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildActivitySection(BuildContext context, ProfileTabViewModel vm, ActivityViewModel activityVm) {
+    final activities = activityVm.items.take(5).toList(); // Show only first 5 activities
+
+    if (activityVm.isLoading && activities.isEmpty) {
+      return Container(
+        padding: const EdgeInsets.all(24),
+        decoration: BoxDecoration(
+          color: AppColors.surfaceVariant,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Column(
+          children: [
+            Container(
+              width: 64,
+              height: 64,
+              decoration: BoxDecoration(
+                color: AppColors.primary.withOpacity(0.1),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.timeline,
+                size: 32,
+                color: AppColors.primary,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'Loading Activity...',
+              style: AppTextStyles.bodyL(context).copyWith(
+                color: AppColors.textDark,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (activities.isEmpty && !activityVm.isLoading) {
+      return Container(
+        padding: const EdgeInsets.all(24),
+        decoration: BoxDecoration(
+          color: AppColors.surfaceVariant,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Column(
+          children: [
+            Container(
+              width: 64,
+              height: 64,
+              decoration: BoxDecoration(
+                color: AppColors.primary.withOpacity(0.1),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.timeline,
+                size: 32,
+                color: AppColors.primary,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'No Recent Activity',
+              style: AppTextStyles.bodyL(context).copyWith(
+                color: AppColors.textDark,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Your activity history will appear here once you start using the app',
+              style: AppTextStyles.bodyS(context).copyWith(
+                color: AppColors.gray,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: AppColors.primary.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(
+                'Start a session to see activity',
+                style: AppTextStyles.bodyS(context).copyWith(
+                  color: AppColors.primary,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Enhanced section header with View All button
+        Container(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(
+                      Icons.timeline,
+                      color: AppColors.primary,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Recent Activity',
+                        style: AppTextStyles.titleL(context).copyWith(
+                          color: AppColors.textDark,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Your latest achievements and sessions',
+                        style: AppTextStyles.bodyS(context).copyWith(
+                          color: AppColors.gray,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              Semantics(
+                button: true,
+                label: 'View all activity',
+                child: TextButton.icon(
+                  onPressed: () => context.push(AppRoutes.activityLog),
+                  icon: Icon(Icons.arrow_forward, color: AppColors.primary, size: 16),
+                  label: Text(
+                    'View All',
+                    style: AppTextStyles.bodyM(context).copyWith(
+                      color: AppColors.primary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        // Activity list container
+        Container(
+          decoration: BoxDecoration(
+            color: AppColors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.lightgray.withOpacity(0.5)),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.gray.withOpacity(0.05),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Column(
+            children: activities.map((activity) => Column(
+              children: [
+                _buildActivityItem(context, activity),
+                if (activity != activities.last)
+                  Divider(
+                    height: 1,
+                    color: AppColors.lightgray.withOpacity(0.3),
+                    indent: 72, // Align with text content
+                  ),
+              ],
+            )).toList(),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildActivityItem(BuildContext context, UserActivity activity) {
+    final timeStr = _formatActivityTime(activity.eventTs);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: _getActivityColor(activity.type).withOpacity(0.1),
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: _getActivityColor(activity.type).withOpacity(0.2),
+                width: 1.5,
+              ),
+            ),
+            child: Icon(
+              _getActivityIcon(activity.type),
+              color: _getActivityColor(activity.type),
+              size: 22,
+            ),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  activity.title,
+                  style: AppTextStyles.bodyM(context).copyWith(
+                    color: AppColors.textDark,
+                    fontWeight: FontWeight.w600,
+                    height: 1.2,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: AppColors.gray.withOpacity(0.05),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    timeStr,
+                    style: AppTextStyles.bodyS(context).copyWith(
+                      color: AppColors.gray.withOpacity(0.8),
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (activity.points != null) ...[
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: activity.points! > 0
+                    ? Colors.green.withOpacity(0.1)
+                    : Colors.red.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: activity.points! > 0
+                      ? Colors.green.withOpacity(0.2)
+                      : Colors.red.withOpacity(0.2),
+                  width: 1,
+                ),
+              ),
+              child: Text(
+                '${activity.points! > 0 ? '+' : ''}${activity.points} pts',
+                style: AppTextStyles.bodyL(context).copyWith(
+                  color: activity.points! > 0 ? Colors.green : Colors.red,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 14,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  String _formatActivityTime(DateTime dateTime) {
+    final now = DateTime.now();
+    final difference = now.difference(dateTime);
+
+    if (difference.inDays > 0) {
+      if (difference.inDays == 1) return '1 day ago';
+      if (difference.inDays < 7) return '${difference.inDays} days ago';
+      return '${(difference.inDays / 7).floor()} weeks ago';
+    } else if (difference.inHours > 0) {
+      if (difference.inHours == 1) return '1 hour ago';
+      return '${difference.inHours} hours ago';
+    } else if (difference.inMinutes > 0) {
+      if (difference.inMinutes == 1) return '1 minute ago';
+      return '${difference.inMinutes} minutes ago';
+    } else {
+      return 'Just now';
+    }
+  }
+
+  Color _getActivityColor(ActivityType type) {
+    switch (type) {
+      case ActivityType.points:
+        return Colors.amber;
+      case ActivityType.score:
+        return Colors.green;
+      case ActivityType.activity:
+        return AppColors.primary;
+      case ActivityType.session:
+        return Colors.blue;
+      case ActivityType.notification:
+        return Colors.purple;
+      default:
+        return AppColors.gray;
+    }
+  }
+
+  IconData _getActivityIcon(ActivityType type) {
+    switch (type) {
+      case ActivityType.points:
+        return Icons.stars;
+      case ActivityType.score:
+        return Icons.emoji_events;
+      case ActivityType.activity:
+        return Icons.timeline;
+      case ActivityType.session:
+        return Icons.play_circle_outline;
+      case ActivityType.notification:
+        return Icons.notifications;
+      default:
+        return Icons.info;
+    }
+  }
+}
+
+// =======================
+// Skeleton while loading
+// =======================
+class _ProfileSkeleton extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final shimmerBase = Colors.grey.shade300;
+    final shimmerHighlight = Colors.grey.shade100;
+
+    Widget bar({double width = 120, double height = 16, double radius = 8}) {
+      return Shimmer.fromColors(
+        baseColor: shimmerBase,
+        highlightColor: shimmerHighlight,
+        child: Container(
+          width: width,
+          height: height,
+          decoration: BoxDecoration(color: shimmerBase, borderRadius: BorderRadius.circular(radius)),
+        ),
+      );
+    }
+
+    Widget circle({double size = 120}) {
+      return Shimmer.fromColors(
+        baseColor: shimmerBase,
+        highlightColor: shimmerHighlight,
+        child: Container(
+          width: size,
+          height: size,
+          decoration: BoxDecoration(color: shimmerBase, shape: BoxShape.circle),
+        ),
+      );
+    }
+
+    return Scaffold(
+      backgroundColor: AppColors.white,
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        automaticallyImplyLeading: false,
+        title: Row(children: [
+          const SizedBox(width: 16),
+          bar(width: 26, height: 26, radius: 6),
+          const SizedBox(width: 12),
+          bar(width: 100, height: 20),
+        ]),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(height: 1, color: AppColors.gray.withOpacity(0.1)),
+        ),
+      ),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Column(children: [
+              const SizedBox(height: 28),
+              circle(),
+              const SizedBox(height: 12),
+              bar(width: 160),
+              const SizedBox(height: 8),
+              bar(width: 120),
+              const SizedBox(height: 24),
+              Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+                bar(width: 60), bar(width: 60), bar(width: 60),
+              ]),
+              const SizedBox(height: 24),
+              // skeleton cards - now 4 cards instead of 6
+              GridView.count(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                crossAxisCount: 2,
+                crossAxisSpacing: 16,
+                mainAxisSpacing: 16,
+                childAspectRatio: 1.2,
+                children: List.generate(
+                  4,
+                  (_) => Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceVariant,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        bar(width: 24, height: 24, radius: 12),
+                        const SizedBox(height: 8),
+                        bar(width: 80),
+                        const SizedBox(height: 8),
+                        bar(width: 90, height: 18),
+                        const SizedBox(height: 4),
+                        bar(width: 70),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 100),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 // =======================
@@ -818,46 +1296,68 @@ class _PointsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Use totalPoints from ViewModel
     final points = vm.totalPoints;
-    final pointHistory = vm.pointHistory;
+    final currentStreak = vm.currentStreak;
+    final highestStreak = vm.highestStreak;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Points',
+          'Points & Streaks',
           style: AppTextStyles.titleL(context).copyWith(
             color: AppColors.textDark,
             fontWeight: FontWeight.w600,
           ),
         ),
         const SizedBox(height: 12),
+
+        // Points Balance Card
         Container(
           width: double.infinity,
           padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(color: AppColors.surfaceVariant, borderRadius: BorderRadius.circular(16)),
+          decoration: BoxDecoration(
+            color: AppColors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.lightgray.withOpacity(0.5)),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.gray.withOpacity(0.05),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
           child: Row(
             children: [
               Container(
                 width: 48,
                 height: 48,
-                decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.amber),
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.amber,
+                ),
                 child: const Icon(Icons.stars, color: Colors.white),
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Current Balance', style: AppTextStyles.bodyS(context).copyWith(color: AppColors.gray)),
-                  const SizedBox(height: 2),
-                  Text(
-                    '$points pts',
-                    style: AppTextStyles.titleM(context).copyWith(
-                      color: AppColors.textDark,
-                      fontWeight: FontWeight.w700,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Current Balance',
+                      style: AppTextStyles.bodyS(context).copyWith(color: AppColors.gray),
                     ),
-                  ),
-                ]),
+                    const SizedBox(height: 2),
+                    Text(
+                      '$points pts',
+                      style: AppTextStyles.titleM(context).copyWith(
+                        color: AppColors.textDark,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
               ),
               Tooltip(
                 message: 'Points are earned by completing sessions and achieving high accuracy.',
@@ -866,480 +1366,339 @@ class _PointsSection extends StatelessWidget {
             ],
           ),
         ),
-        if (pointHistory.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          Text(
-            'Recent Activity',
-            style: AppTextStyles.bodyL(context).copyWith(
-              color: AppColors.gray,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 8),
-          ...pointHistory.map((point) => _buildPointHistoryItem(context, point)),
-        ],
+
+        const SizedBox(height: 16),
+
+        // Daily Check-in Section
+        _buildDailyCheckinSection(context, currentStreak, highestStreak),
       ],
     );
   }
 
-  Widget _buildPointHistoryItem(BuildContext context, PointsModel point) {
-    final isPositive = point.points > 0;
-    final dateStr = _formatDate(point.dateAwarded);
+  Widget _buildDailyCheckinSection(BuildContext context, int currentStreak, int highestStreak) {
+    final timeUntilNext = vm.timeUntilNextStreak;
+    final todayActive = vm.streakStatus?.todayActive ?? false;
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: AppColors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.lightgray),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.lightgray.withOpacity(0.5)),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.gray.withOpacity(0.05),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(
-              color: isPositive ? Colors.green.withOpacity(0.1) : Colors.red.withOpacity(0.1),
-              shape: BoxShape.circle,
+          // Header with streak info
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Daily Check-in',
+                    style: AppTextStyles.bodyL(context).copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textDark,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: todayActive
+                          ? Colors.green.withOpacity(0.1)
+                          : AppColors.primary.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Text(
+                      todayActive ? 'Completed Today!' : '$currentStreak day streak',
+                      style: AppTextStyles.bodyS(context).copyWith(
+                        color: todayActive ? Colors.green : AppColors.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              // Streak fire icon
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: todayActive
+                      ? Colors.green.withOpacity(0.1)
+                      : AppColors.primary.withOpacity(0.1),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  todayActive ? Icons.check_circle : Icons.local_fire_department,
+                  color: todayActive ? Colors.green : AppColors.primary,
+                  size: 24,
+                ),
+              ),
+            ],
+          ),
+
+          // Timer display when not checked in
+          if (!todayActive && timeUntilNext > Duration.zero) ...[
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.gray.withOpacity(0.05),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.gray.withOpacity(0.2)),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.schedule,
+                    color: AppColors.gray,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    _formatDuration(timeUntilNext),
+                    style: AppTextStyles.titleM(context).copyWith(
+                      color: AppColors.textDark,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    'until next check-in',
+                    style: AppTextStyles.bodyM(context).copyWith(
+                      color: AppColors.gray,
+                    ),
+                  ),
+                ],
+              ),
             ),
-            child: Icon(
-              isPositive ? Icons.add : Icons.remove,
-              color: isPositive ? Colors.green : Colors.red,
-              size: 16,
+          ],
+
+          const SizedBox(height: 20),
+
+          // Streak visualization - show last 7 days based on actual data
+          Text(
+            'This Week',
+            style: AppTextStyles.bodyS(context).copyWith(
+              color: AppColors.gray,
+              fontWeight: FontWeight.w600,
             ),
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  point.activityName,
-                  style: AppTextStyles.bodyM(context).copyWith(
-                    color: AppColors.textDark,
-                    fontWeight: FontWeight.w500,
-                  ),
+          const SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: List.generate(7, (index) {
+              final dayOffset = 6 - index; // Show today as last item
+              final isToday = dayOffset == 0;
+              final isYesterday = dayOffset == 1;
+
+              // Determine if this day was active based on available data
+              bool isCompleted = false;
+              if (isToday) {
+                isCompleted = todayActive;
+              } else if (isYesterday && vm.streakStatus?.lastActivity != null) {
+                // Check if yesterday's activity date matches yesterday
+                final yesterday = DateTime.now().subtract(const Duration(days: 1));
+                final lastActivityDate = vm.streakStatus!.lastActivity!;
+                isCompleted = lastActivityDate.year == yesterday.year &&
+                             lastActivityDate.month == yesterday.month &&
+                             lastActivityDate.day == yesterday.day;
+              } else if (dayOffset <= currentStreak - 1 && currentStreak > 0) {
+                // For older days, assume they were part of the streak if current streak is long enough
+                // This is an approximation since we don't have daily data
+                isCompleted = true;
+              }
+
+              return _buildStreakDay(context, isCompleted, isToday, dayOffset);
+            }),
+          ),
+
+          const SizedBox(height: 20),
+
+          // Check-in button
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: vm.isLoading || todayActive ? null : () async {
+                await vm.dailyCheckin();
+                // Check if context is still valid before showing snackbar
+                if (!context.mounted) return;
+                if (vm.error == null) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Check-in completed! Keep up the streak!'),
+                      backgroundColor: Colors.green,
+                      duration: Duration(seconds: 3),
+                    ),
+                  );
+                } else {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(vm.error!),
+                      backgroundColor: Colors.red,
+                      duration: const Duration(seconds: 4),
+                      action: SnackBarAction(
+                        label: 'Dismiss',
+                        textColor: Colors.white,
+                        onPressed: () => vm.clearError(),
+                      ),
+                    ),
+                  );
+                }
+              },
+              icon: vm.isLoading
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                      ),
+                    )
+                  : Icon(todayActive ? Icons.check_circle : Icons.add),
+              label: Text(vm.isLoading ? 'Checking in...' : (todayActive ? 'Already Checked In' : 'Check-in Today')),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: todayActive ? Colors.green : AppColors.primary,
+                foregroundColor: AppColors.white,
+                minimumSize: const Size.fromHeight(48),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
                 ),
+                elevation: todayActive ? 0 : 2,
+              ),
+            ),
+          ),
+
+          // Error display
+          if (vm.error != null) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.red.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: Colors.red.withOpacity(0.3)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.error_outline, color: Colors.red, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      vm.error!,
+                      style: AppTextStyles.bodyS(context).copyWith(
+                        color: Colors.red,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => vm.clearError(),
+                    icon: const Icon(Icons.close, color: Colors.red, size: 16),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(),
+                  ),
+                ],
+              ),
+            ),
+          ],
+
+          if (highestStreak > 0) ...[
+            const SizedBox(height: 16),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  Icons.emoji_events,
+                  color: Colors.amber,
+                  size: 16,
+                ),
+                const SizedBox(width: 6),
                 Text(
-                  dateStr,
+                  'Personal best: $highestStreak days',
                   style: AppTextStyles.bodyS(context).copyWith(
                     color: AppColors.gray,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ],
             ),
-          ),
-          Text(
-            '${isPositive ? '+' : ''}${point.points}',
-            style: AppTextStyles.bodyM(context).copyWith(
-              color: isPositive ? Colors.green : Colors.red,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
+          ],
         ],
       ),
     );
   }
 
-  String _formatDate(DateTime date) {
-    final now = DateTime.now();
-    final difference = now.difference(date);
+  Widget _buildStreakDay(BuildContext context, bool isCompleted, bool isToday, int dayOffset) {
+    final dayNames = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+    final dayIndex = (DateTime.now().weekday - 1 + (6 - dayOffset)) % 7;
 
-    if (difference.inDays == 0) {
-      return 'Today';
-    } else if (difference.inDays == 1) {
-      return 'Yesterday';
-    } else if (difference.inDays < 7) {
-      return '${difference.inDays} days ago';
-    } else {
-      return '${date.month}/${date.day}/${date.year}';
-    }
-  }
-}
-
-// =======================
-// Edit Dialog (tweaked)
-// =======================
-class EditProfileDialog extends StatefulWidget {
-  final ProfileTabViewModel viewModel;
-
-  const EditProfileDialog({super.key, required this.viewModel});
-
-  @override
-  State<EditProfileDialog> createState() => _EditProfileDialogState();
-}
-
-class _EditProfileDialogState extends State<EditProfileDialog> {
-  late TextEditingController _firstNameController;
-  late TextEditingController _lastNameController;
-  late TextEditingController _usernameController;
-  bool _isLoading = false;
-  String? _errorMessage;
-  bool _avatarLoadedSuccessfully = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _firstNameController = TextEditingController(text: widget.viewModel.firstName);
-    _lastNameController = TextEditingController(text: widget.viewModel.lastName);
-    _usernameController = TextEditingController(text: widget.viewModel.username);
-    _avatarLoadedSuccessfully = widget.viewModel.avatarUrl != null && widget.viewModel.avatarUrl!.isNotEmpty;
-  }
-
-  @override
-  void dispose() {
-    _firstNameController.dispose();
-    _lastNameController.dispose();
-    _usernameController.dispose();
-    super.dispose();
-  }
-
-  Widget _buildDefaultAvatarDialog(String firstName, String lastName) {
-    final initial = (firstName.isNotEmpty ? firstName[0] : '') +
-        (lastName.isNotEmpty ? lastName[0] : '');
-    final displayInitial = initial.isNotEmpty ? initial.toUpperCase() : '?';
-
-    return Container(
-      width: 100,
-      height: 100,
-      decoration: const BoxDecoration(color: AppColors.primary, shape: BoxShape.circle),
-      child: Center(
-        child: Text(
-          displayInitial,
-          style: AppTextStyles.h4(context).copyWith(color: AppColors.white, fontWeight: FontWeight.w600),
-        ),
-      ),
-    );
-  }
-
-  void _showError(String message) => setState(() => _errorMessage = message);
-  void _clearError() => setState(() => _errorMessage = null);
-
-  @override
-  Widget build(BuildContext context) {
-    final keyboardHeight = MediaQuery.of(context).viewInsets.bottom;
-    final screenHeight = MediaQuery.of(context).size.height;
-    final availableHeight = screenHeight - keyboardHeight - 48;
-
-    final hasAvatar = widget.viewModel.avatarUrl != null && widget.viewModel.avatarUrl!.isNotEmpty;
-
-    return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: availableHeight * 0.9),
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                  Text(
-                    'Edit Profile',
-                    style: AppTextStyles.titleL(context).copyWith(color: AppColors.textDark, fontWeight: FontWeight.w600),
-                  ),
-                  IconButton(onPressed: () => Navigator.of(context).pop(), icon: const Icon(Icons.close)),
-                ]),
-                const SizedBox(height: 16),
-
-                if (_errorMessage != null) ...[
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Colors.red.withOpacity(0.08),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.red.withOpacity(0.25)),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.error_outline, color: Colors.red, size: 20),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            _errorMessage!,
-                            style: AppTextStyles.bodyM(context).copyWith(color: Colors.red),
-                          ),
-                        ),
-                      ],
+    return Column(
+      children: [
+        Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: isCompleted
+                ? AppColors.primary
+                : isToday
+                    ? AppColors.primary.withOpacity(0.2)
+                    : AppColors.gray.withOpacity(0.1),
+            border: isToday && !isCompleted
+                ? Border.all(color: AppColors.primary, width: 2)
+                : null,
+          ),
+          child: Center(
+            child: isCompleted
+                ? const Icon(
+                    Icons.check,
+                    color: AppColors.white,
+                    size: 16,
+                  )
+                : Text(
+                    dayNames[dayIndex],
+                    style: AppTextStyles.bodyS(context).copyWith(
+                      color: isToday && !isCompleted
+                          ? AppColors.primary
+                          : AppColors.gray,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-                  const SizedBox(height: 12),
-                ],
-
-                // Avatar
-                Center(
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      Container(
-                        width: 100,
-                        height: 100,
-                        decoration: BoxDecoration(
-                          color: AppColors.surfaceVariant,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: AppColors.primary.withOpacity(0.2), width: 2),
-                        ),
-                        child: (hasAvatar)
-                            ? ClipOval(
-                                child: Image.network(
-                                  widget.viewModel.avatarUrl!,
-                                  width: 100,
-                                  height: 100,
-                                  fit: BoxFit.cover,
-                                  loadingBuilder: (context, child, loadingProgress) {
-                                    if (loadingProgress == null) {
-                                      WidgetsBinding.instance.addPostFrameCallback((_) {
-                                        if (mounted) setState(() => _avatarLoadedSuccessfully = true);
-                                      });
-                                      return child;
-                                    }
-                                    return child;
-                                  },
-                                  errorBuilder: (context, error, stackTrace) {
-                                    WidgetsBinding.instance.addPostFrameCallback((_) {
-                                      if (mounted) setState(() => _avatarLoadedSuccessfully = false);
-                                    });
-                                    return _buildDefaultAvatarDialog(
-                                      _firstNameController.text.trim(),
-                                      _lastNameController.text.trim(),
-                                    );
-                                  },
-                                ),
-                              )
-                            : _buildDefaultAvatarDialog(
-                                _firstNameController.text.trim(),
-                                _lastNameController.text.trim(),
-                              ),
-                      ),
-                      // Camera - update avatar
-                      Positioned(
-                        bottom: 0,
-                        right: 0,
-                        child: Tooltip(
-                          message: 'Change photo',
-                          child: GestureDetector(
-                            onTap: _updateAvatar,
-                            child: Container(
-                              width: 36,
-                              height: 36,
-                              decoration: BoxDecoration(
-                                color: AppColors.primary,
-                                shape: BoxShape.circle,
-                                border: Border.all(color: AppColors.white, width: 2),
-                              ),
-                              child: const Icon(Icons.camera_alt, color: AppColors.white, size: 16),
-                            ),
-                          ),
-                        ),
-                      ),
-                      // NEW: Remove avatar  only when existing and loaded
-                      if (hasAvatar && _avatarLoadedSuccessfully)
-                        Positioned(
-                          top: -6,
-                          right: 28,
-                          child: Tooltip(
-                            message: 'Remove photo',
-                            child: GestureDetector(
-                              onTap: _removeAvatar,
-                              child: Container(
-                                width: 28,
-                                height: 28,
-                                decoration: BoxDecoration(
-                                  color: Colors.red.shade400,
-                                  shape: BoxShape.circle,
-                                  border: Border.all(color: AppColors.white, width: 2),
-                                ),
-                                child: const Icon(Icons.close, color: AppColors.white, size: 14),
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-
-                // Form fields (Material text fields, min 48px targets)
-                TextField(
-                  controller: _firstNameController,
-                  textInputAction: TextInputAction.next,
-                  decoration: InputDecoration(
-                    labelText: 'First Name',
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _lastNameController,
-                  textInputAction: TextInputAction.next,
-                  decoration: InputDecoration(
-                    labelText: 'Last Name',
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _usernameController,
-                  textInputAction: TextInputAction.done,
-                  decoration: InputDecoration(
-                    labelText: 'Username',
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                  ),
-                ),
-                const SizedBox(height: 16),
-
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextButton(
-                        onPressed: () => Navigator.of(context).pop(),
-                        style: TextButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-                        child: const Text('Cancel'),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: ElevatedButton(
-                        onPressed: _isLoading ? null : _saveProfile,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primary,
-                          foregroundColor: AppColors.white,
-                          minimumSize: const Size.fromHeight(48),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                        ),
-                        child: _isLoading
-                            ? const SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  valueColor: AlwaysStoppedAnimation<Color>(AppColors.white),
-                                ),
-                              )
-                            : const Text('Save'),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
           ),
         ),
-      ),
+        const SizedBox(height: 4),
+        Text(
+          dayOffset == 0 ? 'Today' : '${dayOffset}d ago',
+          style: AppTextStyles.bodyS(context).copyWith(
+            color: AppColors.gray,
+          ),
+        ),
+      ],
     );
   }
 
-  Future<bool> _checkUsernameAvailability(String username) async {
-    try {
-      final profileService = ProfileService();
-      final isAvailable = await profileService.isUsernameAvailable(username);
-      if (!isAvailable) {
-        _showError('Username is already taken');
-        return false;
-      }
-      return true;
-    } catch (e) {
-      _showError('Error checking username: ${e.toString()}');
-      return false;
-    }
-  }
+  String _formatDuration(Duration duration) {
+    final hours = duration.inHours;
+    final minutes = duration.inMinutes.remainder(60);
+    final seconds = duration.inSeconds.remainder(60);
 
-  Future<void> _updateAvatar() async {
-    _clearError();
-    setState(() => _isLoading = true);
-    try {
-      final success = await widget.viewModel.updateAvatar();
-      if (success && mounted) {
-        setState(() => _avatarLoadedSuccessfully = false); // will re-evaluate on load builder
-      } else if (mounted) {
-        _showError(widget.viewModel.error ?? 'Failed to update avatar');
-      }
-    } catch (e) {
-      _showError('Error: ${e.toString()}');
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
-
-  Future<void> _removeAvatar() async {
-    _clearError();
-    setState(() => _isLoading = true);
-    try {
-      final success = await widget.viewModel.removeAvatar();
-      if (success && mounted) {
-        setState(() => _avatarLoadedSuccessfully = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Profile photo removed')),
-        );
-      } else if (mounted) {
-        _showError(widget.viewModel.error ?? 'Failed to remove avatar');
-      }
-    } catch (e) {
-      _showError('Error: ${e.toString()}');
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
-
-  Future<void> _saveProfile() async {
-    _clearError();
-
-    final firstName = _firstNameController.text.trim();
-    final lastName = _lastNameController.text.trim();
-    final username = _usernameController.text.trim();
-
-    if (firstName.isEmpty) {
-      _showError('First name is required');
-      return;
-    }
-    if (lastName.isEmpty) {
-      _showError('Last name is required');
-      return;
-    }
-    if (username.isEmpty) {
-      _showError('Username is required');
-      return;
-    }
-    if (username.length < 3) {
-      _showError('Username must be at least 3 characters long');
-      return;
-    }
-
-    if (username != widget.viewModel.username) {
-      setState(() => _isLoading = true);
-      final isAvailable = await _checkUsernameAvailability(username);
-      setState(() => _isLoading = false);
-      if (!isAvailable) return;
-    }
-
-    setState(() => _isLoading = true);
-    try {
-      final success = await widget.viewModel.updateProfile(
-        firstName: firstName,
-        lastName: lastName,
-        username: username,
-      );
-
-      if (success && mounted) {
-        Navigator.of(context).pop();
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Profile updated successfully!'), backgroundColor: Colors.green),
-          );
-        }
-      } else if (mounted) {
-        _showError(widget.viewModel.error ?? 'Failed to update profile');
-      }
-    } catch (e) {
-      _showError('Error: ${e.toString()}');
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
+    if (hours > 0) {
+      return '${hours.toString().padLeft(2, '0')}:${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
+    } else {
+      return '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
     }
   }
 }

@@ -25,6 +25,9 @@ class AppRoutes {
   static const String leaderboardTab = '/leaderboard/tab';
   static const String profileTab = '/profile/tab';
 
+  // Activity Log
+  static const String activityLog = '/activity-log';
+
   // Scan
   static const String scan = '/scan';
 
