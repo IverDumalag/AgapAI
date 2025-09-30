@@ -222,6 +222,7 @@ class HomeTabViewModel extends ChangeNotifier {
         final colorIndex = categoriesWithCount.indexOf(data);
 
         return CategoryData(
+          category.categoryId,
           category.categoryName,
           _getIconForCategory(category.categoryName),
           _getColorForCategory(colorIndex),
@@ -413,6 +414,7 @@ class ExploreTabViewModel extends ChangeNotifier {
         final colorIndex = categoriesWithCount.indexOf(data);
 
         return CategoryData(
+          category.categoryId,
           category.categoryName,
           _getIconForCategory(category.categoryName),
           _getColorForCategory(colorIndex),
@@ -480,31 +482,47 @@ class SessionUtils {
   static Future<RecentSessionItem> convertToRecentSessionItem(
       SessionModel session,
       {bool isPublic = false}) async {
-    // Get category name from cache or fetch it
-    String categoryName = await _getCategoryName(session.categoryId);
+    try {
+      print(
+          'SessionUtils: Converting session ${session.sessionId} - ${session.sessionName}');
 
-    // Get actual duration from session history
-    int sessionLength = await _getActualSessionDuration(session.sessionId);
+      // Get category name from cache or fetch it
+      String categoryName = await _getCategoryName(session.categoryId);
+      print('SessionUtils: Got category name: $categoryName');
 
-    // Generate appropriate uploader name
-    String uploader =
-        isPublic ? _generateUploaderName(session.sessionName) : 'You';
+      // Get actual duration from session history
+      int sessionLength = await _getActualSessionDuration(session.sessionId);
+      print('SessionUtils: Got session length: $sessionLength');
 
-    // Get actual overall score from session history scores
-    double sessionRating = await _getActualSessionRating(session.sessionId);
+      // Generate appropriate uploader name
+      String uploader =
+          isPublic ? _generateUploaderName(session.sessionName) : 'You';
+      print('SessionUtils: Got uploader: $uploader');
 
-    return RecentSessionItem(
-      id: session.sessionId.toString(),
-      subject: categoryName,
-      title: session.sessionName,
-      dateCreated: session.dateCreated,
-      sessionLength: sessionLength, // Now using actual duration!
-      sessionRating: sessionRating, // Now using actual scores!
-      description: session.summaryText,
-      uploader: uploader,
-      listens: session.numOfListens,
-      isPublic: session.isPublic,
-    );
+      // Get actual overall score from session history scores
+      double sessionRating = await _getActualSessionRating(session.sessionId);
+      print('SessionUtils: Got session rating: $sessionRating');
+
+      final recentItem = RecentSessionItem(
+        id: session.sessionId.toString(),
+        subject: categoryName,
+        title: session.sessionName,
+        dateCreated: session.dateCreated,
+        sessionLength: sessionLength, // Now using actual duration!
+        sessionRating: sessionRating, // Now using actual scores!
+        description: session.summaryText,
+        uploader: uploader,
+        listens: session.numOfListens,
+        isPublic: session.isPublic,
+      );
+
+      print(
+          'SessionUtils: Successfully converted session ${session.sessionId}');
+      return recentItem;
+    } catch (e) {
+      print('SessionUtils: Error converting session ${session.sessionId}: $e');
+      rethrow;
+    }
   }
 
   /// Get category name with caching
@@ -617,10 +635,11 @@ class SessionUtils {
 }
 
 class CategoryData {
+  final int id;
   final String name;
   final IconData icon;
   final Color color;
   final int sessionCount;
 
-  CategoryData(this.name, this.icon, this.color, this.sessionCount);
+  CategoryData(this.id, this.name, this.icon, this.color, this.sessionCount);
 }

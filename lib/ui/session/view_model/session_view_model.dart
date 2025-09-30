@@ -3,7 +3,6 @@ import 'package:agapai/domain/models/session_item_model.dart';
 import 'package:agapai/data/services/categories_services.dart';
 import 'package:agapai/data/services/sessions_services.dart';
 import 'package:agapai/data/services/pending_deletion_service.dart';
-import 'package:agapai/data/services/auto_deletion_timer_service.dart';
 import 'package:agapai/data/services/session_history_services.dart';
 import 'package:agapai/data/services/session_history_score_services.dart';
 
@@ -47,8 +46,6 @@ class SessionsTabViewModel extends ChangeNotifier {
   final SessionsService _sessionsService = SessionsService();
   final PendingDeletionService _pendingDeletionService =
       PendingDeletionService();
-  final AutoDeletionTimerService _autoDeleteService =
-      AutoDeletionTimerService.instance;
 
   final SessionHistoryService _historyService = SessionHistoryService();
 
@@ -419,25 +416,26 @@ class SessionsTabViewModel extends ChangeNotifier {
     }
   }
 
-  /// Initialize the ViewModel and start auto-deletion timer
-  void initialize() {
-    // Set up auto-deletion callback to refresh UI when sessions are auto-deleted
-    _autoDeleteService.setOnSessionsAutoDeletedCallback((deletedCount) async {
-      print('SessionsTabViewModel: $deletedCount sessions were auto-deleted');
-      // Reload sessions and pending deletions to update UI
-      await loadSessions();
-    });
+  /// Permanently delete a single session immediately (remove from pending and delete from database)
+  Future<bool> permanentlyDeleteSingleSession(int sessionId) async {
+    try {
+      // Remove from pending deletions first
+      await _pendingDeletionService.removeFromPendingDeletion(sessionId);
 
-    // Start the auto-deletion timer
-    _autoDeleteService.startTimer();
-  }
+      // Permanently delete from database
+      final success =
+          await _sessionsService.permanentlyDeleteSession(sessionId);
 
-  /// Manually check for expired sessions
-  Future<void> checkExpiredSessions() async {
-    final deletedCount = await _autoDeleteService.checkExpiredSessionsNow();
-    if (deletedCount > 0) {
-      // Refresh UI after manual cleanup
-      await loadSessions();
+      if (success) {
+        // Update local state
+        await _loadPendingDeletions();
+        notifyListeners();
+      }
+
+      return success;
+    } catch (e) {
+      print('Error permanently deleting session $sessionId: $e');
+      return false;
     }
   }
 
