@@ -402,6 +402,7 @@ class SessionUtils {
         sessionRating: sessionRating, // Now using actual scores!
         description: session.summaryText,
         uploader: uploader,
+        userId: session.userId.toString(),
         listens: session.numOfListens,
         isPublic: session.isPublic,
       );
