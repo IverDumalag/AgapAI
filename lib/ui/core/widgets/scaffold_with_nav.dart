@@ -58,20 +58,25 @@ class ScaffoldWithNestedNavigation extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // Now Playing Bar - only show if there's a current session
-                if (audioProvider.hasCurrentSession)
+                // Now Playing Bar - only show if there's a current session or should keep bar visible
+                if (audioProvider.shouldShowBar && !currentLocation.contains('/session/'))
                   NowPlayingBar(
                     sessionTitle: audioProvider.currentSessionTitle,
                     sessionId: audioProvider.currentSessionId,
                     isPlaying: audioProvider.isPlaying,
-                    onPlayPause: () => audioProvider.togglePlayback(),
+                    onPlayPause: audioProvider.hasCurrentSession ? () => audioProvider.togglePlayback() : null,
+                    onSkipNext: audioProvider.hasCurrentSession ? () => audioProvider.skipNext() : null,
+                    progress: audioProvider.progress,
+                    position: audioProvider.position,
+                    duration: audioProvider.duration,
+                    onSeek: audioProvider.hasCurrentSession ? (value) => audioProvider.seekTo(value) : null,
                   ),
                 // Bottom Navigation Bar
                 Container(
                   decoration: BoxDecoration(
                     border: Border(
                       top:
-                          BorderSide(color: AppColors.gray.withOpacity(0.25), width: 1),
+                          BorderSide(color: AppColors.gray.withValues(alpha: 0.25), width: 1),
                     ),
                     color: Theme.of(context).bottomNavigationBarTheme.backgroundColor ??
                         Theme.of(context).colorScheme.surface,

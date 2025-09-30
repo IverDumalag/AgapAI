@@ -40,7 +40,7 @@ class PointsService {
           .map((item) => PointsModel.fromJson(item))
           .toList();
     } catch (e) {
-      print('Error getting user points history: $e');
+      // Error getting user points history
       return [];
     }
   }
@@ -55,7 +55,7 @@ class PointsService {
           .not('total_points', 'is', null)
           .gt('total_points', 0);
 
-      print('All-time leaderboard profiles: $profilesResponse');
+      // All-time leaderboard profiles
 
       // If we have profiles, use them
       if (profilesResponse.isNotEmpty) {
@@ -76,20 +76,19 @@ class PointsService {
         result.sort((a, b) =>
             (b['total_points'] as int).compareTo(a['total_points'] as int));
 
-        print('All-time leaderboard final result: $result');
+        // All-time leaderboard final result
         return result.take(100).toList();
       }
 
       // If profiles query returns empty due to RLS, fall back to points-based calculation
-      print(
-          'No profiles accessible, falling back to points calculation for all-time leaderboard');
+      // No profiles accessible, falling back to points calculation for all-time leaderboard
 
       // Get all points and calculate totals (same as before RLS fix)
       final pointsResponse =
           await _supabase.from('points').select('user_id, points');
 
       if (pointsResponse.isEmpty) {
-        print('No points found for all-time leaderboard');
+        // No points found for all-time leaderboard
         return [];
       }
 
@@ -128,9 +127,9 @@ class PointsService {
           'avatar_url': profile['avatar_url'],
         };
       }
-      print('Found ${accessibleProfiles.length} accessible profiles');
+      // Found accessible profiles
     } catch (e) {
-      print('Could not access profiles: $e');
+      // Could not access profiles
     }
 
     // For users without accessible profiles, try to get data from auth metadata
@@ -189,7 +188,7 @@ class PointsService {
     result.sort((a, b) =>
         (b['total_points'] as int).compareTo(a['total_points'] as int));
 
-    print('Leaderboard final result: $result');
+    // Leaderboard final result
     return result.take(100).toList();
   }
 
@@ -363,15 +362,15 @@ class PointsService {
   Future<List<int>> weeklySessions() async {
     final uid = _supabase.auth.currentUser!.id;
     final since = DateTime.now().subtract(const Duration(days: 6));
+    // Count session plays from session_history table instead of activity_log
     final rows = await _supabase
-        .from('activity_log')
-        .select('activity_date')
-        .eq('user_id', uid)
-        .gte('activity_date', DateTime(since.year, since.month, since.day).toIso8601String())
-        .like('activity_type', 'attempt_recorded%');
+        .from('session_history')
+        .select('created_at, sessions!inner(user_id)')
+        .eq('sessions.user_id', uid)
+        .gte('created_at', DateTime(since.year, since.month, since.day).toIso8601String());
     final counts = List<int>.filled(7, 0);
     for (final r in (rows as List)) {
-      final d = DateTime.parse(r['activity_date'] as String);
+      final d = DateTime.parse(r['created_at'] as String);
       final sundayIndexed = d.weekday % 7; // Sun=0 .. Sat=6
       counts[sundayIndexed] += 1;
     }
@@ -379,15 +378,11 @@ class PointsService {
   }
 
   Future<List<double>> accuracyTrend({int lastN = 10}) async {
-    final uid = _supabase.auth.currentUser!.id;
-    // Join via history → session if you later need to scope by user
-    final rows = await _supabase
-        .from('session_history_scores')
-        .select('overall_score, evaluated_at')
-        .eq('user_id', uid)  // Assuming session_history_scores has user_id
-        .order('evaluated_at', ascending: true)
-        .limit(lastN);
-    return (rows as List)
+    final res = await _supabase.rpc('user_accuracy_trend', params: {
+      'p_limit': lastN,
+    });
+    final rows = (res as List).cast<Map<String, dynamic>>();
+    return rows
         .map((r) => (r['overall_score'] as num).toDouble())
         .toList();
   }

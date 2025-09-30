@@ -1,47 +1,30 @@
+// lib/data/services/activity_service.dart
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../models/user_activity.dart';
+import '../models/activity_item.dart';
 
 final _sb = Supabase.instance.client;
 
-class ActivityPage {
-  final List<UserActivity> items;
-  final DateTime? nextBefore; // pass this back into fetchPage(before: ...)
-  final bool hasMore;
-
-  ActivityPage({required this.items, required this.nextBefore, required this.hasMore});
-}
-
 class ActivityService {
-  /// Fetch a page from the activity_feed RPC with keyset pagination.
-  ///
-  /// - [limit]        : page size
-  /// - [before]       : pass the last page's `nextBefore` (or last item's `eventTs`)
-  /// - [days]         : set to show only recent window (e.g., 7); null = all-time
-  /// - [includeNotifs]: include notifications in the unified feed
-  /// - [tz]           : server-side local day (default Asia/Manila)
-  Future<ActivityPage> fetchPage({
+  Future<List<ActivityItem>> getActivity({
     int limit = 50,
     DateTime? before,
-    int? days,
-    bool includeNotifs = true,
-    String tz = 'Asia/Manila',
+    List<String>? types, // e.g. ['session_created','attempt_recorded']
   }) async {
-    final params = <String, dynamic>{
-      'p_limit': limit,
-      'p_include_notifications': includeNotifs,
-      'p_tz': tz,
-    };
+    final params = <String, dynamic>{'p_limit': limit};
     if (before != null) params['p_before'] = before.toIso8601String();
-    if (days != null) params['p_days'] = days;
+    if (types != null && types.isNotEmpty) params['p_types'] = types;
 
-    final res = await _sb.rpc('activity_feed', params: params);
+    final res = await _sb.rpc('user_activity', params: params);
     final list = (res as List).cast<Map<String, dynamic>>();
-    final items = list.map(UserActivity.fromJson).toList();
+    return list.map(ActivityItem.fromJson).toList();
+  }
 
-    // When fewer than limit returned, we've exhausted the feed.
-    final hasMore = items.length == limit;
-    final nextBefore = items.isNotEmpty ? items.last.eventTs : before;
-
-    return ActivityPage(items: items, nextBefore: nextBefore, hasMore: hasMore);
+  Future<List<ActivityItem>> getRecent({int days = 7, int limit = 100}) async {
+    final res = await _sb.rpc('recent_activity', params: {
+      'p_days': days,
+      'p_limit': limit,
+    });
+    final list = (res as List).cast<Map<String, dynamic>>();
+    return list.map(ActivityItem.fromJson).toList();
   }
 }

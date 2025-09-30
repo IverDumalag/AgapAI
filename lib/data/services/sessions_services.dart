@@ -15,7 +15,7 @@ class SessionsService {
         throw Exception('No authenticated user found');
       }
 
-      print('SessionsService: Fetching sessions for user: ${user.id}');
+      // Fetching sessions for user
 
       final response = await _client
           .from('sessions')
@@ -23,7 +23,7 @@ class SessionsService {
           .eq('user_id', user.id)
           .order('date_created', ascending: false);
 
-      print('SessionsService: Fetched ${response.length} sessions');
+      // Fetched sessions
 
       final sessions = response
           .map<SessionModel>((json) => SessionModel.fromJson(json))
@@ -39,16 +39,11 @@ class SessionsService {
           .where((session) => !pendingSessionIds.contains(session.sessionId))
           .toList();
 
-      print(
-          'SessionsService: Filtered to ${filteredSessions.length} sessions (excluding ${pendingSessionIds.length} pending deletions)');
+      // Filtered sessions (excluding pending deletions)
 
       return filteredSessions;
-    } on PostgrestException catch (e) {
-      print('SessionsService: Postgres error fetching sessions: ${e.message}');
-      print('SessionsService: Error details: ${e.details}');
-      return [];
     } catch (e) {
-      print('SessionsService: General error fetching sessions: $e');
+      // Error fetching sessions
       return [];
     }
   }
@@ -118,7 +113,7 @@ class SessionsService {
         'num_of_listens': 0,
       };
 
-      print('SessionsService: Creating session: $sessionData');
+      // Creating session
 
       final response = await _client
           .from('sessions')
@@ -126,14 +121,10 @@ class SessionsService {
           .select('*')
           .single();
 
-      print('SessionsService: Session created successfully');
+      // Session created successfully
       return SessionModel.fromJson(response);
-    } on PostgrestException catch (e) {
-      print('SessionsService: Error creating session: ${e.message}');
-      print('SessionsService: Error details: ${e.details}');
-      rethrow;
     } catch (e) {
-      print('SessionsService: General error creating session: $e');
+      // Error creating session
       rethrow;
     }
   }

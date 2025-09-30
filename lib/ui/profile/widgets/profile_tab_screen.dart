@@ -11,8 +11,8 @@ import 'package:agapai/ui/core/themes/colors.dart';
 import 'package:agapai/ui/core/themes/text_styles.dart';
 import 'package:agapai/routing/routes.dart';
 import 'package:agapai/ui/profile/widgets/edit_profile_dialog.dart';
-import 'package:agapai/ui/profile/view_model/activity_view_model.dart';
-import 'package:agapai/data/models/user_activity.dart';
+import 'package:agapai/ui/activity/view_model/activity_view_model.dart';
+import 'package:agapai/data/models/activity_item.dart';
 
 class ProfileTabScreen extends StatefulWidget {
   const ProfileTabScreen({super.key});
@@ -41,14 +41,17 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
         ChangeNotifierProvider.value(value: context.read<ProfileTabViewModel>()),
         ChangeNotifierProvider.value(value: _activityViewModel),
       ],
-      child: Consumer2<ProfileTabViewModel, ActivityViewModel>(
-        builder: (context, profileVm, activityVm, child) {
-          if (profileVm.isLoading) {
+      child: Selector<ProfileTabViewModel, (bool, String?)>(
+        selector: (context, vm) => (vm.isLoading, vm.error),
+        builder: (context, loadingError, child) {
+          final (isLoading, error) = loadingError;
+
+          if (isLoading) {
             // Accessible skeleton loading matching real data load time
             return _ProfileSkeleton();
           }
 
-          if (profileVm.error != null) {
+          if (error != null) {
             return Scaffold(
               backgroundColor: AppColors.white,
               body: SafeArea(
@@ -70,7 +73,7 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          profileVm.error!,
+                          error,
                           style: AppTextStyles.bodyM(context).copyWith(color: AppColors.gray),
                           textAlign: TextAlign.center,
                         ),
@@ -79,7 +82,7 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
                           button: true,
                           label: 'Retry loading profile',
                           child: ElevatedButton(
-                            onPressed: profileVm.loadUserProfile,
+                            onPressed: () => context.read<ProfileTabViewModel>().loadUserProfile(),
                             style: ElevatedButton.styleFrom(
                               backgroundColor: AppColors.primary,
                               foregroundColor: AppColors.white,
@@ -96,13 +99,15 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
             );
           }
 
-          return _buildProfileContent(context, profileVm, activityVm);
+          return _buildProfileContent(context);
         },
       ),
     );
   }
 
-  Widget _buildProfileContent(BuildContext context, ProfileTabViewModel vm, ActivityViewModel activityVm) {
+  Widget _buildProfileContent(BuildContext context) {
+    final profileVm = context.read<ProfileTabViewModel>();
+    final activityVm = context.read<ActivityViewModel>();
     return Scaffold(
       backgroundColor: AppColors.white,
       appBar: AppBar(
@@ -147,7 +152,7 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
                   ),
                 );
                 if (confirm == true && context.mounted) {
-                  final success = await vm.logout();
+                  final success = await profileVm.logout();
                   if (success) {
                     if (context.mounted) context.go(AppRoutes.login);
                   } else {
@@ -164,12 +169,12 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
         ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1.0),
-          child: Container(color: AppColors.gray.withOpacity(0.1), height: 1.0),
+          child: Container(color: AppColors.gray.withValues(alpha: 0.1), height: 1.0),
         ),
       ),
       body: SafeArea(
         child: RefreshIndicator(
-          onRefresh: () async => vm.loadUserProfile(),
+          onRefresh: () async => profileVm.loadUserProfile(),
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             child: Column(
@@ -179,28 +184,53 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
                   child: Column(
                     children: [
                       const SizedBox(height: 28),
-                      _buildProfileSection(context, vm),
+                      _buildProfileSection(context, profileVm),
                       const SizedBox(height: 32),
 
                       // Quick Overview Stats
-                      _buildMainStats(context, vm),
+                      RepaintBoundary(
+                        child: Semantics(
+                          excludeSemantics: true,
+                          child: _buildMainStats(context, profileVm),
+                        ),
+                      ),
                       const SizedBox(height: 32),
 
                       // Points & Streaks - Prominent gamification section
-                      _PointsSection(vm: vm),
+                      RepaintBoundary(
+                        child: Semantics(
+                          excludeSemantics: true,
+                          child: _PointsSection(vm: profileVm),
+                        ),
+                      ),
                       const SizedBox(height: 32),
 
                       // Recent Activity Feed
-                      _buildActivitySection(context, vm, activityVm),
+                      RepaintBoundary(
+                        child: Semantics(
+                          excludeSemantics: true,
+                          child: _buildActivitySection(context, profileVm, activityVm),
+                        ),
+                      ),
                       const SizedBox(height: 32),
 
                       // Detailed Statistics (cards only)
-                      _buildStatisticsCards(context, vm),
+                      RepaintBoundary(
+                        child: Semantics(
+                          excludeSemantics: true,
+                          child: _buildStatisticsCards(context, profileVm),
+                        ),
+                      ),
                     ],
                   ),
                 ),
                 // Full-width charts section
-                _buildStatisticsCharts(context, vm),
+                RepaintBoundary(
+                  child: Semantics(
+                    excludeSemantics: true,
+                    child: _buildStatisticsCharts(context, profileVm),
+                  ),
+                ),
                 const SizedBox(height: 100),
               ],
             ),
@@ -229,7 +259,7 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
                         height: 120,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          border: Border.all(color: AppColors.primary.withOpacity(0.2), width: 2),
+                          border: Border.all(color: AppColors.primary.withValues(alpha: 0.2), width: 2),
                         ),
                         child: ClipOval(
                           child: Image.network(
@@ -393,8 +423,8 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
           childAspectRatio: 1.2,
           children: [
             _buildStatCard(context, Icons.calendar_today, 'Recent Activity', '${vm.recentSessions} sessions', 'this week'),
-            _buildStatCard(context, Icons.bar_chart, 'Most Active Category', vm.mostActiveCategory, '${vm.categorySessionCount} sessions'),
-            _buildStatCard(context, Icons.emoji_events, 'Best Accuracy Score', '${vm.bestAccuracyScore}%', vm.bestAccuracySubject),
+            _buildStatCard(context, Icons.bar_chart, 'Favorite Category', vm.mostActiveCategory, '${vm.categorySessionCount} sessions'),
+            _buildStatCard(context, Icons.emoji_events, 'Best Overall Score', '${vm.bestAccuracyScore}%', vm.bestAccuracySubject),
             _buildStatCard(context, Icons.play_arrow, 'Top Listened Session', vm.topPlayedSession, '${vm.topSessionPlays} listens'),
           ],
         ),
@@ -419,7 +449,10 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
           ),
         ),
         const SizedBox(height: 16),
-        _buildPerformanceTrendsCharts(context, vm),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: _buildPerformanceTrendsCharts(context, vm),
+        ),
       ],
     );
   }
@@ -497,7 +530,7 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
 
   Widget _buildEmptyChartPlaceholder(BuildContext context, String title, String message) {
     return Container(
-      constraints: const BoxConstraints(minHeight: 200),
+      height: 355, // Consistent height with other chart containers
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: AppColors.white,
@@ -568,8 +601,7 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
     final isTrendingDown = hasTrend && recentAvg < earlierAvg * 0.9;
 
     return Container(
-      width: double.infinity,
-      constraints: const BoxConstraints(minHeight: 200),
+      height: 350, // Reduced to prevent overflow
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppColors.white,
@@ -607,7 +639,8 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
             ],
           ),
           const SizedBox(height: 16),
-          Expanded(
+          SizedBox(
+            height: 270, // Reduced to prevent overflow
             child: LineChart(
               LineChartData(
                 gridData: FlGridData(
@@ -717,8 +750,7 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
     final maxY = (maxAccuracy + padding).clamp(0.0, 100.0);
 
     return Container(
-      width: double.infinity,
-      constraints: const BoxConstraints(minHeight: 200),
+      height: 350, // Reduced to prevent overflow
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppColors.white,
@@ -736,7 +768,8 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
             ),
           ),
           const SizedBox(height: 16),
-          Expanded(
+          SizedBox(
+            height: 270, // Reduced to prevent overflow
             child: LineChart(
               LineChartData(
                 gridData: FlGridData(
@@ -850,200 +883,187 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
     final activities = activityVm.items.take(5).toList(); // Show only first 5 activities
 
     if (activityVm.isLoading && activities.isEmpty) {
-      return Container(
-        padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(
-          color: AppColors.surfaceVariant,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Column(
-          children: [
-            Container(
-              width: 64,
-              height: 64,
-              decoration: BoxDecoration(
-                color: AppColors.primary.withOpacity(0.1),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                Icons.timeline,
-                size: 32,
-                color: AppColors.primary,
-              ),
+      return RepaintBoundary(
+        child: Semantics(
+          excludeSemantics: true,
+          child: Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: AppColors.surfaceVariant,
+              borderRadius: BorderRadius.circular(16),
             ),
-            const SizedBox(height: 16),
-            Text(
-              'Loading Activity...',
-              style: AppTextStyles.bodyL(context).copyWith(
-                color: AppColors.textDark,
-                fontWeight: FontWeight.w600,
-              ),
+            child: Column(
+              children: [
+                Container(
+                  width: 64,
+                  height: 64,
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withOpacity(0.1),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.timeline,
+                    size: 32,
+                    color: AppColors.primary,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Loading Activity...',
+                  style: AppTextStyles.bodyL(context).copyWith(
+                    color: AppColors.textDark,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       );
     }
 
     if (activities.isEmpty && !activityVm.isLoading) {
-      return Container(
-        padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(
-          color: AppColors.surfaceVariant,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Column(
-          children: [
-            Container(
-              width: 64,
-              height: 64,
-              decoration: BoxDecoration(
-                color: AppColors.primary.withOpacity(0.1),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                Icons.timeline,
-                size: 32,
-                color: AppColors.primary,
-              ),
+      return RepaintBoundary(
+        child: Semantics(
+          excludeSemantics: true,
+          child: Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: AppColors.surfaceVariant,
+              borderRadius: BorderRadius.circular(16),
             ),
-            const SizedBox(height: 16),
-            Text(
-              'No Recent Activity',
-              style: AppTextStyles.bodyL(context).copyWith(
-                color: AppColors.textDark,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Your activity history will appear here once you start using the app',
-              style: AppTextStyles.bodyS(context).copyWith(
-                color: AppColors.gray,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 16),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(
-                color: AppColors.primary.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Text(
-                'Start a session to see activity',
-                style: AppTextStyles.bodyS(context).copyWith(
-                  color: AppColors.primary,
-                  fontWeight: FontWeight.w500,
+            child: Column(
+              children: [
+                Container(
+                  width: 64,
+                  height: 64,
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withOpacity(0.1),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.timeline,
+                    size: 32,
+                    color: AppColors.primary,
+                  ),
                 ),
-              ),
+                const SizedBox(height: 16),
+                Text(
+                  'No Recent Activity',
+                  style: AppTextStyles.bodyL(context).copyWith(
+                    color: AppColors.textDark,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Your activity history will appear here once you start using the app',
+                  style: AppTextStyles.bodyS(context).copyWith(
+                    color: AppColors.gray,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    'Start a session to see activity',
+                    style: AppTextStyles.bodyS(context).copyWith(
+                      color: AppColors.primary,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       );
     }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // Enhanced section header with View All button
-        Container(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: AppColors.primary.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(10),
+    return RepaintBoundary(
+      child: Semantics(
+        excludeSemantics: true,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Section header matching other sections
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Recent Activity',
+                  style: AppTextStyles.titleL(context).copyWith(
+                    color: AppColors.textDark,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Semantics(
+                  button: true,
+                  label: 'View all activity',
+                  child: TextButton.icon(
+                    onPressed: () => context.push(AppRoutes.activityLog),
+                    icon: Icon(Icons.arrow_forward, color: AppColors.primary, size: 16),
+                    label: Text(
+                      'View All',
+                      style: AppTextStyles.bodyM(context).copyWith(
+                        color: AppColors.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                    child: Icon(
-                      Icons.timeline,
-                      color: AppColors.primary,
-                      size: 20,
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Recent Activity',
-                        style: AppTextStyles.titleL(context).copyWith(
-                          color: AppColors.textDark,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Your latest achievements and sessions',
-                        style: AppTextStyles.bodyS(context).copyWith(
-                          color: AppColors.gray,
-                        ),
-                      ),
-                    ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            // Activity list container with consistent styling
+            Container(
+              decoration: BoxDecoration(
+                color: AppColors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppColors.lightgray.withOpacity(0.5)),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.gray.withOpacity(0.05),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
                   ),
                 ],
               ),
-              Semantics(
-                button: true,
-                label: 'View all activity',
-                child: TextButton.icon(
-                  onPressed: () => context.push(AppRoutes.activityLog),
-                  icon: Icon(Icons.arrow_forward, color: AppColors.primary, size: 16),
-                  label: Text(
-                    'View All',
-                    style: AppTextStyles.bodyM(context).copyWith(
-                      color: AppColors.primary,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  ),
-                ),
+              child: Column(
+                children: activities.map((activity) => Column(
+                  children: [
+                    _buildActivityItem(context, activity),
+                    if (activity != activities.last)
+                      Divider(
+                        height: 1,
+                        color: AppColors.lightgray.withOpacity(0.3),
+                        indent: 72, // Align with text content
+                      ),
+                  ],
+                )).toList(),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
-        const SizedBox(height: 16),
-        // Activity list container
-        Container(
-          decoration: BoxDecoration(
-            color: AppColors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.lightgray.withOpacity(0.5)),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.gray.withOpacity(0.05),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
-          child: Column(
-            children: activities.map((activity) => Column(
-              children: [
-                _buildActivityItem(context, activity),
-                if (activity != activities.last)
-                  Divider(
-                    height: 1,
-                    color: AppColors.lightgray.withOpacity(0.3),
-                    indent: 72, // Align with text content
-                  ),
-              ],
-            )).toList(),
-          ),
-        ),
-      ],
+      ),
     );
   }
 
-  Widget _buildActivityItem(BuildContext context, UserActivity activity) {
-    final timeStr = _formatActivityTime(activity.eventTs);
+  Widget _buildActivityItem(BuildContext context, ActivityItem activity) {
+    final timeStr = _formatActivityTime(activity.eventTime);
+
+    // For score activities, use numeric overall score from extra if available
+    final displayMessage = activity.source == ActivitySource.score && activity.extra['overall'] is num
+        ? 'Overall ${(activity.extra['overall'] as num).round()}'
+        : activity.message;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -1053,16 +1073,16 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
             width: 44,
             height: 44,
             decoration: BoxDecoration(
-              color: _getActivityColor(activity.type).withOpacity(0.1),
+              color: _getActivityColor(activity.source).withOpacity(0.1),
               shape: BoxShape.circle,
               border: Border.all(
-                color: _getActivityColor(activity.type).withOpacity(0.2),
+                color: _getActivityColor(activity.source).withOpacity(0.2),
                 width: 1.5,
               ),
             ),
             child: Icon(
-              _getActivityIcon(activity.type),
-              color: _getActivityColor(activity.type),
+              _getActivityIcon(activity.source),
+              color: _getActivityColor(activity.source),
               size: 22,
             ),
           ),
@@ -1076,6 +1096,14 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
                   style: AppTextStyles.bodyM(context).copyWith(
                     color: AppColors.textDark,
                     fontWeight: FontWeight.w600,
+                    height: 1.2,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  displayMessage,
+                  style: AppTextStyles.bodyS(context).copyWith(
+                    color: AppColors.gray,
                     height: 1.2,
                   ),
                 ),
@@ -1146,37 +1174,33 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
     }
   }
 
-  Color _getActivityColor(ActivityType type) {
-    switch (type) {
-      case ActivityType.points:
+  Color _getActivityColor(ActivitySource source) {
+    switch (source) {
+      case ActivitySource.points:
         return Colors.amber;
-      case ActivityType.score:
+      case ActivitySource.score:
         return Colors.green;
-      case ActivityType.activity:
+      case ActivitySource.session:
         return AppColors.primary;
-      case ActivityType.session:
+      case ActivitySource.attempt:
         return Colors.blue;
-      case ActivityType.notification:
+      case ActivitySource.notification:
         return Colors.purple;
-      default:
-        return AppColors.gray;
     }
   }
 
-  IconData _getActivityIcon(ActivityType type) {
-    switch (type) {
-      case ActivityType.points:
+  IconData _getActivityIcon(ActivitySource source) {
+    switch (source) {
+      case ActivitySource.points:
         return Icons.stars;
-      case ActivityType.score:
+      case ActivitySource.score:
         return Icons.emoji_events;
-      case ActivityType.activity:
-        return Icons.timeline;
-      case ActivityType.session:
+      case ActivitySource.session:
         return Icons.play_circle_outline;
-      case ActivityType.notification:
+      case ActivitySource.attempt:
+        return Icons.timeline;
+      case ActivitySource.notification:
         return Icons.notifications;
-      default:
-        return Icons.info;
     }
   }
 }

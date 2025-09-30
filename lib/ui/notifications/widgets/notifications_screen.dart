@@ -3,11 +3,26 @@ import 'package:provider/provider.dart';
 import 'package:agapai/ui/core/themes/text_styles.dart';
 import 'package:agapai/ui/core/themes/colors.dart';
 import 'package:agapai/ui/notifications/view_model/notification_view_model.dart';
-import 'package:agapai/data/models/notification_model.dart';
+import 'package:agapai/data/models/app_notification.dart';
 import 'package:go_router/go_router.dart';
 
-class NotificationsScreen extends StatelessWidget {
+class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
+
+  @override
+  State<NotificationsScreen> createState() => _NotificationsScreenState();
+}
+
+class _NotificationsScreenState extends State<NotificationsScreen> {
+  @override
+  void initState() {
+    super.initState();
+    // Load notifications when the screen is first opened
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final vm = context.read<NotificationViewModel>();
+      vm.loadNotifications();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -59,90 +74,98 @@ class NotificationsScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildNotificationCard(BuildContext context, NotificationItem notification, bool isNew, NotificationViewModel vm) {
+  Widget _buildNotificationCard(BuildContext context, AppNotification notification, bool isNew, NotificationViewModel vm) {
     return Semantics(
       label: '${isNew ? "New" : "Read"} notification: ${notification.title}',
       hint: notification.message,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: isNew ? AppColors.primary.withValues(alpha: 0.02) : Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: isNew ? AppColors.primary.withValues(alpha: 0.1) : AppColors.gray.withValues(alpha: 0.2),
-          ),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Notification icon based on type
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: _getNotificationColor(notification.type).withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Icon(
-                _getNotificationIcon(notification.type),
-                color: _getNotificationColor(notification.type),
-                size: 20,
-                semanticLabel: _getNotificationTypeLabel(notification.type),
-              ),
+      child: InkWell(
+        onTap: () {
+          if (isNew) {
+            vm.markNotificationAsRead(notification.id.toString());
+          }
+        },
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: isNew ? AppColors.primary.withValues(alpha: 0.02) : Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: isNew ? AppColors.primary.withValues(alpha: 0.1) : AppColors.gray.withValues(alpha: 0.2),
             ),
-            const SizedBox(width: 12),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Notification icon based on type
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: _getNotificationColor(notification.type).withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(
+                  _getNotificationIcon(notification.type),
+                  color: _getNotificationColor(notification.type),
+                  size: 20,
+                  semanticLabel: _getNotificationTypeLabel(notification.type),
+                ),
+              ),
+              const SizedBox(width: 12),
 
-            // Notification content
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          notification.title,
-                          style: AppTextStyles.titleS(context).copyWith(
-                            color: AppColors.textDark,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                      if (isNew)
-                        Semantics(
-                          label: 'Unread notification indicator',
-                          child: Container(
-                            width: 10,
-                            height: 10,
-                            decoration: const BoxDecoration(
-                              color: Color(0xFF007AFF), // iOS blue
-                              shape: BoxShape.circle,
+              // Notification content
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            notification.title,
+                            style: AppTextStyles.titleS(context).copyWith(
+                              color: AppColors.textDark,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    notification.message,
-                    style: AppTextStyles.bodyS(context).copyWith(
-                      color: AppColors.textDark,
-                      height: 1.4,
+                        if (isNew)
+                          Semantics(
+                            label: 'Unread notification indicator',
+                            child: Container(
+                              width: 10,
+                              height: 10,
+                              decoration: const BoxDecoration(
+                                color: Color(0xFF007AFF), // iOS blue
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    _formatTimestamp(notification.timestamp),
-                    style: AppTextStyles.labelS(context).copyWith(
-                      color: AppColors.gray,
-                      fontSize: 12,
+                    const SizedBox(height: 4),
+                    Text(
+                      notification.message,
+                      style: AppTextStyles.bodyS(context).copyWith(
+                        color: AppColors.textDark,
+                        height: 1.4,
+                      ),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 8),
+                    Text(
+                      _formatTimestamp(notification.createdAt),
+                      style: AppTextStyles.labelS(context).copyWith(
+                        color: AppColors.gray,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

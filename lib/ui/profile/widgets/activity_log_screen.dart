@@ -3,10 +3,10 @@ import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
-import 'package:agapai/ui/profile/view_model/activity_view_model.dart';
+import 'package:agapai/ui/activity/view_model/activity_view_model.dart';
 import 'package:agapai/ui/core/themes/colors.dart';
 import 'package:agapai/ui/core/themes/text_styles.dart';
-import 'package:agapai/data/models/user_activity.dart';
+import 'package:agapai/data/models/activity_item.dart';
 
 class ActivityLogScreen extends StatefulWidget {
   const ActivityLogScreen({super.key});
@@ -95,9 +95,22 @@ class _ActivityLogScreenState extends State<ActivityLogScreen> {
   }
 
   Widget _buildLoadingView() {
-    return const Center(
-      child: CircularProgressIndicator(
-        valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const CircularProgressIndicator(
+            valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            'Loading Activity...',
+            style: AppTextStyles.bodyL(context).copyWith(
+              color: AppColors.textDark,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -138,6 +151,21 @@ class _ActivityLogScreenState extends State<ActivityLogScreen> {
               ),
               textAlign: TextAlign.center,
             ),
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: AppColors.primary.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(
+                'Start a session to see activity',
+                style: AppTextStyles.bodyS(context).copyWith(
+                  color: AppColors.primary,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
           ],
         ),
       ),
@@ -155,7 +183,8 @@ class _ActivityLogScreenState extends State<ActivityLogScreen> {
           if (index == vm.items.length) {
             return _buildLoadingMoreIndicator(vm);
           }
-          return _buildActivityItem(vm.items[index], index == 0);
+          final showDateSeparator = index == 0 || !_isSameDate(vm.items[index - 1].eventTime, vm.items[index].eventTime);
+          return _buildActivityItem(vm.items[index], showDateSeparator);
         },
       ),
     );
@@ -171,101 +200,116 @@ class _ActivityLogScreenState extends State<ActivityLogScreen> {
     );
   }
 
-  Widget _buildActivityItem(UserActivity activity, bool isFirst) {
-    final timeStr = DateFormat('HH:mm').format(activity.eventTs);
+  Widget _buildActivityItem(ActivityItem activity, bool showDateSeparator) {
+    final timeStr = _formatActivityTime(activity.eventTime);
+
+    // For score activities, use numeric overall score from extra if available
+    final displayMessage = activity.source == ActivitySource.score && activity.extra['overall'] is num
+        ? 'Overall ${(activity.extra['overall'] as num).round()}'
+        : activity.message;
 
     return Column(
       children: [
-        if (!isFirst) _buildDateSeparator(activity.eventDate),
-        Container(
-          padding: const EdgeInsets.all(16),
-          margin: const EdgeInsets.only(bottom: 8),
-          decoration: BoxDecoration(
-            color: AppColors.white,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppColors.lightgray.withOpacity(0.3)),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.gray.withOpacity(0.05),
-                blurRadius: 4,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: _getActivityColor(activity.type).withOpacity(0.1),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  _getActivityIcon(activity.type),
-                  color: _getActivityColor(activity.type),
-                  size: 20,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            activity.title,
-                            style: AppTextStyles.bodyM(context).copyWith(
-                              color: AppColors.textDark,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        Text(
-                          timeStr,
-                          style: AppTextStyles.bodyS(context).copyWith(
-                            color: AppColors.gray,
-                          ),
-                        ),
-                      ],
+        if (showDateSeparator) _buildDateSeparator(activity.eventTime),
+        Semantics(
+          container: true,
+          label: '$activity.title, ${displayMessage.isNotEmpty ? displayMessage : 'activity'}, $timeStr',
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: _getActivityColor(activity.source).withOpacity(0.1),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: _getActivityColor(activity.source).withOpacity(0.2),
+                      width: 1.5,
                     ),
-                    if (activity.message.isNotEmpty) ...[
+                  ),
+                  child: Icon(
+                    _getActivityIcon(activity.source),
+                    color: _getActivityColor(activity.source),
+                    size: 22,
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        activity.title,
+                        style: AppTextStyles.bodyM(context).copyWith(
+                          color: AppColors.textDark,
+                          fontWeight: FontWeight.w600,
+                          height: 1.2,
+                        ),
+                      ),
                       const SizedBox(height: 4),
                       Text(
-                        activity.message,
+                        displayMessage,
                         style: AppTextStyles.bodyS(context).copyWith(
                           color: AppColors.gray,
+                          height: 1.2,
                         ),
                       ),
-                    ],
-                    if (activity.points != null) ...[
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 4),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                         decoration: BoxDecoration(
-                          color: activity.points! > 0
-                              ? Colors.green.withOpacity(0.1)
-                              : Colors.red.withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(12),
+                          color: AppColors.gray.withOpacity(0.05),
+                          borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
-                          '${activity.points! > 0 ? '+' : ''}${activity.points} pts',
+                          timeStr,
                           style: AppTextStyles.bodyS(context).copyWith(
-                            color: activity.points! > 0 ? Colors.green : Colors.red,
-                            fontWeight: FontWeight.w600,
+                            color: AppColors.gray.withOpacity(0.8),
+                            fontWeight: FontWeight.w500,
                           ),
                         ),
                       ),
                     ],
-                  ],
+                  ),
                 ),
-              ),
-            ],
+                if (activity.points != null) ...[
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: activity.points! > 0
+                          ? Colors.green.withOpacity(0.1)
+                          : Colors.red.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: activity.points! > 0
+                            ? Colors.green.withOpacity(0.2)
+                            : Colors.red.withOpacity(0.2),
+                        width: 1,
+                      ),
+                    ),
+                    child: Text(
+                      '${activity.points! > 0 ? '+' : ''}${activity.points} pts',
+                      style: AppTextStyles.bodyL(context).copyWith(
+                        color: activity.points! > 0 ? Colors.green : Colors.red,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
           ),
         ),
+        if (activity != _vm.items.last) ...[
+          Divider(
+            height: 1,
+            color: AppColors.lightgray.withOpacity(0.3),
+            indent: 80, // Align with text content
+          ),
+        ],
       ],
     );
   }
@@ -305,37 +349,56 @@ class _ActivityLogScreenState extends State<ActivityLogScreen> {
     );
   }
 
-  Color _getActivityColor(ActivityType type) {
-    switch (type) {
-      case ActivityType.points:
-        return Colors.amber;
-      case ActivityType.score:
-        return Colors.green;
-      case ActivityType.activity:
-        return AppColors.primary;
-      case ActivityType.session:
-        return Colors.blue;
-      case ActivityType.notification:
-        return Colors.purple;
-      default:
-        return AppColors.gray;
+  String _formatActivityTime(DateTime dateTime) {
+    final now = DateTime.now();
+    final difference = now.difference(dateTime);
+
+    if (difference.inDays > 0) {
+      if (difference.inDays == 1) return '1 day ago';
+      if (difference.inDays < 7) return '${difference.inDays} days ago';
+      return '${(difference.inDays / 7).floor()} weeks ago';
+    } else if (difference.inHours > 0) {
+      if (difference.inHours == 1) return '1 hour ago';
+      return '${difference.inHours} hours ago';
+    } else if (difference.inMinutes > 0) {
+      if (difference.inMinutes == 1) return '1 minute ago';
+      return '${difference.inMinutes} minutes ago';
+    } else {
+      return 'Just now';
     }
   }
 
-  IconData _getActivityIcon(ActivityType type) {
-    switch (type) {
-      case ActivityType.points:
-        return Icons.stars;
-      case ActivityType.score:
-        return Icons.emoji_events;
-      case ActivityType.activity:
-        return Icons.timeline;
-      case ActivityType.session:
-        return Icons.play_circle_outline;
-      case ActivityType.notification:
-        return Icons.notifications;
-      default:
-        return Icons.info;
+  Color _getActivityColor(ActivitySource source) {
+    switch (source) {
+      case ActivitySource.points:
+        return Colors.amber;
+      case ActivitySource.score:
+        return Colors.green;
+      case ActivitySource.session:
+        return AppColors.primary;
+      case ActivitySource.attempt:
+        return Colors.blue;
+      case ActivitySource.notification:
+        return Colors.purple;
     }
+  }
+
+  IconData _getActivityIcon(ActivitySource source) {
+    switch (source) {
+      case ActivitySource.points:
+        return Icons.stars;
+      case ActivitySource.score:
+        return Icons.emoji_events;
+      case ActivitySource.session:
+        return Icons.play_circle_outline;
+      case ActivitySource.attempt:
+        return Icons.timeline;
+      case ActivitySource.notification:
+        return Icons.notifications;
+    }
+  }
+
+  bool _isSameDate(DateTime date1, DateTime date2) {
+    return date1.year == date2.year && date1.month == date2.month && date1.day == date2.day;
   }
 }

@@ -35,6 +35,7 @@ class ProfileTabViewModel extends ChangeNotifier {
   Map<String, dynamic>? _scoreStats;
   Map<String, dynamic>? _trendStats;
   String? _mostActiveCategory;
+  int? _mostActiveCategorySessionCount;
   Map<String, dynamic>? _categoryStats;
   Map<String, dynamic>? _topSessionStats;
 
@@ -75,7 +76,7 @@ class ProfileTabViewModel extends ChangeNotifier {
       DateTime(2023, 9, 15); // TODO: Get from auth.users created_at
   int get recentSessions => _sessionStats?['recentSessions'] ?? 0;
   String get mostActiveCategory => _mostActiveCategory ?? 'No Category';
-  int get categorySessionCount => _categoryStats?['sessionCount'] ?? 0;
+  int get categorySessionCount => _mostActiveCategorySessionCount ?? 0;
   String get bestAccuracySubject => _categoryStats?['bestAccuracySubject'] ?? 'No Subject';
   String get topPlayedSession => _topSessionStats?['sessionName'] ?? '';
   int get topSessionPlays => _topSessionStats?['playCount'] ?? 0;
@@ -130,7 +131,7 @@ class ProfileTabViewModel extends ChangeNotifier {
       }
     } catch (e) {
       _error = 'Failed to load profile: ${e.toString()}';
-      print('Error loading user profile: $e');
+      // Error loading user profile
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -142,9 +143,9 @@ class ProfileTabViewModel extends ChangeNotifier {
     try {
       _streakStatus = await _streakService.fetch();
       _startStreakTimer();
-      print('ProfileTabViewModel: Loaded streak status - $_streakStatus');
+      // Loaded streak status
     } catch (e) {
-      print('Error loading streak status: $e');
+      // Error loading streak status
       _streakStatus = null;
     }
   }
@@ -181,20 +182,21 @@ class ProfileTabViewModel extends ChangeNotifier {
         _loadTopSessionStats(),
       ]);
 
-      _sessionStats = futures[0] as Map<String, dynamic>;
-      _scoreStats = futures[1] as Map<String, dynamic>;
-      _mostActiveCategory = futures[2] as String;
-      _trendStats = futures[3] as Map<String, dynamic>;
-      _categoryStats = futures[4] as Map<String, dynamic>;
-      _topSessionStats = futures[5] as Map<String, dynamic>;
+      _sessionStats = futures[0];
+      _scoreStats = futures[1];
+      final mostActiveData = futures[2];
+      _mostActiveCategory = mostActiveData['categoryName'];
+      _mostActiveCategorySessionCount = mostActiveData['sessionCount'];
+      _trendStats = futures[3];
+      _categoryStats = futures[4];
+      _topSessionStats = futures[5];
 
-      print(
-          'ProfileTabViewModel: Loaded statistics - Sessions: $_sessionStats, Scores: $_scoreStats, Category: $_mostActiveCategory, Trend: $_trendStats, CategoryStats: $_categoryStats, TopSession: $_topSessionStats');
+      // Loaded statistics successfully
 
       // Load chart data
       await _loadChartData();
     } catch (e) {
-      print('Error loading statistics: $e');
+      // Error loading statistics
       // Initialize with empty stats if loading fails
       _sessionStats = {
         'totalSessions': 0,
@@ -209,6 +211,7 @@ class ProfileTabViewModel extends ChangeNotifier {
         'totalScoreEntries': 0,
       };
       _mostActiveCategory = 'No Category';
+      _mostActiveCategorySessionCount = 0;
       _trendStats = {
         'recentAvgAccuracy': 0.0,
         'historicalAvgAccuracy': 0.0,
@@ -265,13 +268,19 @@ class ProfileTabViewModel extends ChangeNotifier {
   }
 
   /// Load most active category using new RPC method
-  Future<String> _loadMostActiveCategory() async {
+  Future<Map<String, dynamic>> _loadMostActiveCategory() async {
     try {
       final mostActive = await _sessionHistoryScoreService.mostActiveCategory();
-      return mostActive?['category_name'] as String? ?? 'No Category';
+      return {
+        'categoryName': mostActive?['category_name'] as String? ?? 'No Category',
+        'sessionCount': mostActive?['session_count'] as int? ?? 0,
+      };
     } catch (e) {
       print('Error loading most active category: $e');
-      return 'No Category';
+      return {
+        'categoryName': 'No Category',
+        'sessionCount': 0,
+      };
     }
   }
 
@@ -321,19 +330,15 @@ class ProfileTabViewModel extends ChangeNotifier {
   /// Load category statistics
   Future<Map<String, dynamic>> _loadCategoryStats() async {
     try {
-      // Get the count of sessions per category
-      final categoryCount = await _sessionHistoryService.getCategorySessionCount();
       // Get the subject with best accuracy
       final bestSubject = await _sessionHistoryScoreService.bestAccuracySubject();
 
       return {
-        'sessionCount': categoryCount,
         'bestAccuracySubject': bestSubject,
       };
     } catch (e) {
       print('Error loading category stats: $e');
       return {
-        'sessionCount': 0,
         'bestAccuracySubject': 'No Subject',
       };
     }
@@ -566,7 +571,7 @@ class ProfileTabViewModel extends ChangeNotifier {
     if (uid == null) return;
 
     _pointsChannel = Supabase.instance.client
-        .channel('points-changes-${uid}')
+        .channel('points-changes-$uid')
         .onPostgresChanges(
           event: PostgresChangeEvent.insert,
           schema: 'public',
@@ -662,9 +667,9 @@ class ProfileTabViewModel extends ChangeNotifier {
       _accuracyHistory = futures[1] as List<double>;
       _pointHistory = futures[2] as List<PointsModel>;
 
-      print('ProfileTabViewModel: Loaded chart data - Weekly Sessions: ${_weeklySessions?.length}, Accuracy History: ${_accuracyHistory?.length}, Point History: ${_pointHistory?.length}');
+      // Loaded chart data successfully
     } catch (e) {
-      print('Error loading chart data: $e');
+      // Error loading chart data
       // Initialize with empty data if loading fails
       _weeklySessions = [];
       _accuracyHistory = [];

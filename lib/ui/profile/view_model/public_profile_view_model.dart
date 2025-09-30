@@ -35,7 +35,7 @@ class PublicProfileViewModel extends ChangeNotifier {
   String get username => _profile?['username'] ?? '';
   String get firstName => _profile?['first_name'] ?? '';
   String get lastName => _profile?['last_name'] ?? '';
-  String get fullName => '${firstName} ${lastName}'.trim();
+  String get fullName => '$firstName $lastName'.trim();
   String? get avatarUrl => _profile?['avatar_url'];
   int get totalPoints => _profile?['total_points'] ?? 0;
   int get currentStreak => _profile?['current_streak'] ?? 0;

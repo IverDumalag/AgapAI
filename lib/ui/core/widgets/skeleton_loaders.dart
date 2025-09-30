@@ -62,7 +62,7 @@ class _SkeletonLoaderState extends State<SkeletonLoader>
             decoration: BoxDecoration(
               color: Color.lerp(
                 AppColors.surfaceVariant,
-                AppColors.surfaceVariant.withOpacity(0.5),
+                AppColors.surfaceVariant.withValues(alpha: 0.5),
                 _animation.value,
               ),
               borderRadius: widget.borderRadius ?? BorderRadius.circular(8),

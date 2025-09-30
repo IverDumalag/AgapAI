@@ -21,13 +21,21 @@ class MyApp extends StatelessWidget {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => GlobalAudioProvider()),
-        ChangeNotifierProvider(create: (_) => NotificationViewModel(NotificationService())),
+        ChangeNotifierProvider(create: (_) => NotificationViewModel(NotificationsService())),
       ],
       child: MaterialApp.router(
         title: 'AgapAI',
         debugShowCheckedModeBanner: false,
         routerConfig: goRouter,
         theme: AppTheme.light(),
+        builder: (context, child) {
+          return Stack(
+            children: [
+              // Main app content
+              child!,
+            ],
+          );
+        },
       ),
     );
   }

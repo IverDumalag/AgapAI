@@ -25,7 +25,7 @@ class _DatabaseDebugScreenState extends State<DatabaseDebugScreen> {
       _addDebugOutput('=== TEST 1: SUPABASE CONNECTION ===');
       final supabase = Supabase.instance.client;
       final user = supabase.auth.currentUser;
-      _addDebugOutput('Supabase client initialized: ${supabase != null}');
+      _addDebugOutput('Supabase client initialized: true');
       _addDebugOutput('Current user: ${user?.id ?? 'NULL - NOT AUTHENTICATED'}');
       _addDebugOutput('User email: ${user?.email ?? 'NULL'}');
       

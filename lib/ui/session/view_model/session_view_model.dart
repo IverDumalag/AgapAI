@@ -250,7 +250,7 @@ class SessionsTabViewModel extends ChangeNotifier {
       // The scores contain session_history relation which has session_id
       final sessionScores = allScores.where((score) {
         // Access the nested session_history data
-        final sessionHistory = (score as dynamic).session_history;
+        final sessionHistory = score.sessionHistory;
         if (sessionHistory != null) {
           final sessionIdFromScore = sessionHistory['session_id'];
           return sessionIdFromScore == sessionId;

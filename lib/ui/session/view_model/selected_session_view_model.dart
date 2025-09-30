@@ -315,6 +315,17 @@ class SelectedSessionViewModel extends ChangeNotifier {
             sessionId: sessionId,
             sessionTitle: _session!.sessionName,
           );
+          // Set callbacks so the global now playing bar can control this session
+          GlobalAudioProvider().setSessionCallbacks(
+            onTogglePlayback: toggleAudio,
+            onSkipNext: () {
+              // For skip next, we'll just stop the current session for now
+              if (_audioPlaying) {
+                _player.pause();
+              }
+            },
+            onSeek: seekAudio,
+          );
         }
         // If at the end, restart from beginning
         if (_audioProgress >= 0.99) {
