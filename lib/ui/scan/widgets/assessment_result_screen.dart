@@ -11,6 +11,7 @@ class AssessmentResultScreen extends StatefulWidget {
   final String summary;
   final String sessionName;
   final AssessmentResult? precomputedResult;
+  final File? imageFile;
 
   const AssessmentResultScreen({
     super.key,
@@ -18,6 +19,7 @@ class AssessmentResultScreen extends StatefulWidget {
     required this.summary,
     required this.sessionName,
     this.precomputedResult,
+    this.imageFile,
   });
 
   @override
@@ -568,6 +570,7 @@ class _AssessmentResultScreenState extends State<AssessmentResultScreen> {
         sessionName: sessionTitle.isNotEmpty ? sessionTitle : widget.sessionName,
         summaryText: widget.summary,
         audioFile: widget.audioFile,
+        imageFile: widget.imageFile,
         assessmentResult: _assessmentResult!,
         categoryId: categoryId,
         isPublic: _makePublic,

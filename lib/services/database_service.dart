@@ -12,6 +12,7 @@ class DatabaseService {
     required String sessionName,
     required String summaryText,
     required File audioFile,
+    File? imageFile,
     required AssessmentResult assessmentResult,
     String? sessionImageUrl,
     int categoryId = 1, // Default category, you can modify this
@@ -36,13 +37,37 @@ class DatabaseService {
       }
       debugPrint('[DatabaseService] ✓ STEP 1 SUCCESS: Audio uploaded to: $audioUrl');
 
+      // Step 2: Upload image file if provided
+      String? finalImageUrl = sessionImageUrl; // Use provided URL as default
+      debugPrint('[DatabaseService] STEP 2: Checking image file upload...');
+      debugPrint('[DatabaseService] Image file parameter: ${imageFile?.path ?? "null"}');
+      debugPrint('[DatabaseService] Session image URL parameter: ${sessionImageUrl ?? "null"}');
+      
+      if (imageFile != null) {
+        debugPrint('[DatabaseService] STEP 2: Image file provided - uploading...');
+        debugPrint('[DatabaseService] Image file exists: ${await imageFile.exists()}');
+        debugPrint('[DatabaseService] Image file size: ${await imageFile.length()} bytes');
+        
+        final uploadedImageUrl = await _uploadImageFile(imageFile, userId);
+        if (uploadedImageUrl != null) {
+          finalImageUrl = uploadedImageUrl;
+          debugPrint('[DatabaseService] ✓ STEP 2 SUCCESS: Image uploaded to: $finalImageUrl');
+        } else {
+          debugPrint('[DatabaseService] ⚠️ STEP 2 WARNING: Image upload failed, proceeding without image');
+        }
+      } else {
+        debugPrint('[DatabaseService] STEP 2 SKIPPED: No image file provided (imageFile is null)');
+      }
+      
+      debugPrint('[DatabaseService] Final image URL to store in database: ${finalImageUrl ?? "null"}');
+
 
       final sessionInsertData = {
         'user_id': userId,
         'session_name': sessionName,
         'summary_text': summaryText,
         'category_id': categoryId,
-        'session_image_url': sessionImageUrl,
+        'session_image_url': finalImageUrl,
         'public': isPublic,
         'num_of_listens': 0,
       };
@@ -201,6 +226,123 @@ class DatabaseService {
       debugPrint('  - Network connectivity issues');
       debugPrint('  - File is corrupted or unreadable');
       debugPrint('  - Storage quota exceeded');
+      return null;
+    }
+  }
+
+  /// Upload image file to Supabase Storage 'Images' bucket
+  Future<String?> _uploadImageFile(File imageFile, String userId) async {
+    try {
+      debugPrint('--- IMAGE UPLOAD START ---');
+      debugPrint('[_uploadImageFile] Input parameters:');
+      debugPrint('  - userId: $userId');
+      debugPrint('  - imageFile path: ${imageFile.path}');
+      debugPrint('  - imageFile exists: ${await imageFile.exists()}');
+      debugPrint('  - imageFile size: ${await imageFile.length()} bytes');
+      
+      // Check authentication status
+      final currentUser = _supabase.auth.currentUser;
+      debugPrint('[_uploadImageFile] Authentication status:');
+      debugPrint('  - User authenticated: ${currentUser != null}');
+      debugPrint('  - User ID: ${currentUser?.id ?? "null"}');
+      debugPrint('  - User email: ${currentUser?.email ?? "null"}');
+      
+      if (currentUser == null) {
+        throw Exception('User not authenticated - cannot upload to storage');
+      }
+
+      // Get file extension for proper content type
+      final extension = imageFile.path.split('.').last.toLowerCase();
+      String contentType = 'image/jpeg'; // Default
+      
+      switch (extension) {
+        case 'png':
+          contentType = 'image/png';
+          break;
+        case 'jpg':
+        case 'jpeg':
+          contentType = 'image/jpeg';
+          break;
+        case 'gif':
+          contentType = 'image/gif';
+          break;
+        case 'webp':
+          contentType = 'image/webp';
+          break;
+      }
+
+      final fileName = '${userId}_${DateTime.now().millisecondsSinceEpoch}.$extension';
+      final filePath = 'scanned_images/$fileName';
+      debugPrint('[_uploadImageFile] Generated file path: $filePath');
+      debugPrint('[_uploadImageFile] Generated file name: $fileName');
+      debugPrint('[_uploadImageFile] Expected folder structure: scanned_images/{userId}_{timestamp}.{extension}');
+      debugPrint('[_uploadImageFile] Content type: $contentType');
+
+      debugPrint('[_uploadImageFile] Attempting to upload to Supabase Storage bucket "Images"...');
+      debugPrint('[_uploadImageFile] Upload parameters:');
+      debugPrint('  - Bucket: Images');
+      debugPrint('  - File path: $filePath');
+      debugPrint('  - Content type: $contentType');
+      debugPrint('  - Upsert: false (same as audio)');
+      debugPrint('[_uploadImageFile] Policy validation:');
+      debugPrint('  - Folder expected by policy: scanned_images');
+      debugPrint('  - Folder in our path: ${filePath.split('/')[0]}');
+      debugPrint('  - User ID in filename: ${fileName.split('_')[0]}');
+      debugPrint('  - Current user ID: $userId');
+      debugPrint('  - Filename pattern matches policy: ${fileName.startsWith(userId) && fileName.contains('_')}');
+      
+      // Skip bucket existence check since you confirmed Images bucket exists with "allow all" policy
+      debugPrint('[_uploadImageFile] Skipping bucket existence check - proceeding with upload...');
+      
+      // Use the Images bucket with same method as audio
+      debugPrint('[_uploadImageFile] Attempting upload using Images bucket and upload method...');
+      
+      final uploadResponse = await _supabase.storage.from('Images').upload(
+        filePath,
+        imageFile,
+        fileOptions: FileOptions(
+          contentType: contentType,
+          upsert: false, // Same as audio upload
+        ),
+      );
+      debugPrint('[_uploadImageFile] Upload response: $uploadResponse');
+      debugPrint('[_uploadImageFile] Upload response type: ${uploadResponse.runtimeType}');
+
+      final publicUrl = _supabase.storage.from('Images').getPublicUrl(filePath);
+      debugPrint('[_uploadImageFile] ✅ Image file uploaded successfully!');
+      debugPrint('[_uploadImageFile] Public URL: $publicUrl');
+      debugPrint('--- IMAGE UPLOAD END (SUCCESS) ---');
+      return publicUrl;
+    } catch (e, stackTrace) {
+      debugPrint('--- IMAGE UPLOAD END (ERROR) ---');
+      debugPrint('[_uploadImageFile] ❌ Error uploading image file:');
+      debugPrint('[_uploadImageFile] Error type: ${e.runtimeType}');
+      debugPrint('[_uploadImageFile] Error message: $e');
+      debugPrint('[_uploadImageFile] Stack trace: $stackTrace');
+      
+      // Check if this is a permissions error
+      final errorString = e.toString().toLowerCase();
+      if (errorString.contains('permission') || errorString.contains('unauthorized') || errorString.contains('403')) {
+        debugPrint('[_uploadImageFile] 🔒 PERMISSION ERROR DETECTED!');
+        debugPrint('[_uploadImageFile] This is likely a bucket policy issue.');
+        debugPrint('[_uploadImageFile] The "Images" bucket may not have proper upload permissions.');
+      } else if (errorString.contains('bucket') || errorString.contains('not found') || errorString.contains('404')) {
+        debugPrint('[_uploadImageFile] 📁 BUCKET ERROR DETECTED!');
+        debugPrint('[_uploadImageFile] The "Images" bucket may not exist or be accessible.');
+      } else if (errorString.contains('network') || errorString.contains('connection')) {
+        debugPrint('[_uploadImageFile] 🌐 NETWORK ERROR DETECTED!');
+        debugPrint('[_uploadImageFile] Check internet connection and Supabase service status.');
+      }
+      
+      debugPrint('[_uploadImageFile] Possible causes:');
+      debugPrint('  - Supabase Storage bucket "Images" does not exist');
+      debugPrint('  - Insufficient permissions for storage operations (MOST LIKELY)');
+      debugPrint('  - "Images" bucket needs RLS policies configured');
+      debugPrint('  - User authentication issues');
+      debugPrint('  - Network connectivity issues');
+      debugPrint('  - File is corrupted or unreadable');
+      debugPrint('  - Storage quota exceeded');
+      debugPrint('[_uploadImageFile] Compare with "Recordings" bucket policies (which work for audio)');
       return null;
     }
   }

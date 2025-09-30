@@ -368,6 +368,7 @@ class _ScanResultBodyState extends State<_ScanResultBody>
                                       : () {
                                           final scanDataService = ScanDataService();
                                           scanDataService.setSummary(vm.summary);
+                                          scanDataService.setImage(widget.file); // Store the scanned image
                                           context.push(AppRoutes.explain);
                                         },
                                   style: ElevatedButton.styleFrom(
