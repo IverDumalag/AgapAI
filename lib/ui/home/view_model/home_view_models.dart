@@ -447,7 +447,7 @@ class SessionUtils {
   static final SessionHistoryScoreService _scoreService =
       SessionHistoryScoreService();
 
-  static Map<int, String> _categoryCache = {};
+  static final Map<int, String> _categoryCache = {};
 
   // Shared category icons and colors
   static const Map<String, IconData> categoryIcons = {

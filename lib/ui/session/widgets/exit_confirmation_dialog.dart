@@ -8,12 +8,12 @@ class ExitConfirmationDialog extends StatelessWidget {
   final VoidCallback? onUndoAll;
 
   const ExitConfirmationDialog({
-    Key? key,
+    super.key,
     required this.pendingDeletions,
     this.onConfirmExit,
     this.onCancel,
     this.onUndoAll,
-  }) : super(key: key);
+  });
 
   static Future<bool?> show(
     BuildContext context, {

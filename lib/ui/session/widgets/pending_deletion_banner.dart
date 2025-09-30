@@ -8,11 +8,11 @@ class PendingDeletionBanner extends StatefulWidget {
   final Function(int sessionId)? onUndoSingle;
 
   const PendingDeletionBanner({
-    Key? key,
+    super.key,
     required this.pendingDeletions,
     this.onUndoAll,
     this.onUndoSingle,
-  }) : super(key: key);
+  });
 
   @override
   State<PendingDeletionBanner> createState() => _PendingDeletionBannerState();

@@ -4,7 +4,7 @@ import '../services/database_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class DatabaseDebugScreen extends StatefulWidget {
-  const DatabaseDebugScreen({Key? key}) : super(key: key);
+  const DatabaseDebugScreen({super.key});
 
   @override
   State<DatabaseDebugScreen> createState() => _DatabaseDebugScreenState();

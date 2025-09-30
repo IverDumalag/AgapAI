@@ -23,8 +23,12 @@ class _ResetPasswordCodeScreenState extends State<ResetPasswordCodeScreen> {
 
   @override
   void dispose() {
-    for (final c in _ctls) c.dispose();
-    for (final n in _nodes) n.dispose();
+    for (final c in _ctls) {
+      c.dispose();
+    }
+    for (final n in _nodes) {
+      n.dispose();
+    }
     super.dispose();
   }
 
@@ -213,7 +217,9 @@ class _ResetPasswordCodeScreenState extends State<ResetPasswordCodeScreen> {
                         // Only clear fields and show success if resend was successful
                         if (context.mounted && vm.resendSuccess) {
                           // Clear input fields after successful resend
-                          for (final c in _ctls) c.clear();
+                          for (final c in _ctls) {
+                            c.clear();
+                          }
                           if (_nodes.isNotEmpty) {
                             _nodes.first.requestFocus();
                           }

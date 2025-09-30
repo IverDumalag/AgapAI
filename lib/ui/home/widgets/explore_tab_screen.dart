@@ -268,14 +268,14 @@ class _ExploreTabScreenState extends State<ExploreTabScreen> {
 
   Widget _buildBrowseCategories(BuildContext context, ExploreTabViewModel vm) {
     if (vm.categoriesLoading) {
-      return Container(
+      return SizedBox(
         height: 200,
         child: const Center(child: CircularProgressIndicator()),
       );
     }
 
     if (vm.categories.isEmpty) {
-      return Container(
+      return SizedBox(
         height: 200,
         child: const Center(
           child: Text('No categories available'),

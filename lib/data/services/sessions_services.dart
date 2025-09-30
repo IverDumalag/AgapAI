@@ -156,8 +156,9 @@ class SessionsService {
       final updateData = <String, dynamic>{};
       if (sessionName != null) updateData['session_name'] = sessionName;
       if (summaryText != null) updateData['summary_text'] = summaryText;
-      if (sessionImageUrl != null)
+      if (sessionImageUrl != null) {
         updateData['session_image_url'] = sessionImageUrl;
+      }
       if (isPublic != null) updateData['public'] = isPublic;
       if (categoryId != null) updateData['category_id'] = categoryId;
 

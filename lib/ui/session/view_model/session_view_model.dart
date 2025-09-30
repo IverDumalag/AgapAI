@@ -61,7 +61,7 @@ class SessionsTabViewModel extends ChangeNotifier {
   // Sessions data
   List<SessionDisplay> _sessions = [];
   bool _sessionsLoading = false;
-  Map<int, String> _categoryCache = {};
+  final Map<int, String> _categoryCache = {};
   List<PendingDeletionModel> _pendingDeletions = [];
 
   // Filters

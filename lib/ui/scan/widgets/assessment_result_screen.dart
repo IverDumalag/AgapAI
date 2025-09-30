@@ -234,7 +234,7 @@ class _AssessmentResultScreenState extends State<AssessmentResultScreen> {
 
                     // Category Dropdown
                     DropdownButtonFormField<String>(
-                      value: selectedTopic.isEmpty ? null : selectedTopic,
+                      initialValue: selectedTopic.isEmpty ? null : selectedTopic,
                       items: categories
                           .map((category) => DropdownMenuItem(
                                 value: category['category_name'] as String,
@@ -849,7 +849,7 @@ class _AssessmentResultScreenState extends State<AssessmentResultScreen> {
               Column(
                 children: [
                   Text(
-                    '${score.toStringAsFixed(1)}',
+                    score.toStringAsFixed(1),
                     style: AppTextStyles.h4(context).copyWith(
                       color: scoreColor,
                       fontWeight: FontWeight.bold,
@@ -890,7 +890,7 @@ class _AssessmentResultScreenState extends State<AssessmentResultScreen> {
         _buildScoreRow('Coherence', result.nlpAssessment.coherenceScore),
         const SizedBox(height: 16),
         _buildStatRow('Speaking Rate', '${result.userSpeakingRateWps.toStringAsFixed(1)} words/sec'),
-        _buildStatRow('Prosody Score', '${result.prosody.toStringAsFixed(1)}'),
+        _buildStatRow('Prosody Score', result.prosody.toStringAsFixed(1)),
       ],
     );
   }
