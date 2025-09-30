@@ -3,8 +3,8 @@ import 'package:provider/provider.dart';
 import 'package:agapai/ui/core/themes/text_styles.dart';
 import 'package:agapai/ui/core/themes/colors.dart';
 import 'package:agapai/ui/session/view_model/selected_session_view_model.dart';
-import 'package:agapai/ui/session/widgets/session_feedback_bottom_sheet.dart';
 import 'package:agapai/ui/session/widgets/share_session_bottom_sheet.dart';
+import 'package:agapai/ui/session/widgets/session_assessment_result_screen.dart';
 
 class SelectedSessionScreen extends StatelessWidget {
   final String sessionId;
@@ -50,7 +50,18 @@ class _SelectedSessionBodyState extends State<_SelectedSessionBody>
     super.dispose();
   }
 
-  void _showFullScreenImage(BuildContext context, String imagePath) {
+  void _showFullScreenImage(BuildContext context, String? imagePath) {
+    if (imagePath == null || imagePath.isEmpty) {
+      // Show placeholder or no-image dialog
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No image available for this session'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+      return;
+    }
+    
     Navigator.of(context).push(
       PageRouteBuilder(
         opaque: false,
@@ -70,10 +81,33 @@ class _SelectedSessionBodyState extends State<_SelectedSessionBody>
                       child: Center(
                         child: Hero(
                           tag: 'session_image_$imagePath',
-                          child: Image.asset(
-                            imagePath,
-                            fit: BoxFit.contain,
-                          ),
+                          child: imagePath.startsWith('http')
+                              ? Image.network(
+                                  imagePath,
+                                  fit: BoxFit.contain,
+                                  errorBuilder: (context, error, stackTrace) {
+                                    return Image.asset(
+                                      'assets/images/image_sample.png',
+                                      fit: BoxFit.contain,
+                                    );
+                                  },
+                                  loadingBuilder: (context, child, loadingProgress) {
+                                    if (loadingProgress == null) return child;
+                                    return Center(
+                                      child: CircularProgressIndicator(
+                                        value: loadingProgress.expectedTotalBytes != null
+                                            ? loadingProgress.cumulativeBytesLoaded /
+                                                loadingProgress.expectedTotalBytes!
+                                            : null,
+                                        color: Colors.white,
+                                      ),
+                                    );
+                                  },
+                                )
+                              : Image.asset(
+                                  imagePath,
+                                  fit: BoxFit.contain,
+                                ),
                         ),
                       ),
                     ),
@@ -185,11 +219,10 @@ class _SelectedSessionBodyState extends State<_SelectedSessionBody>
                                   GestureDetector(
                                     onTap: () => _showFullScreenImage(
                                       context,
-                                      'assets/images/image_sample.png',
+                                      vm.sessionImageUrl,
                                     ),
                                     child: Hero(
-                                      tag:
-                                          'session_image_assets/images/image_sample.png',
+                                      tag: 'session_image_${vm.sessionImageUrl ?? 'placeholder'}',
                                       child: Container(
                                         width: 70,
                                         height: 70,
@@ -210,24 +243,52 @@ class _SelectedSessionBodyState extends State<_SelectedSessionBody>
                                               offset: const Offset(0, 2),
                                             ),
                                           ],
-                                          image: DecorationImage(
-                                            image: AssetImage(
-                                                'assets/images/image_sample.png'),
-                                            fit: BoxFit.cover,
-                                          ),
+                                          image: vm.sessionImageUrl != null && vm.sessionImageUrl!.isNotEmpty
+                                              ? DecorationImage(
+                                                  image: vm.sessionImageUrl!.startsWith('http')
+                                                      ? NetworkImage(vm.sessionImageUrl!) as ImageProvider
+                                                      : AssetImage(vm.sessionImageUrl!),
+                                                  fit: BoxFit.cover,
+                                                  onError: (error, stackTrace) {
+                                                    // If network image fails, fallback will be handled by error widget
+                                                  },
+                                                )
+                                              : DecorationImage(
+                                                  image: AssetImage('assets/images/image_sample.png'),
+                                                  fit: BoxFit.cover,
+                                                ),
                                         ),
-                                        child: Material(
-                                          color: Colors.transparent,
-                                          child: InkWell(
-                                            borderRadius:
-                                                BorderRadius.circular(12),
-                                            onTap: () => _showFullScreenImage(
-                                              context,
-                                              'assets/images/image_sample.png',
-                                            ),
-                                            child: Align(
-                                              alignment: Alignment.bottomRight,
-                                              child: Container(
+                                        child: vm.sessionImageUrl == null || vm.sessionImageUrl!.isEmpty
+                                            ? Material(
+                                                color: Colors.transparent,
+                                                child: InkWell(
+                                                  borderRadius:
+                                                      BorderRadius.circular(12),
+                                                  onTap: () => _showFullScreenImage(
+                                                    context,
+                                                    'assets/images/image_sample.png',
+                                                  ),
+                                                  child: Center(
+                                                    child: Icon(
+                                                      Icons.image_outlined,
+                                                      color: AppColors.gray,
+                                                      size: 24,
+                                                    ),
+                                                  ),
+                                                ),
+                                              )
+                                            : Material(
+                                                color: Colors.transparent,
+                                                child: InkWell(
+                                                  borderRadius:
+                                                      BorderRadius.circular(12),
+                                                  onTap: () => _showFullScreenImage(
+                                                    context,
+                                                    vm.sessionImageUrl,
+                                                  ),
+                                                  child: Align(
+                                                    alignment: Alignment.bottomRight,
+                                                    child: Container(
                                                 margin: const EdgeInsets.all(4),
                                                 padding:
                                                     const EdgeInsets.all(4),
@@ -497,34 +558,23 @@ class _SelectedSessionBodyState extends State<_SelectedSessionBody>
                                 height: 52,
                                 width: double.infinity,
                                 child: ElevatedButton(
-                                  onPressed: () {
-                                    showModalBottomSheet(
-                                      context: context,
-                                      isScrollControlled: true,
-                                      backgroundColor: Colors.white,
-                                      shape: const RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.vertical(
-                                          top: Radius.circular(28),
+                                  onPressed: vm.latestScores != null ? () {
+                                    Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                        builder: (context) => SessionAssessmentResultScreen(
+                                          sessionScore: vm.latestScores!,
+                                          sessionTitle: vm.title,
+                                          sessionContent: vm.content,
                                         ),
                                       ),
-                                      builder: (_) =>
-                                          SessionFeedbackBottomSheet(
-                                        rating: vm.rating,
-                                        isRatingPercentage:
-                                            true, // Using 1-100 scale from session scores
-                                        feedbackText:
-                                            vm.latestScores?.feedbackText,
-                                        sessionId: vm.sessionId,
-                                        sessionTitle: vm.title,
-                                        sessionContent: vm.content,
-                                        isOwner: vm.isOwner,
-                                      ),
                                     );
-                                  },
+                                  } : null, // Disable button if no scores available
                                   style: ElevatedButton.styleFrom(
-                                    backgroundColor: AppColors.primary,
+                                    backgroundColor: vm.latestScores != null 
+                                        ? AppColors.primary 
+                                        : AppColors.gray.withOpacity(0.5),
                                     foregroundColor: Colors.white,
-                                    elevation: 2,
+                                    elevation: vm.latestScores != null ? 2 : 0,
                                     shadowColor:
                                         AppColors.primary.withOpacity(0.3),
                                     shape: RoundedRectangleBorder(
@@ -534,10 +584,17 @@ class _SelectedSessionBodyState extends State<_SelectedSessionBody>
                                   child: Row(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
-                                      const Icon(Icons.insights, size: 20),
+                                      Icon(
+                                        vm.latestScores != null 
+                                            ? Icons.insights 
+                                            : Icons.info_outline, 
+                                        size: 20
+                                      ),
                                       const SizedBox(width: 8),
-                                      const Text(
-                                        'View Result',
+                                      Text(
+                                        vm.latestScores != null 
+                                            ? 'View Result' 
+                                            : 'No Results',
                                         style: TextStyle(
                                           fontSize: 16,
                                           fontWeight: FontWeight.w600,
