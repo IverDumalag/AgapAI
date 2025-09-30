@@ -42,8 +42,6 @@ class AuthService {
 
   Future<void> createUserProfile(String userId, String email, String username,
       {String? firstName, String? lastName}) async {
-    print(
-        'AuthService: Creating profile with userId: $userId, email: $email, username: $username, firstName: $firstName, lastName: $lastName');
 
     // Validate required fields based on schema constraints
     if (username.isEmpty) {
@@ -67,11 +65,8 @@ class AuthService {
         'last_name': effectiveLastName,
       };
 
-      print('AuthService: Inserting profile record: $record');
       await _client.from('profiles').insert(record);
-      print('AuthService: Profile created successfully');
     } catch (e) {
-      print('AuthService: Profile creation error: $e');
       rethrow;
     }
   }
@@ -100,7 +95,6 @@ class AuthService {
 
       return response;
     } catch (e) {
-      print('Error retrieving user profile: $e');
       return null;
     }
   }
@@ -131,11 +125,9 @@ class AuthService {
         return true;
       }
       // For other errors (like rate limiting), assume email exists to be safe
-      print('Email check error: ${e.message}');
       return false;
     } catch (e) {
       // For unexpected errors, assume email exists to be safe
-      print('Unexpected email check error: $e');
       return false;
     }
   }

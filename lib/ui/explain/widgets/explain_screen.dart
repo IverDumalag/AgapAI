@@ -8,7 +8,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:audio_waveforms/audio_waveforms.dart';
-import 'dart:ui';
 import 'package:agapai/services/scan_data_service.dart';
 
 class ExplainScreen extends StatelessWidget {

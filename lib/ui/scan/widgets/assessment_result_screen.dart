@@ -1,6 +1,5 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
 import 'package:agapai/services/assessment_service.dart';
 import 'package:agapai/services/database_service.dart';
 import 'package:agapai/ui/core/themes/text_styles.dart';
@@ -234,7 +233,7 @@ class _AssessmentResultScreenState extends State<AssessmentResultScreen> {
 
                     // Category Dropdown
                     DropdownButtonFormField<String>(
-                      value: selectedTopic.isEmpty ? null : selectedTopic,
+                      initialValue: selectedTopic.isEmpty ? null : selectedTopic,
                       items: categories
                           .map((category) => DropdownMenuItem(
                                 value: category['category_name'] as String,
@@ -559,17 +558,13 @@ class _AssessmentResultScreenState extends State<AssessmentResultScreen> {
       
       // Get category ID from category name
       int? categoryId = await databaseService.getCategoryIdByName(categoryName);
-      if (categoryId == null) {
-        debugPrint('[AssessmentResultScreen] Category not found, using default');
-        categoryId = 1; // Default category
-      }
       
       final result = await databaseService.saveSessionResults(
         sessionName: sessionTitle.isNotEmpty ? sessionTitle : widget.sessionName,
         summaryText: widget.summary,
         audioFile: widget.audioFile,
         assessmentResult: _assessmentResult!,
-        categoryId: categoryId,
+        categoryId: categoryId ?? 1,
         isPublic: _makePublic,
       );
 
@@ -849,7 +844,7 @@ class _AssessmentResultScreenState extends State<AssessmentResultScreen> {
               Column(
                 children: [
                   Text(
-                    '${score.toStringAsFixed(1)}',
+                    score.toStringAsFixed(1),
                     style: AppTextStyles.h4(context).copyWith(
                       color: scoreColor,
                       fontWeight: FontWeight.bold,
@@ -890,7 +885,7 @@ class _AssessmentResultScreenState extends State<AssessmentResultScreen> {
         _buildScoreRow('Coherence', result.nlpAssessment.coherenceScore),
         const SizedBox(height: 16),
         _buildStatRow('Speaking Rate', '${result.userSpeakingRateWps.toStringAsFixed(1)} words/sec'),
-        _buildStatRow('Prosody Score', '${result.prosody.toStringAsFixed(1)}'),
+        _buildStatRow('Prosody Score', result.prosody.toStringAsFixed(1)),
       ],
     );
   }

@@ -152,7 +152,7 @@ Future<void> _process() async {
         .toList();
     if (sentences.isEmpty) {
       print('[ScanResultViewModel] No valid sentences found for summarization');
-      return text.length > 200 ? text.substring(0, 200) + '...' : text;
+      return text.length > 200 ? '${text.substring(0, 200)}...' : text;
     }
     final stop = <String>{
       'the','is','a','an','of','to','and','in','it','for','on','with','as','that','this',
@@ -200,7 +200,7 @@ Future<void> _process() async {
     final wc = words.where((w) => w.isNotEmpty && w.length > 2).length;
     final summary = topSentences.join(' ');
     print('[ScanResultViewModel] Local summary created: ${summary.length} chars from ${text.length} chars');
-    return summary + '\n\n(${sentences.length} sentences, ~$wc words)';
+    return '$summary\n\n(${sentences.length} sentences, ~$wc words)';
   }
 
   // Method to prepare for navigation (prevents disposal during navigation)

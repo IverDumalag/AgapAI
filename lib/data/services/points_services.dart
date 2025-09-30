@@ -4,48 +4,28 @@ import '../../domain/models/points_model.dart';
 class PointsService {
   final SupabaseClient _supabase = Supabase.instance.client;
 
-  // Add points for a user activity
-  Future<PointsModel?> addPoints({
-    required String userId,
-    required String activityName,
-    required int points,
-    int? historyId,
-  }) async {
-    try {
-      final response = await _supabase
-          .from('points')
-          .insert({
-            'user_id': userId,
-            'activity_name': activityName,
-            'points': points,
-            'date_awarded': DateTime.now().toIso8601String(),
-            'history_id': historyId,
-          })
-          .select()
-          .single();
+  Future<int> getCurrentPoints() async {
+    final uid = _supabase.auth.currentUser!.id;
 
-      return PointsModel.fromJson(response);
-    } catch (e) {
-      print('Error adding points: $e');
-      return null;
+    // Read from profiles (fast)
+    final prof = await _supabase.from('profiles').select('total_points').eq('user_id', uid).single();
+    final profileTotal = (prof['total_points'] as num?)?.toInt() ?? 0;
+
+    // Optional self-heal: compare with live sum
+    final rows = await _supabase.from('points').select('points').eq('user_id', uid);
+    final liveSum = (rows as List).fold<int>(0, (a, r) => a + (r['points'] as num).toInt());
+
+    if ((liveSum - profileTotal).abs() >= 1) {
+      await _supabase.rpc('recalc_profile_totals', params: {'p_user': uid, 'p_tz': 'Asia/Manila'});
+      return liveSum;
     }
+    return profileTotal;
   }
 
-  // Get user's total points from profile
-  Future<int> getUserTotalPoints(String userId) async {
-    try {
-      final response = await _supabase
-          .from('profiles')
-          .select('total_points')
-          .eq('user_id', userId)
-          .single();
+  Future<void> performDailyCheckin() => _supabase.rpc('perform_daily_checkin');
 
-      return (response['total_points'] as num?)?.toInt() ?? 0;
-    } catch (e) {
-      print('Error getting user total points: $e');
-      return 0;
-    }
-  }
+  Future<void> recordListen(int sessionId) =>
+      _supabase.rpc('record_listen', params: {'p_session_id': sessionId});
 
   // Get user's points history
   Future<List<PointsModel>> getUserPointsHistory(String userId) async {
@@ -60,7 +40,7 @@ class PointsService {
           .map((item) => PointsModel.fromJson(item))
           .toList();
     } catch (e) {
-      print('Error getting user points history: $e');
+      // Error getting user points history
       return [];
     }
   }
@@ -75,7 +55,7 @@ class PointsService {
           .not('total_points', 'is', null)
           .gt('total_points', 0);
 
-      print('All-time leaderboard profiles: $profilesResponse');
+      // All-time leaderboard profiles
 
       // If we have profiles, use them
       if (profilesResponse.isNotEmpty) {
@@ -101,15 +81,14 @@ class PointsService {
       }
 
       // If profiles query returns empty due to RLS, fall back to points-based calculation
-      print(
-          'No profiles accessible, falling back to points calculation for all-time leaderboard');
+      // No profiles accessible, falling back to points calculation for all-time leaderboard
 
       // Get all points and calculate totals (same as before RLS fix)
       final pointsResponse =
           await _supabase.from('points').select('user_id, points');
 
       if (pointsResponse.isEmpty) {
-        print('No points found for all-time leaderboard');
+        // No points found for all-time leaderboard
         return [];
       }
 
@@ -148,9 +127,9 @@ class PointsService {
           'avatar_url': profile['avatar_url'],
         };
       }
-      print('Found ${accessibleProfiles.length} accessible profiles');
+      // Found accessible profiles
     } catch (e) {
-      print('Could not access profiles: $e');
+      // Could not access profiles
     }
 
     // For users without accessible profiles, try to get data from auth metadata
@@ -363,6 +342,69 @@ class PointsService {
     } catch (e) {
       print('Error deleting points: $e');
       return false;
+    }
+  }
+
+  Future<List<PointsModel>> getPointHistory({int limit = 100}) async {
+    final uid = _supabase.auth.currentUser!.id;
+    final rows = await _supabase
+        .from('points')
+        .select('*')
+        .eq('user_id', uid)
+        .order('date_awarded', ascending: false)
+        .limit(limit);
+    return (rows as List)
+        .map((j) => PointsModel.fromJson(j as Map<String, dynamic>))
+        .toList();
+  }
+
+  // Simple aggregates for small charts
+  Future<List<int>> weeklySessions() async {
+    final uid = _supabase.auth.currentUser!.id;
+    final since = DateTime.now().subtract(const Duration(days: 6));
+    // Count session plays from session_history table instead of activity_log
+    final rows = await _supabase
+        .from('session_history')
+        .select('created_at, sessions!inner(user_id)')
+        .eq('sessions.user_id', uid)
+        .gte('created_at', DateTime(since.year, since.month, since.day).toIso8601String());
+    final counts = List<int>.filled(7, 0);
+    for (final r in (rows as List)) {
+      final d = DateTime.parse(r['created_at'] as String);
+      final sundayIndexed = d.weekday % 7; // Sun=0 .. Sat=6
+      counts[sundayIndexed] += 1;
+    }
+    return counts;
+  }
+
+  Future<List<double>> accuracyTrend({int lastN = 10}) async {
+    final res = await _supabase.rpc('user_accuracy_trend', params: {
+      'p_limit': lastN,
+    });
+    final rows = (res as List).cast<Map<String, dynamic>>();
+    return rows
+        .map((r) => (r['overall_score'] as num).toDouble())
+        .toList();
+  }
+
+  Future<int> getUserTotalPoints(String userId) async {
+    try {
+      // Read from profiles table first (fast)
+      final prof = await _supabase.from('profiles').select('total_points').eq('user_id', userId).single();
+      final profileTotal = (prof['total_points'] as num?)?.toInt() ?? 0;
+
+      // Optional self-heal: compare with live sum
+      final rows = await _supabase.from('points').select('points').eq('user_id', userId);
+      final liveSum = (rows as List).fold<int>(0, (a, r) => a + (r['points'] as num).toInt());
+
+      if ((liveSum - profileTotal).abs() >= 1) {
+        await _supabase.rpc('recalc_profile_totals', params: {'p_user': userId, 'p_tz': 'Asia/Manila'});
+        return liveSum;
+      }
+      return profileTotal;
+    } catch (e) {
+      print('Error getting user total points: $e');
+      return 0;
     }
   }
 }

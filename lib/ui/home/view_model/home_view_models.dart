@@ -5,7 +5,6 @@ import 'package:agapai/data/services/session_history_services.dart';
 import 'package:agapai/data/services/session_history_score_services.dart';
 import 'package:agapai/domain/models/category_model.dart';
 import 'package:agapai/domain/models/sessions_model.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 class CategoryItem {
@@ -33,6 +32,7 @@ class RecentSessionItem {
   final double sessionRating;
   final String? description;
   final String uploader;
+  final String userId; // Add userId field
   final int listens;
   final bool isPublic;
 
@@ -45,37 +45,10 @@ class RecentSessionItem {
     required this.sessionRating,
     this.description,
     required this.uploader,
+    required this.userId, // Add userId parameter
     required this.listens,
     this.isPublic = false,
   });
-}
-
-class NotificationItem {
-  final String id;
-  final String title;
-  final String message;
-  final DateTime timestamp;
-  final bool isRead;
-  final NotificationType type;
-  final String? actionUrl;
-
-  NotificationItem({
-    required this.id,
-    required this.title,
-    required this.message,
-    required this.timestamp,
-    required this.isRead,
-    required this.type,
-    this.actionUrl,
-  });
-}
-
-enum NotificationType {
-  achievement,
-  sessionComplete,
-  reminder,
-  update,
-  social,
 }
 
 class HomeTabViewModel extends ChangeNotifier {
@@ -100,54 +73,6 @@ class HomeTabViewModel extends ChangeNotifier {
   List<CategoryData> _categories = [];
   bool _categoriesLoading = false;
 
-  // Notification data
-  late final List<NotificationItem> _notifications = [
-    // New notifications (recent)
-    NotificationItem(
-      id: '1',
-      title: 'Congratulations!',
-      message:
-          'You completed the Physics session "Newton\'s Laws" with 95% accuracy!',
-      timestamp: DateTime.now().subtract(const Duration(minutes: 30)),
-      isRead: false,
-      type: NotificationType.achievement,
-    ),
-    NotificationItem(
-      id: '2',
-      title: 'New Session Available',
-      message:
-          'A new Chemistry session "Chemical Bonds" has been added to your favorites.',
-      timestamp: DateTime.now().subtract(const Duration(hours: 2)),
-      isRead: false,
-      type: NotificationType.update,
-    ),
-    // Earlier notifications
-    NotificationItem(
-      id: '3',
-      title: 'Weekly Goal Achieved',
-      message: 'Great job! You\'ve completed 5 sessions this week.',
-      timestamp: DateTime.now().subtract(const Duration(days: 1)),
-      isRead: true,
-      type: NotificationType.achievement,
-    ),
-    NotificationItem(
-      id: '4',
-      title: 'Session Completed',
-      message: 'You finished "Organic Chemistry Basics" with 88% accuracy.',
-      timestamp: DateTime.now().subtract(const Duration(days: 3)),
-      isRead: true,
-      type: NotificationType.sessionComplete,
-    ),
-    NotificationItem(
-      id: '5',
-      title: 'Reminder',
-      message: 'Don\'t forget to complete your daily learning session!',
-      timestamp: DateTime.now().subtract(const Duration(days: 4)),
-      isRead: true,
-      type: NotificationType.reminder,
-    ),
-  ];
-
   // Getters
   String get username => _username;
   String get firstName => _firstName;
@@ -156,14 +81,6 @@ class HomeTabViewModel extends ChangeNotifier {
   int get streakDays => _streakDays;
   int get points => _points;
   bool get isLoading => _isLoading;
-
-  List<NotificationItem> get notifications => _notifications;
-  List<NotificationItem> get newNotifications =>
-      _notifications.where((n) => !n.isRead).toList();
-  List<NotificationItem> get earlierNotifications =>
-      _notifications.where((n) => n.isRead).toList();
-  int get unreadNotificationCount =>
-      _notifications.where((n) => !n.isRead).length;
 
   Future<void> loadUserProfile() async {
     _isLoading = true;
@@ -180,7 +97,7 @@ class HomeTabViewModel extends ChangeNotifier {
         _streakDays = profileData['current_streak'] ?? 0;
       }
 
-      // Load categories and recent sessions
+      // Load categories, recent sessions, and notifications
       await Future.wait([
         loadCategories(),
         loadRecentSessions(),
@@ -211,6 +128,8 @@ class HomeTabViewModel extends ChangeNotifier {
   // Load categories from database
   Future<void> loadCategories() async {
     _categoriesLoading = true;
+    // Clear existing data to ensure skeletons show during loading
+    _categories = [];
     notifyListeners();
 
     try {
@@ -282,51 +201,6 @@ class HomeTabViewModel extends ChangeNotifier {
     }
   }
 
-  // Example action updating points
-  void addPoints(int value) {
-    _points += value;
-    notifyListeners();
-  }
-
-  // Notification methods
-  void markAllNotificationsAsRead() {
-    for (var notification in _notifications) {
-      if (!notification.isRead) {
-        final updatedNotification = NotificationItem(
-          id: notification.id,
-          title: notification.title,
-          message: notification.message,
-          timestamp: notification.timestamp,
-          isRead: true,
-          type: notification.type,
-          actionUrl: notification.actionUrl,
-        );
-        final index = _notifications.indexWhere((n) => n.id == notification.id);
-        if (index != -1) {
-          _notifications[index] = updatedNotification;
-        }
-      }
-    }
-    notifyListeners();
-  }
-
-  void markNotificationAsRead(String notificationId) {
-    final index = _notifications.indexWhere((n) => n.id == notificationId);
-    if (index != -1 && !_notifications[index].isRead) {
-      final notification = _notifications[index];
-      _notifications[index] = NotificationItem(
-        id: notification.id,
-        title: notification.title,
-        message: notification.message,
-        timestamp: notification.timestamp,
-        isRead: true,
-        type: notification.type,
-        actionUrl: notification.actionUrl,
-      );
-      notifyListeners();
-    }
-  }
-
   /// Refresh all home screen data
   Future<void> refresh() async {
     // Load user profile and all related data
@@ -338,6 +212,9 @@ class ExploreTabViewModel extends ChangeNotifier {
   final CategoriesService _categoriesService = CategoriesService();
   final SessionsService _sessionsService = SessionsService();
 
+  // Overall loading state for initial load - start as true to show skeletons initially
+  bool _isInitializing = true;
+
   // Categories data
   List<CategoryData> _categories = [];
   bool _categoriesLoading = false;
@@ -347,6 +224,8 @@ class ExploreTabViewModel extends ChangeNotifier {
   List<RecentSessionItem> _trendingSessions = [];
   bool _sessionsLoading = false;
 
+  // Getters
+  bool get isInitializing => _isInitializing;
   List<RecentSessionItem> get recommendedSessions => _recommendedSessions;
   List<RecentSessionItem> get trendingSessions => _trendingSessions;
   List<CategoryData> get categories => _categories;
@@ -356,6 +235,9 @@ class ExploreTabViewModel extends ChangeNotifier {
   // Load public sessions from database
   Future<void> loadPublicSessions() async {
     _sessionsLoading = true;
+    // Clear existing data to ensure skeletons show during loading
+    _recommendedSessions = [];
+    _trendingSessions = [];
     notifyListeners();
 
     try {
@@ -394,10 +276,18 @@ class ExploreTabViewModel extends ChangeNotifier {
 
   // Initialize explore data
   Future<void> initializeExploreData() async {
-    await Future.wait([
-      loadCategories(),
-      loadPublicSessions(),
-    ]);
+    _isInitializing = true;
+    notifyListeners();
+
+    try {
+      await Future.wait([
+        loadCategories(),
+        loadPublicSessions(),
+      ]);
+    } finally {
+      _isInitializing = false;
+      notifyListeners();
+    }
   }
 
   // Load categories from database
@@ -449,7 +339,7 @@ class SessionUtils {
   static final SessionHistoryScoreService _scoreService =
       SessionHistoryScoreService();
 
-  static Map<int, String> _categoryCache = {};
+  static final Map<int, String> _categoryCache = {};
 
   // Shared category icons and colors
   static const Map<String, IconData> categoryIcons = {
@@ -512,6 +402,7 @@ class SessionUtils {
         sessionRating: sessionRating, // Now using actual scores!
         description: session.summaryText,
         uploader: uploader,
+        userId: session.userId.toString(),
         listens: session.numOfListens,
         isPublic: session.isPublic,
       );

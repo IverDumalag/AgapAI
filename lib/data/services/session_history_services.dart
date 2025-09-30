@@ -143,19 +143,19 @@ class SessionHistoryService {
     }
   }
 
-  /// Get session statistics for a user
-  Future<Map<String, dynamic>> getUserSessionStats() async {
+  /// Get session statistics for a user (public version)
+  Future<Map<String, dynamic>> getUserSessionStats({String? userId}) async {
     try {
-      final user = _client.auth.currentUser;
-      if (user == null) {
-        throw Exception('No authenticated user found');
+      final targetUserId = userId ?? _client.auth.currentUser?.id;
+      if (targetUserId == null) {
+        throw Exception('No user ID available');
       }
 
       // Get session history for user's sessions by joining with sessions table
       final sessionHistoryResponse = await _client
           .from('session_history')
           .select('session_id, sessions!inner(user_id), created_at')
-          .eq('sessions.user_id', user.id);
+          .eq('sessions.user_id', targetUserId);
 
       final uniqueSessionIds = <int>{};
       for (final item in sessionHistoryResponse) {
@@ -237,6 +237,93 @@ class SessionHistoryService {
       print(
           'SessionHistoryService: General error fetching session history by ID: $e');
       return null;
+    }
+  }
+
+  /// Get the count of sessions per category for a user
+  Future<int> getCategorySessionCount({String? userId}) async {
+    try {
+      final targetUserId = userId ?? _client.auth.currentUser?.id;
+      if (targetUserId == null) {
+        throw Exception('No user ID available');
+      }
+
+      // Join with sessions and categories to count sessions per category
+      final response = await _client
+          .from('session_history')
+          .select('session_id, sessions!inner(user_id, category_id, categories!inner(category_name))')
+          .eq('sessions.user_id', targetUserId);
+
+      // Count unique sessions per category
+      final categorySessionCount = <String, Set<int>>{};
+      for (final item in response) {
+        final sessions = item['sessions'];
+        final categories = sessions['categories'];
+        final categoryName = categories['category_name'] as String;
+        final sessionId = item['session_id'] as int;
+
+        categorySessionCount.putIfAbsent(categoryName, () => <int>{});
+        categorySessionCount[categoryName]!.add(sessionId);
+      }
+
+      // Return the total number of unique sessions across all categories
+      int totalUniqueSessions = 0;
+      categorySessionCount.forEach((category, sessionIds) {
+        totalUniqueSessions += sessionIds.length;
+      });
+
+      return totalUniqueSessions;
+    } catch (e) {
+      print('SessionHistoryService: Error getting category session count: $e');
+      return 0;
+    }
+  }
+
+  /// Get the most played session for a user
+  Future<Map<String, dynamic>> getTopPlayedSession({String? userId}) async {
+    try {
+      final targetUserId = userId ?? _client.auth.currentUser?.id;
+      if (targetUserId == null) {
+        throw Exception('No user ID available');
+      }
+
+      // Join with sessions to get session names and count plays
+      final response = await _client
+          .from('session_history')
+          .select('session_id, sessions!inner(user_id, session_name)')
+          .eq('sessions.user_id', targetUserId);
+
+      // Count plays per session
+      final sessionPlayCount = <int, Map<String, dynamic>>{};
+      for (final item in response) {
+        final sessionId = item['session_id'] as int;
+        final sessions = item['sessions'];
+        final sessionName = sessions['session_name'] as String;
+
+        if (sessionPlayCount.containsKey(sessionId)) {
+          sessionPlayCount[sessionId]!['playCount'] =
+              sessionPlayCount[sessionId]!['playCount'] + 1;
+        } else {
+          sessionPlayCount[sessionId] = {
+            'sessionName': sessionName,
+            'playCount': 1,
+          };
+        }
+      }
+
+      // Find the session with the most plays
+      Map<String, dynamic> topSession = {'sessionName': '', 'playCount': 0};
+      sessionPlayCount.forEach((sessionId, sessionData) {
+        final playCount = sessionData['playCount'] as int;
+        if (playCount > topSession['playCount']) {
+          topSession = sessionData;
+        }
+      });
+
+      return topSession;
+    } catch (e) {
+      print('SessionHistoryService: Error getting top played session: $e');
+      return {'sessionName': '', 'playCount': 0};
     }
   }
 

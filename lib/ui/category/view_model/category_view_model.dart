@@ -105,6 +105,7 @@ class CategoryViewModel extends ChangeNotifier {
             uploader: session.isPublic ? 'Community' : 'You',
             listens: session.numOfListens,
             isPublic: session.isPublic,
+            userId: session.userId, // Added required userId argument
           );
           _allSessions.add(recentItem);
           print(

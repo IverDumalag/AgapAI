@@ -155,7 +155,7 @@ class _SessionSaveFormState extends State<_SessionSaveForm> {
 
                 // Category Dropdown
                 DropdownButtonFormField<String>(
-                  value: vm.topic,
+                  initialValue: vm.topic,
                   items: vm.topics
                       .map((t) => DropdownMenuItem(
                             value: t,
