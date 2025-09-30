@@ -116,7 +116,7 @@ class _SessionEditScreenState extends State<SessionEditScreen> {
 
           // Category
           DropdownButtonFormField<int>(
-            value: vm.categoryId,
+            initialValue: vm.categoryId,
             decoration: const InputDecoration(
               labelText: 'Category *',
               border: OutlineInputBorder(),
@@ -157,7 +157,7 @@ class _SessionEditScreenState extends State<SessionEditScreen> {
               Switch(
                 value: vm.isPublic,
                 onChanged: vm.setIsPublic,
-                activeColor: AppColors.primary,
+                activeThumbColor: AppColors.primary,
               ),
             ],
           ),

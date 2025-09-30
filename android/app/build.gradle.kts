@@ -7,7 +7,7 @@ plugins {
 
 android {
     namespace = "com.example.agapai"
-    // Updated to meet plugin requirements (camera_android requires 36)
+    // Updated to latest stable compile SDK
     compileSdk = 36
     // Override NDK version to match plugin requirement
     ndkVersion = "27.0.12077973"

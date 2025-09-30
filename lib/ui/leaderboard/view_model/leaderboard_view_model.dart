@@ -235,8 +235,4 @@ class LeaderboardViewModel extends ChangeNotifier {
     _setError(null);
   }
 
-  @override
-  void dispose() {
-    super.dispose();
-  }
 }

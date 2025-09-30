@@ -250,6 +250,30 @@ class ProfileService {
     return await updateProfile(currentStreak: 0);
   }
 
+  /// Get a user's public profile by user ID
+  Future<Map<String, dynamic>?> getPublicProfile(String userId) async {
+    try {
+      print('ProfileService: Fetching public profile for user: $userId');
+
+      final response = await _client
+          .from('profiles')
+          .select('user_id, username, first_name, last_name, avatar_url, total_points, current_streak, highest_streak, last_activity_date')
+          .eq('user_id', userId)
+          .single();
+
+      print('ProfileService: Public profile fetched successfully');
+      return response;
+    } on PostgrestException catch (e) {
+      print('ProfileService: Postgres error getting public profile: ${e.message}');
+      print('ProfileService: Error details: ${e.details}');
+      print('ProfileService: Error code: ${e.code}');
+      return null;
+    } catch (e) {
+      print('ProfileService: General error getting public profile: $e');
+      return null;
+    }
+  }
+
   /// Debug method to test RLS policies and authentication
   Future<void> debugRLSAndAuth() async {
     try {

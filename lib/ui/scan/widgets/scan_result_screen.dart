@@ -67,7 +67,7 @@ class _ScanResultBody extends StatefulWidget {
 
 class _ScanResultBodyState extends State<_ScanResultBody>
     with SingleTickerProviderStateMixin {
-  bool _showExtractedText = false; // only used for the AppBar icon state
+  final bool _showExtractedText = false; // only used for the AppBar icon state
   late AnimationController _animationController;
   late Animation<double> _fadeAnimation;
   ImageProvider? _imageProvider;

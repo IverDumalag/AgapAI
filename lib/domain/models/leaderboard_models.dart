@@ -51,8 +51,9 @@ class LeaderboardUser {
 
   // Get user initials for avatar
   String get initials {
-    if (name.isEmpty)
+    if (name.isEmpty) {
       return username.isNotEmpty ? username[0].toUpperCase() : '?';
+    }
 
     final nameParts = name.trim().split(' ');
     if (nameParts.length >= 2) {

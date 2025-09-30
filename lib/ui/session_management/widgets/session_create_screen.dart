@@ -168,7 +168,7 @@ class _SessionCreateScreenState extends State<SessionCreateScreen> {
 
           // Category
           DropdownButtonFormField<int>(
-            value: vm.categoryId,
+            initialValue: vm.categoryId,
             decoration: const InputDecoration(
               labelText: 'Category *',
               border: OutlineInputBorder(),
@@ -221,7 +221,7 @@ class _SessionCreateScreenState extends State<SessionCreateScreen> {
               Switch(
                 value: vm.isPublic,
                 onChanged: vm.setIsPublic,
-                activeColor: AppColors.primary,
+                activeThumbColor: AppColors.primary,
               ),
             ],
           ),

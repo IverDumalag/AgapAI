@@ -10,6 +10,7 @@ class SessionHistoryScoreModel {
   final String feedbackText;
   final DateTime evaluatedAt;
   final int historyId;
+  final Map<String, dynamic>? sessionHistory; // Optional nested session history data
 
   SessionHistoryScoreModel({
     required this.scoreId,
@@ -23,6 +24,7 @@ class SessionHistoryScoreModel {
     required this.feedbackText,
     required this.evaluatedAt,
     required this.historyId,
+    this.sessionHistory,
   });
 
   factory SessionHistoryScoreModel.fromJson(Map<String, dynamic> json) {
@@ -38,6 +40,7 @@ class SessionHistoryScoreModel {
       feedbackText: json['feedback_text'] as String,
       evaluatedAt: DateTime.parse(json['evaluated_at'] as String),
       historyId: json['history_id'] as int,
+      sessionHistory: json['session_history'] as Map<String, dynamic>?,
     );
   }
 
@@ -54,6 +57,7 @@ class SessionHistoryScoreModel {
       'feedback_text': feedbackText,
       'evaluated_at': evaluatedAt.toIso8601String(),
       'history_id': historyId,
+      if (sessionHistory != null) 'session_history': sessionHistory,
     };
   }
 
@@ -69,6 +73,7 @@ class SessionHistoryScoreModel {
     String? feedbackText,
     DateTime? evaluatedAt,
     int? historyId,
+    Map<String, dynamic>? sessionHistory,
   }) {
     return SessionHistoryScoreModel(
       scoreId: scoreId ?? this.scoreId,
@@ -82,12 +87,13 @@ class SessionHistoryScoreModel {
       feedbackText: feedbackText ?? this.feedbackText,
       evaluatedAt: evaluatedAt ?? this.evaluatedAt,
       historyId: historyId ?? this.historyId,
+      sessionHistory: sessionHistory ?? this.sessionHistory,
     );
   }
 
   @override
   String toString() {
-    return 'SessionHistoryScoreModel(scoreId: $scoreId, overallScore: $overallScore, accuracy: $accuracy, historyId: $historyId)';
+    return 'SessionHistoryScoreModel(scoreId: $scoreId, overallScore: $overallScore, accuracy: $accuracy, historyId: $historyId, hasSessionHistory: ${sessionHistory != null})';
   }
 
   @override

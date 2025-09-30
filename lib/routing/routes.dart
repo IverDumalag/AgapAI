@@ -25,6 +25,9 @@ class AppRoutes {
   static const String leaderboardTab = '/leaderboard/tab';
   static const String profileTab = '/profile/tab';
 
+  // Activity Log
+  static const String activityLog = '/activity-log';
+
   // Scan
   static const String scan = '/scan';
 
@@ -45,6 +48,9 @@ class AppRoutes {
   // Legal
   static const String terms = '/legal/terms';
   static const String privacy = '/legal/privacy';
+
+  // Creator public profile
+  static const String creatorProfile = '/creator/:userId';
 }
 
 // Navigation keys

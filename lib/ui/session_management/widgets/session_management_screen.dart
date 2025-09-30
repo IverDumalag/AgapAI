@@ -349,7 +349,7 @@ class _SessionCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 4),
                   Text(
-                    '${session.numOfListens} plays',
+                    '${session.numOfListens} listens',
                     style: AppTextStyles.labelS(context).copyWith(
                       color: AppColors.gray,
                     ),

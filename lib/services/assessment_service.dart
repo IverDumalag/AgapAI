@@ -222,7 +222,7 @@ class AssessmentService {
 
       // Add summary as topic
       request.fields['topic'] = summary;
-      debugPrint('[AssessmentService] Added topic field: "${summary}"');
+      debugPrint('[AssessmentService] Added topic field: "$summary"');
 
       debugPrint('[AssessmentService] Request prepared:');
       debugPrint('  - URL: $uri');
@@ -241,7 +241,7 @@ class AssessmentService {
       debugPrint('  - Headers: ${response.headers}');
       debugPrint('  - Content length: ${response.contentLength}');
       debugPrint('  - Response body length: ${response.body.length}');
-      debugPrint('  - Response body preview: ${response.body.length > 200 ? response.body.substring(0, 200) + "..." : response.body}');
+      debugPrint('  - Response body preview: ${response.body.length > 200 ? "${response.body.substring(0, 200)}..." : response.body}');
 
       if (response.statusCode == 200) {
         debugPrint('[AssessmentService] ✅ SUCCESS: Received 200 OK response');

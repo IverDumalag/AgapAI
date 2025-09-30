@@ -58,7 +58,7 @@ class SessionsTabViewModel extends ChangeNotifier {
   // Sessions data
   List<SessionDisplay> _sessions = [];
   bool _sessionsLoading = false;
-  Map<int, String> _categoryCache = {};
+  final Map<int, String> _categoryCache = {};
   List<PendingDeletionModel> _pendingDeletions = [];
 
   // Filters
@@ -247,7 +247,7 @@ class SessionsTabViewModel extends ChangeNotifier {
       // The scores contain session_history relation which has session_id
       final sessionScores = allScores.where((score) {
         // Access the nested session_history data
-        final sessionHistory = (score as dynamic).session_history;
+        final sessionHistory = score.sessionHistory;
         if (sessionHistory != null) {
           final sessionIdFromScore = sessionHistory['session_id'];
           return sessionIdFromScore == sessionId;

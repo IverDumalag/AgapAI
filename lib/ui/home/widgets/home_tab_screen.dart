@@ -6,6 +6,7 @@ import 'package:agapai/ui/home/view_model/home_view_models.dart';
 import 'package:agapai/ui/home/widgets/recent_sessions.dart';
 import 'package:agapai/ui/home/widgets/profile_header.dart';
 import 'package:go_router/go_router.dart';
+import 'package:agapai/ui/notifications/view_model/notification_view_model.dart';
 
 class HomeTabScreen extends StatefulWidget {
   const HomeTabScreen({super.key});
@@ -20,13 +21,17 @@ class _HomeTabScreenState extends State<HomeTabScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final vm = context.read<HomeTabViewModel>();
+      final notificationVm = context.read<NotificationViewModel>();
       vm.loadUserProfile();
+      notificationVm.loadNotifications(); // Load notifications for unread count
     });
   }
 
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<HomeTabViewModel>();
+    final notificationVm = context.watch<NotificationViewModel>();
+    
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
@@ -37,7 +42,7 @@ class _HomeTabScreenState extends State<HomeTabScreen> {
           username: vm.firstName.isNotEmpty ? vm.firstName : vm.username,
           avatarUrl: vm.avatarUrl,
           isLoading: vm.isLoading,
-          notificationCount: vm.unreadNotificationCount,
+          notificationCount: notificationVm.unreadNotificationCount,
           onNotificationTap: () {
             context.push('/notifications');
           },
