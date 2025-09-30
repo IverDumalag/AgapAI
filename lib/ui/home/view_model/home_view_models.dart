@@ -3,6 +3,7 @@ import 'package:agapai/data/services/categories_services.dart';
 import 'package:agapai/data/services/sessions_services.dart';
 import 'package:agapai/data/services/session_history_services.dart';
 import 'package:agapai/data/services/session_history_score_services.dart';
+import 'package:agapai/data/services/recommendation_service.dart';
 import 'package:agapai/domain/models/category_model.dart';
 import 'package:agapai/domain/models/sessions_model.dart';
 import 'package:flutter/material.dart';
@@ -211,6 +212,7 @@ class HomeTabViewModel extends ChangeNotifier {
 class ExploreTabViewModel extends ChangeNotifier {
   final CategoriesService _categoriesService = CategoriesService();
   final SessionsService _sessionsService = SessionsService();
+  final RecommendationService _recommendationService = RecommendationService();
 
   // Overall loading state for initial load - start as true to show skeletons initially
   bool _isInitializing = true;
@@ -232,7 +234,7 @@ class ExploreTabViewModel extends ChangeNotifier {
   bool get categoriesLoading => _categoriesLoading;
   bool get sessionsLoading => _sessionsLoading;
 
-  // Load public sessions from database
+  // Load public sessions from database with intelligent recommendations
   Future<void> loadPublicSessions() async {
     _sessionsLoading = true;
     // Clear existing data to ensure skeletons show during loading
@@ -241,31 +243,46 @@ class ExploreTabViewModel extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final publicSessions =
-          await _sessionsService.getPublicSessions(limit: 20);
+      print('[ExploreTabViewModel] Loading public sessions...');
 
-      // Convert SessionModel to RecentSessionItem
-      final sessionItems = <RecentSessionItem>[];
-      for (final session in publicSessions) {
+      // Get intelligent recommendations for the user
+      final recommendedSessionsData = await _recommendationService.getRecommendedSessions(limit: 10);
+      print('[ExploreTabViewModel] Got ${recommendedSessionsData.length} recommended sessions');
+
+      // Get trending sessions (most popular public sessions)
+      final trendingSessionsData = await _sessionsService.getPublicSessions(limit: 10);
+      print('[ExploreTabViewModel] Got ${trendingSessionsData.length} trending sessions');
+
+      // Convert SessionModel to RecentSessionItem for recommended sessions
+      final recommendedItems = <RecentSessionItem>[];
+      for (final session in recommendedSessionsData) {
         final recentItem = await SessionUtils.convertToRecentSessionItem(
           session,
           isPublic: true,
         );
-        sessionItems.add(recentItem);
+        recommendedItems.add(recentItem);
       }
 
-      // Split into recommended (top rated) and trending (most listened)
-      final sortedByRating = List<RecentSessionItem>.from(sessionItems)
-        ..sort((a, b) => b.sessionRating.compareTo(a.sessionRating));
+      // Convert SessionModel to RecentSessionItem for trending sessions
+      final trendingItems = <RecentSessionItem>[];
+      for (final session in trendingSessionsData) {
+        final recentItem = await SessionUtils.convertToRecentSessionItem(
+          session,
+          isPublic: true,
+        );
+        trendingItems.add(recentItem);
+      }
 
-      final sortedByListens = List<RecentSessionItem>.from(sessionItems)
-        ..sort((a, b) => b.sessionRating
-            .compareTo(a.sessionRating)); // Using rating as proxy for listens
+      // Sort trending by popularity (number of listens)
+      trendingItems.sort((a, b) => b.listens.compareTo(a.listens));
 
-      _recommendedSessions = sortedByRating.take(8).toList();
-      _trendingSessions = sortedByListens.take(8).toList();
+      _recommendedSessions = recommendedItems.take(8).toList();
+      _trendingSessions = trendingItems.take(8).toList();
+
+      print('[ExploreTabViewModel] Processed ${_recommendedSessions.length} recommended and ${_trendingSessions.length} trending sessions');
+      
     } catch (e) {
-      print('Error loading public sessions: $e');
+      print('[ExploreTabViewModel] Error loading public sessions: $e');
       _recommendedSessions = [];
       _trendingSessions = [];
     } finally {

@@ -313,6 +313,15 @@ class _ExplainBodyState extends State<_ExplainBody>
                                 final summary = result['summary'] as String;
                                 final assessmentResult = result['assessmentResult'] as AssessmentResult?;
                                 
+                                // Get the scanned image from ScanDataService
+                                final imageFile = _scanDataService.currentImage;
+                                debugPrint('[ExplainScreen] Retrieved image from ScanDataService:');
+                                debugPrint('  - Image file path: ${imageFile?.path ?? "null"}');
+                                debugPrint('  - Image file exists: ${imageFile != null ? await imageFile.exists() : "N/A"}');
+                                if (imageFile != null) {
+                                  debugPrint('  - Image file size: ${await imageFile.length()} bytes');
+                                }
+                                
                                 await Navigator.of(context).push(
                                   MaterialPageRoute(
                                     builder: (context) => AssessmentResultScreen(
@@ -320,6 +329,7 @@ class _ExplainBodyState extends State<_ExplainBody>
                                       summary: summary,
                                       sessionName: 'Explanation Session',
                                       precomputedResult: assessmentResult,
+                                      imageFile: imageFile,
                                     ),
                                   ),
                                 );
