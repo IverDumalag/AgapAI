@@ -157,11 +157,11 @@ class SessionHistoryScoreService {
   }
 
   /// Get user's average scores and best scores
-  Future<Map<String, dynamic>> getUserScoreStats() async {
+  Future<Map<String, dynamic>> getUserScoreStats({String? userId}) async {
     try {
-      final user = _client.auth.currentUser;
-      if (user == null) {
-        throw Exception('No authenticated user found');
+      final targetUserId = userId ?? _client.auth.currentUser?.id;
+      if (targetUserId == null) {
+        throw Exception('No user ID available');
       }
 
       // Join through session_history and sessions to get user's scores
@@ -169,7 +169,7 @@ class SessionHistoryScoreService {
           .from('session_history_scores')
           .select(
               '*, session_history!inner(session_id, sessions!inner(user_id))')
-          .eq('session_history.sessions.user_id', user.id);
+          .eq('session_history.sessions.user_id', targetUserId);
 
       if (response.isEmpty) {
         return {
@@ -224,11 +224,11 @@ class SessionHistoryScoreService {
   }
 
   /// Get the most active category based on session scores
-  Future<String> getMostActiveCategory() async {
+  Future<String> getMostActiveCategory({String? userId}) async {
     try {
-      final user = _client.auth.currentUser;
-      if (user == null) {
-        throw Exception('No authenticated user found');
+      final targetUserId = userId ?? _client.auth.currentUser?.id;
+      if (targetUserId == null) {
+        throw Exception('No user ID available');
       }
 
       // Join with session_history and sessions to get category information
@@ -243,7 +243,7 @@ class SessionHistoryScoreService {
                 )
               )
             )
-          ''').eq('user_id', user.id);
+          ''').eq('user_id', targetUserId);
 
       if (response.isEmpty) {
         return 'No Category';
@@ -394,6 +394,67 @@ class SessionHistoryScoreService {
       print(
           'SessionHistoryScoreService: General error fetching latest score: $e');
       return null;
+    }
+  }
+
+  /// Get the subject (category) with the best average accuracy for a user
+  Future<String> getBestAccuracySubject({String? userId}) async {
+    try {
+      final targetUserId = userId ?? _client.auth.currentUser?.id;
+      if (targetUserId == null) {
+        throw Exception('No user ID available');
+      }
+
+      // Join with session_history and sessions to get category information and scores
+      final response = await _client.from('session_history_scores').select('''
+            accuracy, grammar, vocab,
+            session_history!inner(
+              session_id,
+              sessions!inner(
+                category_id,
+                categories!inner(
+                  category_name
+                )
+              )
+            )
+          ''').eq('user_id', targetUserId);
+
+      if (response.isEmpty) {
+        return 'No Subject';
+      }
+
+      // Calculate average accuracy per category
+      final categoryAccuracy = <String, List<double>>{};
+      for (final item in response) {
+        final sessionHistory = item['session_history'];
+        final sessions = sessionHistory['sessions'];
+        final categories = sessions['categories'];
+        final categoryName = categories['category_name'] as String;
+
+        final accuracy = item['accuracy'] as double;
+        final grammar = item['grammar'] as double;
+        final vocab = item['vocab'] as double;
+        final avgAccuracy = (accuracy + grammar + vocab) / 3;
+
+        categoryAccuracy.putIfAbsent(categoryName, () => []);
+        categoryAccuracy[categoryName]!.add(avgAccuracy);
+      }
+
+      // Find category with highest average accuracy
+      String bestSubject = 'No Subject';
+      double bestAvgAccuracy = 0.0;
+      categoryAccuracy.forEach((category, accuracies) {
+        final avg = accuracies.reduce((a, b) => a + b) / accuracies.length;
+        if (avg > bestAvgAccuracy) {
+          bestAvgAccuracy = avg;
+          bestSubject = category;
+        }
+      });
+
+      return bestSubject;
+    } catch (e) {
+      print('SessionHistoryScoreService: Error getting best accuracy subject: $e');
+      return 'No Subject';
     }
   }
 

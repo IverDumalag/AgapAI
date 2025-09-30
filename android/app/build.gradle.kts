@@ -7,7 +7,7 @@ plugins {
 
 android {
     namespace = "com.example.agapai"
-    // Updated to meet plugin requirements (camera_android requires 36)
+    // Updated to latest stable compile SDK
     compileSdk = 36
     // Override NDK version to match plugin requirement
     ndkVersion = "27.0.12077973"
@@ -27,8 +27,8 @@ android {
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
     // record_android plugin requires minSdkVersion 23+
-    minSdk = 23
-        targetSdk = flutter.targetSdkVersion
+    minSdk = flutter.minSdkVersion
+        targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }

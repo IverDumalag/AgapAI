@@ -1,6 +1,5 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
 import 'package:agapai/services/assessment_service.dart';
 import 'package:agapai/services/database_service.dart';
 import 'package:agapai/ui/core/themes/text_styles.dart';
@@ -559,17 +558,13 @@ class _AssessmentResultScreenState extends State<AssessmentResultScreen> {
       
       // Get category ID from category name
       int? categoryId = await databaseService.getCategoryIdByName(categoryName);
-      if (categoryId == null) {
-        debugPrint('[AssessmentResultScreen] Category not found, using default');
-        categoryId = 1; // Default category
-      }
       
       final result = await databaseService.saveSessionResults(
         sessionName: sessionTitle.isNotEmpty ? sessionTitle : widget.sessionName,
         summaryText: widget.summary,
         audioFile: widget.audioFile,
         assessmentResult: _assessmentResult!,
-        categoryId: categoryId,
+        categoryId: categoryId ?? 1,
         isPublic: _makePublic,
       );
 

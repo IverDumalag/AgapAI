@@ -3,18 +3,23 @@ import 'package:agapai/data/services/auth_service.dart';
 import 'package:agapai/data/services/profile_services.dart';
 import 'package:agapai/data/services/session_history_services.dart';
 import 'package:agapai/data/services/session_history_score_services.dart';
+import 'package:agapai/data/services/points_services.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:agapai/domain/models/profile_model.dart';
+import 'package:agapai/domain/models/points_model.dart';
 
 class ProfileTabViewModel extends ChangeNotifier {
   final AuthService _authService;
   final ProfileService _profileService;
   final SessionHistoryService _sessionHistoryService;
   final SessionHistoryScoreService _sessionHistoryScoreService;
+  final PointsService _pointsService;
 
   ProfileTabViewModel(this._authService)
       : _profileService = ProfileService(),
         _sessionHistoryService = SessionHistoryService(),
-        _sessionHistoryScoreService = SessionHistoryScoreService();
+        _sessionHistoryScoreService = SessionHistoryScoreService(),
+        _pointsService = PointsService();
 
   ProfileModel? _profile;
   bool _isLoading = true;
@@ -25,6 +30,13 @@ class ProfileTabViewModel extends ChangeNotifier {
   Map<String, dynamic>? _scoreStats;
   Map<String, dynamic>? _trendStats;
   String? _mostActiveCategory;
+  Map<String, dynamic>? _categoryStats;
+  Map<String, dynamic>? _topSessionStats;
+
+  // Chart data cache
+  List<int>? _weeklySessions;
+  List<double>? _accuracyHistory;
+  List<PointsModel>? _pointHistory;
 
   // Profile getters
   ProfileModel? get profile => _profile;
@@ -50,14 +62,17 @@ class ProfileTabViewModel extends ChangeNotifier {
       DateTime(2023, 9, 15); // TODO: Get from auth.users created_at
   int get recentSessions => _sessionStats?['recentSessions'] ?? 0;
   String get mostActiveCategory => _mostActiveCategory ?? 'No Category';
-  int get categorySessionCount => 15; // TODO: Calculate from category sessions
-  int get bestAccuracyScore =>
-      (_scoreStats?['bestAccuracyScore'] ?? 0.0).round();
-  String get bestAccuracySubject => 'No Subject'; // TODO: Get from best session
-  String get topPlayedSession => ''; // Empty until we have session data
-  int get topSessionPlays => 0; // 0 until we have session data
-  int get savedCategories => 0; // TODO: Calculate from bookmarked categories
+  int get categorySessionCount => _categoryStats?['sessionCount'] ?? 0;
+  String get bestAccuracySubject => _categoryStats?['bestAccuracySubject'] ?? 'No Subject';
+  String get topPlayedSession => _topSessionStats?['sessionName'] ?? '';
+  int get topSessionPlays => _topSessionStats?['playCount'] ?? 0;
+  int get savedCategories => 0; // TODO: Implement when bookmarks are added
   int get accuracyTrend => _calculateAccuracyTrend();
+
+  // Chart data getters
+  List<int> get weeklySessions => _weeklySessions ?? [];
+  List<double> get accuracyHistory => _accuracyHistory ?? [];
+  List<PointsModel> get pointHistory => _pointHistory ?? [];
 
   String get joinDateFormatted {
     final months = [
@@ -110,15 +125,22 @@ class ProfileTabViewModel extends ChangeNotifier {
         _sessionHistoryScoreService.getUserScoreStats(),
         _sessionHistoryScoreService.getMostActiveCategory(),
         _sessionHistoryScoreService.getAccuracyTrend(),
+        _loadCategoryStats(),
+        _loadTopSessionStats(),
       ]);
 
       _sessionStats = futures[0] as Map<String, dynamic>;
       _scoreStats = futures[1] as Map<String, dynamic>;
       _mostActiveCategory = futures[2] as String;
       _trendStats = futures[3] as Map<String, dynamic>;
+      _categoryStats = futures[4] as Map<String, dynamic>;
+      _topSessionStats = futures[5] as Map<String, dynamic>;
 
       print(
-          'ProfileTabViewModel: Loaded statistics - Sessions: $_sessionStats, Scores: $_scoreStats, Category: $_mostActiveCategory, Trend: $_trendStats');
+          'ProfileTabViewModel: Loaded statistics - Sessions: $_sessionStats, Scores: $_scoreStats, Category: $_mostActiveCategory, Trend: $_trendStats, CategoryStats: $_categoryStats, TopSession: $_topSessionStats');
+
+      // Load chart data
+      await _loadChartData();
     } catch (e) {
       print('Error loading statistics: $e');
       // Initialize with empty stats if loading fails
@@ -140,6 +162,54 @@ class ProfileTabViewModel extends ChangeNotifier {
         'historicalAvgAccuracy': 0.0,
         'trendPercentage': 0,
         'hasEnoughData': false,
+      };
+      _categoryStats = {
+        'sessionCount': 0,
+        'bestAccuracySubject': 'No Subject',
+      };
+      _topSessionStats = {
+        'sessionName': '',
+        'playCount': 0,
+      };
+    }
+  }
+
+  /// Load category statistics
+  Future<Map<String, dynamic>> _loadCategoryStats() async {
+    try {
+      // Get the count of sessions per category
+      final categoryCount = await _sessionHistoryService.getCategorySessionCount();
+      // Get the subject with best accuracy
+      final bestSubject = await _sessionHistoryScoreService.getBestAccuracySubject();
+
+      return {
+        'sessionCount': categoryCount,
+        'bestAccuracySubject': bestSubject,
+      };
+    } catch (e) {
+      print('Error loading category stats: $e');
+      return {
+        'sessionCount': 0,
+        'bestAccuracySubject': 'No Subject',
+      };
+    }
+  }
+
+  /// Load top session statistics
+  Future<Map<String, dynamic>> _loadTopSessionStats() async {
+    try {
+      // Get the most played session
+      final topSession = await _sessionHistoryService.getTopPlayedSession();
+
+      return {
+        'sessionName': topSession['sessionName'] ?? '',
+        'playCount': topSession['playCount'] ?? 0,
+      };
+    } catch (e) {
+      print('Error loading top session stats: $e');
+      return {
+        'sessionName': '',
+        'playCount': 0,
       };
     }
   }
@@ -344,5 +414,133 @@ class ProfileTabViewModel extends ChangeNotifier {
   void clearError() {
     _error = null;
     notifyListeners();
+  }
+
+  /// Get the best accuracy score as a formatted percentage
+  String get bestAccuracyScore {
+    try {
+      final score = _scoreStats?['bestAccuracyScore'] as double? ?? 0.0;
+      return score.toStringAsFixed(1);
+    } catch (e) {
+      return '0.0';
+    }
+  }
+
+  /// Load chart data from services
+  Future<void> _loadChartData() async {
+    try {
+      // Load chart data in parallel
+      final futures = await Future.wait([
+        _loadWeeklySessions(),
+        _loadAccuracyHistory(),
+        _loadPointHistory(),
+      ]);
+
+      _weeklySessions = futures[0] as List<int>;
+      _accuracyHistory = futures[1] as List<double>;
+      _pointHistory = futures[2] as List<PointsModel>;
+
+      print('ProfileTabViewModel: Loaded chart data - Weekly Sessions: ${_weeklySessions?.length}, Accuracy History: ${_accuracyHistory?.length}, Point History: ${_pointHistory?.length}');
+    } catch (e) {
+      print('Error loading chart data: $e');
+      // Initialize with empty data if loading fails
+      _weeklySessions = [];
+      _accuracyHistory = [];
+      _pointHistory = [];
+    }
+  }
+
+  /// Load weekly sessions data for the last 12 weeks
+  Future<List<int>> _loadWeeklySessions() async {
+    try {
+      final sessionHistory = await _sessionHistoryService.getUserSessionHistory();
+
+      // Group sessions by week (last 12 weeks)
+      final now = DateTime.now();
+      final weeks = <DateTime, int>{};
+
+      // Initialize last 12 weeks with 0
+      for (int i = 11; i >= 0; i--) {
+        final weekStart = now.subtract(Duration(days: i * 7));
+        final weekKey = DateTime(weekStart.year, weekStart.month, weekStart.day - weekStart.weekday + 1);
+        weeks[weekKey] = 0;
+      }
+
+      // Count sessions per week
+      for (final history in sessionHistory) {
+        final createdAt = history.createdAt;
+        final weekKey = DateTime(createdAt.year, createdAt.month, createdAt.day - createdAt.weekday + 1);
+
+        if (weeks.containsKey(weekKey)) {
+          weeks[weekKey] = (weeks[weekKey] ?? 0) + 1;
+        }
+      }
+
+      // Return sessions count in chronological order
+      return weeks.values.toList();
+    } catch (e) {
+      print('Error loading weekly sessions: $e');
+      return List.filled(12, 0);
+    }
+  }
+
+  /// Load accuracy history data for the last 12 weeks
+  Future<List<double>> _loadAccuracyHistory() async {
+    try {
+      final scores = await _sessionHistoryScoreService.getUserScores();
+
+      // Group accuracy by week (last 12 weeks)
+      final now = DateTime.now();
+      final weeks = <DateTime, List<double>>{};
+
+      // Initialize last 12 weeks
+      for (int i = 11; i >= 0; i--) {
+        final weekStart = now.subtract(Duration(days: i * 7));
+        final weekKey = DateTime(weekStart.year, weekStart.month, weekStart.day - weekStart.weekday + 1);
+        weeks[weekKey] = [];
+      }
+
+      // Collect accuracy scores per week
+      for (final score in scores) {
+        final evaluatedAt = score.evaluatedAt;
+        final weekKey = DateTime(evaluatedAt.year, evaluatedAt.month, evaluatedAt.day - evaluatedAt.weekday + 1);
+
+        if (weeks.containsKey(weekKey)) {
+          // Calculate combined accuracy (accuracy + grammar + vocab) / 3
+          final accuracy = (score.accuracy + score.grammar + score.vocab) / 3;
+          weeks[weekKey]!.add(accuracy);
+        }
+      }
+
+      // Calculate average accuracy per week
+      final accuracyHistory = <double>[];
+      for (final weekKey in weeks.keys.toList()..sort()) {
+        final accuracies = weeks[weekKey]!;
+        final avgAccuracy = accuracies.isNotEmpty
+            ? accuracies.reduce((a, b) => a + b) / accuracies.length
+            : 0.0;
+        accuracyHistory.add(avgAccuracy);
+      }
+
+      return accuracyHistory;
+    } catch (e) {
+      print('Error loading accuracy history: $e');
+      return List.filled(12, 0.0);
+    }
+  }
+
+  /// Load point history data
+  Future<List<PointsModel>> _loadPointHistory() async {
+    try {
+      final user = Supabase.instance.client.auth.currentUser;
+      if (user == null) return [];
+
+      final pointsHistory = await _pointsService.getUserPointsHistory(user.id);
+      // Return last 20 points transactions for display
+      return pointsHistory.take(20).toList();
+    } catch (e) {
+      print('Error loading point history: $e');
+      return [];
+    }
   }
 }

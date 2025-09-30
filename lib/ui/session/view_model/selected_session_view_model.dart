@@ -12,6 +12,7 @@ import 'package:agapai/domain/models/sessions_model.dart';
 import 'package:agapai/domain/models/sessions_history_model.dart';
 import 'package:agapai/domain/models/sessions_history_scores_model.dart';
 import 'package:agapai/domain/models/category_model.dart';
+import 'package:agapai/services/global_audio_provider.dart';
 
 /// ViewModel for a selected session detail.
 /// Handles: loading the session data from Supabase, text-to-speech, and audio player state.
@@ -222,6 +223,13 @@ class SelectedSessionViewModel extends ChangeNotifier {
               _audioPosition.inMilliseconds / _audioDuration.inMilliseconds;
           _audioProgress = newProgress.clamp(0.0, 1.0);
 
+          // Notify global provider of progress update
+          GlobalAudioProvider().updateProgress(
+            progress: _audioProgress,
+            position: _audioPosition,
+            duration: _audioDuration,
+          );
+
           // Check if position changed significantly (for time display)
           if ((pos.inSeconds - prevPosition.inSeconds).abs() >= 1) {
             // Time changed by at least 1 second, update immediately
@@ -244,9 +252,24 @@ class SelectedSessionViewModel extends ChangeNotifier {
           _audioPlaying = false;
           _audioProgress = 1.0;
           _audioPosition = _audioDuration;
+          // Notify global provider
+          GlobalAudioProvider().setPlayingState(false);
+          GlobalAudioProvider().updateProgress(
+            progress: _audioProgress,
+            position: _audioPosition,
+            duration: _audioDuration,
+          );
           _immediateNotify();
         } else {
           _audioPlaying = state.playing && !_audioBuffering;
+          // Notify global provider of playing state change
+          if (wasPlaying != _audioPlaying) {
+            GlobalAudioProvider().setPlayingState(_audioPlaying);
+          }
+          // Notify global provider of buffering state change
+          if (wasBuffering != _audioBuffering) {
+            GlobalAudioProvider().setBufferingState(_audioBuffering);
+          }
         }
 
         // Notify if state changed
@@ -280,7 +303,16 @@ class SelectedSessionViewModel extends ChangeNotifier {
     try {
       if (_audioPlaying) {
         await _player.pause();
+        // Notify global provider
+        GlobalAudioProvider().setPlayingState(false);
       } else {
+        // Set current session in global provider when starting playback
+        if (_session != null) {
+          GlobalAudioProvider().setCurrentSession(
+            sessionId: sessionId,
+            sessionTitle: _session!.sessionName,
+          );
+        }
         // If at the end, restart from beginning
         if (_audioProgress >= 0.99) {
           await _player.seek(Duration.zero);
@@ -288,6 +320,7 @@ class SelectedSessionViewModel extends ChangeNotifier {
           _audioPosition = Duration.zero;
         }
         await _player.play();
+        // State will be updated by the playerStateStream listener
       }
       // State will be updated by the playerStateStream listener
     } catch (e) {
@@ -354,6 +387,10 @@ class SelectedSessionViewModel extends ChangeNotifier {
     _durSub?.cancel();
     _stateSub?.cancel();
     _player.dispose();
+    // Clear current session from global provider when this session is disposed
+    if (_session != null) {
+      GlobalAudioProvider().clearCurrentSession();
+    }
     _disposed = true;
     super.dispose();
   }

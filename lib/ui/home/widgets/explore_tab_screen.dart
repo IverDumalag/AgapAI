@@ -5,6 +5,7 @@ import 'package:agapai/ui/core/themes/text_styles.dart';
 import 'package:agapai/ui/core/themes/colors.dart';
 import 'package:agapai/ui/session/widgets/session_progress_card.dart';
 import 'package:go_router/go_router.dart';
+import 'package:agapai/ui/core/widgets/skeleton_loaders.dart';
 
 class ExploreTabScreen extends StatefulWidget {
   const ExploreTabScreen({super.key});
@@ -17,10 +18,16 @@ class _ExploreTabScreenState extends State<ExploreTabScreen> {
   @override
   void initState() {
     super.initState();
+    // Start loading data immediately when the screen is created
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final vm = context.read<ExploreTabViewModel>();
       vm.initializeExploreData();
     });
+  }
+
+  Future<void> _refreshData() async {
+    final vm = context.read<ExploreTabViewModel>();
+    await vm.initializeExploreData();
   }
 
   @override
@@ -30,43 +37,64 @@ class _ExploreTabScreenState extends State<ExploreTabScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: _buildAppBar(context),
-      body: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Search Bar
-            _buildSearchSection(context),
+      body: RefreshIndicator(
+        onRefresh: _refreshData,
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Search Bar
+              _buildSearchSection(context),
 
-            // Content Sections
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Recommended for You Section
-                  _buildSectionHeader(context, 'Recommended for You',
-                      onViewAll: () {}),
-                  const SizedBox(height: 12),
-                  _buildRecommendedSessions(context, vm),
-                  const SizedBox(height: 15),
+              // Content Sections
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Recommended for You Section
+                    _buildSectionHeader(context, 'Recommended for You',
+                        onViewAll: () {}),
+                    const SizedBox(height: 12),
+                    Semantics(
+                      label: vm.isInitializing || vm.sessionsLoading
+                          ? 'Loading recommended sessions'
+                          : 'Recommended sessions list',
+                      liveRegion: vm.isInitializing || vm.sessionsLoading,
+                      child: _buildRecommendedSessions(context, vm),
+                    ),
+                    const SizedBox(height: 15),
 
-                  // Trending Sessions Section
-                  _buildSectionHeader(context, 'Trending Sessions',
-                      onViewAll: () {}),
-                  const SizedBox(height: 12),
-                  _buildTrendingSessions(context, vm),
-                  const SizedBox(height: 15),
+                    // Trending Sessions Section
+                    _buildSectionHeader(context, 'Trending Sessions',
+                        onViewAll: () => context.push('/explore/trending')),
+                    const SizedBox(height: 12),
+                    Semantics(
+                      label: vm.isInitializing || vm.sessionsLoading
+                          ? 'Loading trending sessions'
+                          : 'Trending sessions list',
+                      liveRegion: vm.isInitializing || vm.sessionsLoading,
+                      child: _buildTrendingSessions(context, vm),
+                    ),
+                    const SizedBox(height: 15),
 
-                  // Browse Categories Section
-                  _buildSectionHeader(context, 'Browse Categories',
-                      onViewAll: () {}),
-                  const SizedBox(height: 12),
-                  _buildBrowseCategories(context, vm),
-                  const SizedBox(height: 40),
-                ],
+                    // Browse Categories Section
+                    _buildSectionHeader(context, 'Browse Categories',
+                        onViewAll: () {}),
+                    const SizedBox(height: 12),
+                    Semantics(
+                      label: vm.isInitializing || vm.categoriesLoading
+                          ? 'Loading categories'
+                          : 'Categories grid',
+                      liveRegion: vm.isInitializing || vm.categoriesLoading,
+                      child: _buildBrowseCategories(context, vm),
+                    ),
+                    const SizedBox(height: 40),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -199,6 +227,24 @@ class _ExploreTabScreenState extends State<ExploreTabScreen> {
 
   Widget _buildRecommendedSessions(
       BuildContext context, ExploreTabViewModel vm) {
+    if (vm.isInitializing || vm.sessionsLoading) {
+      return const SessionsListSkeleton(itemCount: 3);
+    }
+
+    if (vm.recommendedSessions.isEmpty) {
+      return SizedBox(
+        height: 120,
+        child: Center(
+          child: Text(
+            'No recommended sessions available',
+            style: AppTextStyles.bodyM(context).copyWith(
+              color: AppColors.gray,
+            ),
+          ),
+        ),
+      );
+    }
+
     return SizedBox(
       height: 120,
       child: ListView.separated(
@@ -235,6 +281,24 @@ class _ExploreTabScreenState extends State<ExploreTabScreen> {
   }
 
   Widget _buildTrendingSessions(BuildContext context, ExploreTabViewModel vm) {
+    if (vm.isInitializing || vm.sessionsLoading) {
+      return const SessionsListSkeleton(itemCount: 3);
+    }
+
+    if (vm.trendingSessions.isEmpty) {
+      return SizedBox(
+        height: 120,
+        child: Center(
+          child: Text(
+            'No trending sessions available',
+            style: AppTextStyles.bodyM(context).copyWith(
+              color: AppColors.gray,
+            ),
+          ),
+        ),
+      );
+    }
+
     return SizedBox(
       height: 120,
       child: ListView.separated(
@@ -267,18 +331,23 @@ class _ExploreTabScreenState extends State<ExploreTabScreen> {
   }
 
   Widget _buildBrowseCategories(BuildContext context, ExploreTabViewModel vm) {
-    if (vm.categoriesLoading) {
+    if (vm.isInitializing || vm.categoriesLoading) {
       return SizedBox(
-        height: 200,
-        child: const Center(child: CircularProgressIndicator()),
+        height: 300, // Fixed height to prevent overflow
+        child: CategoriesGridSkeleton(itemCount: 6),
       );
     }
 
     if (vm.categories.isEmpty) {
       return SizedBox(
         height: 200,
-        child: const Center(
-          child: Text('No categories available'),
+        child: Center(
+          child: Text(
+            'No categories available',
+            style: AppTextStyles.bodyM(context).copyWith(
+              color: AppColors.gray,
+            ),
+          ),
         ),
       );
     }

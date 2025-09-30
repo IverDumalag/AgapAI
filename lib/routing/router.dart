@@ -20,6 +20,7 @@ import 'package:agapai/ui/forgot_password/widgets/reset_password_success_screen.
 import 'package:agapai/ui/home/widgets/home_tab_screen.dart';
 import 'package:agapai/ui/session/widgets/sessions_tab_screen.dart';
 import 'package:agapai/ui/home/widgets/explore_tab_screen.dart';
+import 'package:agapai/ui/home/widgets/trending_sessions_page.dart';
 import 'package:agapai/ui/leaderboard/widgets/leaderboard_tab_screen.dart';
 import 'package:agapai/ui/profile/widgets/profile_tab_screen.dart';
 import 'package:agapai/ui/core/widgets/scaffold_with_nav.dart';
@@ -39,6 +40,7 @@ import 'package:agapai/ui/legal/widgets/privacy_policy_screen.dart';
 import 'package:agapai/ui/category/widgets/category_details_screen.dart';
 import 'package:agapai/ui/category/view_model/category_view_model.dart';
 import 'package:agapai/ui/notifications/widgets/notifications_screen.dart';
+import 'package:agapai/ui/profile/widgets/public_profile_screen.dart';
 
 // ViewModels
 import 'package:agapai/ui/landing_screen/view_model/landing_view_model.dart';
@@ -184,9 +186,14 @@ final goRouter = GoRouter(
     // Home with bottom tabs
     StatefulShellRoute.indexedStack(
       builder: (context, state, navigationShell) =>
-          ScaffoldWithNestedNavigation(
-        navigationShell: navigationShell,
-      ),
+          MultiProvider(
+            providers: [
+              ChangeNotifierProvider(create: (_) => ExploreTabViewModel()),
+            ],
+            child: ScaffoldWithNestedNavigation(
+              navigationShell: navigationShell,
+            ),
+          ),
       branches: [
         // Home
         StatefulShellBranch(
@@ -244,11 +251,17 @@ final goRouter = GoRouter(
             GoRoute(
               path: '/explore',
               pageBuilder: (context, state) => NoTransitionPage(
-                child: ChangeNotifierProvider(
-                  create: (_) => ExploreTabViewModel(),
-                  child: const ExploreTabScreen(),
-                ),
+                child: const ExploreTabScreen(),
               ),
+              routes: [
+                // Trending sessions page as a sub-route of explore
+                GoRoute(
+                  path: 'trending',
+                  pageBuilder: (context, state) => NoTransitionPage(
+                    child: const TrendingSessionsPage(),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -374,6 +387,14 @@ final goRouter = GoRouter(
             child: const NotificationsScreen(),
           );
         }
+      },
+    ),
+    // Creator public profile
+    GoRoute(
+      path: AppRoutes.creatorProfile,
+      builder: (context, state) {
+        final userId = state.pathParameters['userId'] ?? '';
+        return PublicProfileScreen(userId: userId);
       },
     ),
   ],

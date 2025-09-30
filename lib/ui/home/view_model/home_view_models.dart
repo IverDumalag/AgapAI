@@ -5,7 +5,6 @@ import 'package:agapai/data/services/session_history_services.dart';
 import 'package:agapai/data/services/session_history_score_services.dart';
 import 'package:agapai/domain/models/category_model.dart';
 import 'package:agapai/domain/models/sessions_model.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 class CategoryItem {
@@ -33,6 +32,7 @@ class RecentSessionItem {
   final double sessionRating;
   final String? description;
   final String uploader;
+  final String userId; // Add userId field
   final int listens;
   final bool isPublic;
 
@@ -45,6 +45,7 @@ class RecentSessionItem {
     required this.sessionRating,
     this.description,
     required this.uploader,
+    required this.userId, // Add userId parameter
     required this.listens,
     this.isPublic = false,
   });
@@ -337,6 +338,9 @@ class ExploreTabViewModel extends ChangeNotifier {
   final CategoriesService _categoriesService = CategoriesService();
   final SessionsService _sessionsService = SessionsService();
 
+  // Overall loading state for initial load
+  bool _isInitializing = false;
+
   // Categories data
   List<CategoryData> _categories = [];
   bool _categoriesLoading = false;
@@ -346,6 +350,8 @@ class ExploreTabViewModel extends ChangeNotifier {
   List<RecentSessionItem> _trendingSessions = [];
   bool _sessionsLoading = false;
 
+  // Getters
+  bool get isInitializing => _isInitializing;
   List<RecentSessionItem> get recommendedSessions => _recommendedSessions;
   List<RecentSessionItem> get trendingSessions => _trendingSessions;
   List<CategoryData> get categories => _categories;
@@ -393,10 +399,18 @@ class ExploreTabViewModel extends ChangeNotifier {
 
   // Initialize explore data
   Future<void> initializeExploreData() async {
-    await Future.wait([
-      loadCategories(),
-      loadPublicSessions(),
-    ]);
+    _isInitializing = true;
+    notifyListeners();
+
+    try {
+      await Future.wait([
+        loadCategories(),
+        loadPublicSessions(),
+      ]);
+    } finally {
+      _isInitializing = false;
+      notifyListeners();
+    }
   }
 
   // Load categories from database
@@ -502,6 +516,7 @@ class SessionUtils {
       sessionRating: sessionRating, // Now using actual scores!
       description: session.summaryText,
       uploader: uploader,
+      userId: session.userId, // Add actual userId from session
       listens: session.numOfListens,
       isPublic: session.isPublic,
     );

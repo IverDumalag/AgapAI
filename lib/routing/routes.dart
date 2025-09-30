@@ -45,6 +45,9 @@ class AppRoutes {
   // Legal
   static const String terms = '/legal/terms';
   static const String privacy = '/legal/privacy';
+
+  // Creator public profile
+  static const String creatorProfile = '/creator/:userId';
 }
 
 // Navigation keys

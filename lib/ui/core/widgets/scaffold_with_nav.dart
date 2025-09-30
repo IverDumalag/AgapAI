@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 import 'package:agapai/ui/core/themes/colors.dart';
+import 'package:agapai/ui/core/widgets/now_playing_bar.dart';
+import 'package:agapai/services/global_audio_provider.dart';
 
 class ScaffoldWithNestedNavigation extends StatelessWidget {
   final StatefulNavigationShell navigationShell;
@@ -13,80 +16,102 @@ class ScaffoldWithNestedNavigation extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: navigationShell,
-      floatingActionButton: navigationShell.currentIndex != 4
-          ? Column(
+    // Check if we're on the trending page to hide FABs
+    final currentLocation = GoRouterState.of(context).matchedLocation;
+    final isOnTrendingPage = currentLocation.contains('/explore/trending');
+
+    return Consumer<GlobalAudioProvider>(
+      builder: (context, audioProvider, child) {
+        return Scaffold(
+          body: navigationShell,
+          floatingActionButton: (navigationShell.currentIndex != 4 && !isOnTrendingPage)
+              ? Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // Plus button for session management
+                    FloatingActionButton(
+                      heroTag: "session_management",
+                      backgroundColor: AppColors.primary,
+                      onPressed: () {
+                        context.push('/session-management');
+                      },
+                      child: const Icon(Icons.add, color: Colors.white),
+                    ),
+                    const SizedBox(height: 16),
+                    // Scan button
+                    FloatingActionButton(
+                      heroTag: "scan",
+                      backgroundColor: AppColors.primary,
+                      onPressed: () {
+                        context.push('/scan');
+                      },
+                      child:
+                          const Icon(Icons.document_scanner, color: Colors.white),
+                    ),
+                  ],
+                )
+              : null,
+          floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
+          bottomNavigationBar: SafeArea(
+            top: false,
+            child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // Plus button for session management
-                FloatingActionButton(
-                  heroTag: "session_management",
-                  backgroundColor: AppColors.primary,
-                  onPressed: () {
-                    context.push('/session-management');
-                  },
-                  child: const Icon(Icons.add, color: Colors.white),
-                ),
-                const SizedBox(height: 16),
-                // Scan button
-                FloatingActionButton(
-                  heroTag: "scan",
-                  backgroundColor: AppColors.primary,
-                  onPressed: () {
-                    context.push('/scan');
-                  },
-                  child:
-                      const Icon(Icons.document_scanner, color: Colors.white),
-                ),
-              ],
-            )
-          : null,
-      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: Container(
-          decoration: BoxDecoration(
-            border: Border(
-              top:
-                  BorderSide(color: AppColors.gray.withOpacity(0.25), width: 1),
-            ),
-            color: Theme.of(context).bottomNavigationBarTheme.backgroundColor ??
-                Theme.of(context).colorScheme.surface,
-          ),
-          child: SizedBox(
-            height: _bottomNavBarHeight,
-            child: BottomNavigationBar(
-              type: BottomNavigationBarType.fixed,
-              currentIndex: navigationShell.currentIndex,
-              onTap: (index) => navigationShell.goBranch(index),
-              // Colors are provided by ThemeData.bottomNavigationBarTheme
-              items: const [
-                BottomNavigationBarItem(
-                  icon: Icon(Icons.home),
-                  label: 'Home',
-                ),
-                BottomNavigationBarItem(
-                  icon: Icon(Icons.schedule),
-                  label: 'Sessions',
-                ),
-                BottomNavigationBarItem(
-                  icon: Icon(Icons.explore),
-                  label: 'Explore',
-                ),
-                BottomNavigationBarItem(
-                  icon: Icon(Icons.leaderboard),
-                  label: 'Leader..',
-                ),
-                BottomNavigationBarItem(
-                  icon: Icon(Icons.person),
-                  label: 'Profile',
+                // Now Playing Bar - only show if there's a current session
+                if (audioProvider.hasCurrentSession)
+                  NowPlayingBar(
+                    sessionTitle: audioProvider.currentSessionTitle,
+                    sessionId: audioProvider.currentSessionId,
+                    isPlaying: audioProvider.isPlaying,
+                    onPlayPause: () => audioProvider.togglePlayback(),
+                  ),
+                // Bottom Navigation Bar
+                Container(
+                  decoration: BoxDecoration(
+                    border: Border(
+                      top:
+                          BorderSide(color: AppColors.gray.withOpacity(0.25), width: 1),
+                    ),
+                    color: Theme.of(context).bottomNavigationBarTheme.backgroundColor ??
+                        Theme.of(context).colorScheme.surface,
+                  ),
+                  child: SizedBox(
+                    height: _bottomNavBarHeight,
+                    child: BottomNavigationBar(
+                      type: BottomNavigationBarType.fixed,
+                      currentIndex: navigationShell.currentIndex,
+                      onTap: (index) => navigationShell.goBranch(index),
+                      // Colors are provided by ThemeData.bottomNavigationBarTheme
+                      items: const [
+                        BottomNavigationBarItem(
+                          icon: Icon(Icons.home),
+                          label: 'Home',
+                        ),
+                        BottomNavigationBarItem(
+                          icon: Icon(Icons.schedule),
+                          label: 'Sessions',
+                        ),
+                        BottomNavigationBarItem(
+                          icon: Icon(Icons.explore),
+                          label: 'Explore',
+                        ),
+                        BottomNavigationBarItem(
+                          icon: Icon(Icons.leaderboard),
+                          label: 'Leader..',
+                        ),
+                        BottomNavigationBarItem(
+                          icon: Icon(Icons.person),
+                          label: 'Profile',
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ],
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
