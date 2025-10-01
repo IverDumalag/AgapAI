@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:agapai/ui/core/themes/text_styles.dart';
 import 'package:agapai/ui/core/themes/colors.dart';
 import 'package:agapai/ui/session/view_model/session_view_model.dart';
-import 'package:agapai/domain/models/pending_deletion_model.dart';
+import 'package:agapai/domain/models/session_archive_model.dart';
 
 class BinScreen extends StatefulWidget {
   const BinScreen({Key? key}) : super(key: key);
@@ -16,10 +16,27 @@ class BinScreen extends StatefulWidget {
 class _BinScreenState extends State<BinScreen> {
   Set<int> _selectedItems = {};
   bool _isSelectionMode = false;
+  List<SessionArchiveModel> _archivedSessions = [];
+  bool _isLoading = true;
 
   @override
   void initState() {
     super.initState();
+    _loadArchivedSessions();
+  }
+
+  Future<void> _loadArchivedSessions() async {
+    setState(() {
+      _isLoading = true;
+    });
+
+    final vm = Provider.of<SessionsTabViewModel>(context, listen: false);
+    final archivedSessions = await vm.getArchivedSessions();
+
+    setState(() {
+      _archivedSessions = archivedSessions;
+      _isLoading = false;
+    });
   }
 
   @override
@@ -40,9 +57,9 @@ class _BinScreenState extends State<BinScreen> {
     });
   }
 
-  void _selectAll(List<PendingDeletionModel> items) {
+  void _selectAll(List<SessionArchiveModel> items) {
     setState(() {
-      _selectedItems = items.map((item) => item.sessionId).toSet();
+      _selectedItems = items.map((item) => item.originalSessionId).toSet();
       _isSelectionMode = true;
     });
   }
@@ -60,7 +77,7 @@ class _BinScreenState extends State<BinScreen> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Delete Items Immediately'),
+        title: const Text('Delete Items Permanently'),
         content: Text(
           'Are you sure you want to permanently delete ${_selectedItems.length} item(s)? This action cannot be undone.',
         ),
@@ -73,15 +90,16 @@ class _BinScreenState extends State<BinScreen> {
             onPressed: () async {
               Navigator.of(context).pop();
 
-              // Delete selected items immediately
+              // Delete selected archived sessions permanently
               int deletedCount = 0;
               for (final sessionId in _selectedItems) {
-                // Remove from pending and delete from database
-                await vm.permanentlyDeleteSingleSession(sessionId);
-                deletedCount++;
+                final success =
+                    await vm.permanentlyDeleteArchivedSession(sessionId);
+                if (success) deletedCount++;
               }
 
               _unselectAll();
+              await _loadArchivedSessions(); // Reload the list
 
               if (mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
@@ -93,7 +111,7 @@ class _BinScreenState extends State<BinScreen> {
               }
 
               // If no items left, go back
-              if (vm.pendingDeletions.isEmpty) {
+              if (_archivedSessions.isEmpty) {
                 Navigator.of(context).pop();
               }
             },
@@ -111,7 +129,7 @@ class _BinScreenState extends State<BinScreen> {
       builder: (context) => AlertDialog(
         title: const Text('Restore All Items'),
         content: Text(
-          'Are you sure you want to restore all ${vm.pendingDeletions.length} item(s)?',
+          'Are you sure you want to restore all ${_archivedSessions.length} item(s)?',
         ),
         actions: [
           TextButton(
@@ -122,19 +140,26 @@ class _BinScreenState extends State<BinScreen> {
             onPressed: () async {
               Navigator.of(context).pop();
 
-              final itemCount = vm.pendingDeletions.length;
-              await vm.restoreAllPendingSessions();
+              final itemCount = _archivedSessions.length;
+              final success = await vm.restoreAllArchivedSessions();
 
               if (mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    content: Text('$itemCount item(s) restored'),
-                    backgroundColor: Colors.green,
+                    content: Text(success
+                        ? '$itemCount item(s) restored'
+                        : 'Failed to restore some items'),
+                    backgroundColor: success ? Colors.green : Colors.red,
                   ),
                 );
 
-                // Go back since all items are restored
-                Navigator.of(context).pop();
+                if (success) {
+                  // Go back since all items are restored
+                  Navigator.of(context).pop();
+                } else {
+                  // Reload the list to show remaining items
+                  await _loadArchivedSessions();
+                }
               }
             },
             child: const Text('Restore All'),
@@ -148,8 +173,6 @@ class _BinScreenState extends State<BinScreen> {
   Widget build(BuildContext context) {
     return Consumer<SessionsTabViewModel>(
       builder: (context, vm, child) {
-        final pendingDeletions = vm.pendingDeletions;
-
         return Scaffold(
           appBar: AppBar(
             backgroundColor: Colors.white,
@@ -157,7 +180,7 @@ class _BinScreenState extends State<BinScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Deleted Sessions',
+                  'Archived Sessions',
                   style: AppTextStyles.titleL(context).copyWith(
                     color: AppColors.textDark,
                     fontWeight: FontWeight.w700,
@@ -173,7 +196,7 @@ class _BinScreenState extends State<BinScreen> {
               ],
             ),
             actions: [
-              if (pendingDeletions.isNotEmpty) ...[
+              if (_archivedSessions.isNotEmpty) ...[
                 if (_isSelectionMode) ...[
                   TextButton(
                     onPressed: _unselectAll,
@@ -182,11 +205,11 @@ class _BinScreenState extends State<BinScreen> {
                   IconButton(
                     onPressed: () => _deleteSelectedItems(vm),
                     icon: const Icon(Icons.delete_forever, color: Colors.red),
-                    tooltip: 'Delete selected items immediately',
+                    tooltip: 'Delete selected items permanently',
                   ),
                 ] else ...[
                   TextButton(
-                    onPressed: () => _selectAll(pendingDeletions),
+                    onPressed: () => _selectAll(_archivedSessions),
                     child: const Text('Select All'),
                   ),
                   PopupMenuButton<String>(
@@ -220,40 +243,43 @@ class _BinScreenState extends State<BinScreen> {
               ),
             ),
           ),
-          body: Column(
-            children: [
-              if (pendingDeletions.isNotEmpty)
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(16),
-                  margin: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: Colors.orange.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.orange.withOpacity(0.3)),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(Icons.info_outline, color: Colors.orange),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          '${pendingDeletions.length} session(s) in recycle bin - can be restored or permanently deleted',
-                          style: AppTextStyles.bodyS(context).copyWith(
-                            color: Colors.orange.shade700,
-                          ),
+          body: _isLoading
+              ? const Center(child: CircularProgressIndicator())
+              : Column(
+                  children: [
+                    if (_archivedSessions.isNotEmpty)
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(16),
+                        margin: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: Colors.orange.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(8),
+                          border:
+                              Border.all(color: Colors.orange.withOpacity(0.3)),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(Icons.info_outline, color: Colors.orange),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                '${_archivedSessions.length} archived session(s) - can be restored or permanently deleted',
+                                style: AppTextStyles.bodyS(context).copyWith(
+                                  color: Colors.orange.shade700,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ],
-                  ),
+                    Expanded(
+                      child: _archivedSessions.isEmpty
+                          ? _buildEmptyState()
+                          : _buildArchivedSessionsList(vm, _archivedSessions),
+                    ),
+                  ],
                 ),
-              Expanded(
-                child: pendingDeletions.isEmpty
-                    ? _buildEmptyState()
-                    : _buildPendingDeletionsList(vm, pendingDeletions),
-              ),
-            ],
-          ),
         );
       },
     );
@@ -265,13 +291,13 @@ class _BinScreenState extends State<BinScreen> {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(
-            Icons.delete_outline,
+            Icons.archive_outlined,
             size: 80,
             color: AppColors.gray.withOpacity(0.5),
           ),
           const SizedBox(height: 16),
           Text(
-            'No deleted sessions',
+            'No archived sessions',
             style: AppTextStyles.titleM(context).copyWith(
               color: AppColors.gray,
               fontWeight: FontWeight.w600,
@@ -279,7 +305,7 @@ class _BinScreenState extends State<BinScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            'Deleted sessions will appear here temporarily\nbefore being permanently removed.',
+            'Deleted sessions will appear here archived\nuntil permanently removed or restored.',
             style: AppTextStyles.bodyM(context).copyWith(
               color: AppColors.gray,
             ),
@@ -290,23 +316,23 @@ class _BinScreenState extends State<BinScreen> {
     );
   }
 
-  Widget _buildPendingDeletionsList(
-      SessionsTabViewModel vm, List<PendingDeletionModel> pendingDeletions) {
+  Widget _buildArchivedSessionsList(
+      SessionsTabViewModel vm, List<SessionArchiveModel> archivedSessions) {
     return ListView.separated(
       padding: const EdgeInsets.all(16),
-      itemCount: pendingDeletions.length,
+      itemCount: archivedSessions.length,
       separatorBuilder: (context, index) => const SizedBox(height: 12),
       itemBuilder: (context, index) {
-        final deletion = pendingDeletions[index];
-        final isSelected = _selectedItems.contains(deletion.sessionId);
+        final archive = archivedSessions[index];
+        final isSelected = _selectedItems.contains(archive.originalSessionId);
 
         return GestureDetector(
           onLongPress: () {
             HapticFeedback.mediumImpact();
-            _toggleSelection(deletion.sessionId);
+            _toggleSelection(archive.originalSessionId);
           },
           onTap: _isSelectionMode
-              ? () => _toggleSelection(deletion.sessionId)
+              ? () => _toggleSelection(archive.originalSessionId)
               : null,
           child: Container(
             padding: const EdgeInsets.all(16),
@@ -346,7 +372,7 @@ class _BinScreenState extends State<BinScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        deletion.sessionName,
+                        archive.sessionName,
                         style: AppTextStyles.titleS(context).copyWith(
                           color: AppColors.textDark,
                           fontWeight: FontWeight.w600,
@@ -356,13 +382,13 @@ class _BinScreenState extends State<BinScreen> {
                       Row(
                         children: [
                           Icon(
-                            Icons.delete_outline,
+                            Icons.archive_outlined,
                             size: 16,
                             color: AppColors.gray,
                           ),
                           const SizedBox(width: 6),
                           Text(
-                            'Marked for deletion',
+                            'Archived ${_formatArchiveDate(archive.archivedAt)}',
                             style: AppTextStyles.bodyS(context).copyWith(
                               color: AppColors.gray,
                             ),
@@ -376,14 +402,26 @@ class _BinScreenState extends State<BinScreen> {
                   const SizedBox(width: 12),
                   TextButton(
                     onPressed: () async {
-                      await vm.restoreSession(deletion.sessionId);
+                      final success = await vm
+                          .restoreArchivedSession(archive.originalSessionId);
                       if (mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
-                            content: Text('${deletion.sessionName} restored'),
-                            backgroundColor: Colors.green,
+                            content: Text(success
+                                ? '${archive.sessionName} restored'
+                                : 'Failed to restore ${archive.sessionName}'),
+                            backgroundColor:
+                                success ? Colors.green : Colors.red,
                           ),
                         );
+
+                        if (success) {
+                          await _loadArchivedSessions(); // Refresh the list
+                          if (_archivedSessions.isEmpty) {
+                            Navigator.of(context)
+                                .pop(); // Go back if no more items
+                          }
+                        }
                       }
                     },
                     child: const Text('Restore'),
@@ -395,5 +433,20 @@ class _BinScreenState extends State<BinScreen> {
         );
       },
     );
+  }
+
+  String _formatArchiveDate(DateTime archivedAt) {
+    final now = DateTime.now();
+    final difference = now.difference(archivedAt);
+
+    if (difference.inDays > 0) {
+      return '${difference.inDays} day${difference.inDays == 1 ? '' : 's'} ago';
+    } else if (difference.inHours > 0) {
+      return '${difference.inHours} hour${difference.inHours == 1 ? '' : 's'} ago';
+    } else if (difference.inMinutes > 0) {
+      return '${difference.inMinutes} minute${difference.inMinutes == 1 ? '' : 's'} ago';
+    } else {
+      return 'Just now';
+    }
   }
 }

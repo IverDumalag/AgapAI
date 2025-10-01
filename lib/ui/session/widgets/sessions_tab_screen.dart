@@ -381,9 +381,9 @@ class _SessionsTabScreenState extends State<SessionsTabScreen> {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
                     content: Text(
-                        'Session marked for deletion - you can undo this action'),
+                        'Session archived! You can view or permanently delete it by clicking the bin icon in the top right.'),
                     backgroundColor: Colors.orange,
-                    duration: Duration(seconds: 4),
+                    duration: Duration(seconds: 5),
                   ),
                 );
               }
@@ -397,7 +397,7 @@ class _SessionsTabScreenState extends State<SessionsTabScreen> {
   }
 
   Widget _buildBinButton(BuildContext context, SessionsTabViewModel vm) {
-    final pendingCount = vm.pendingDeletionCount;
+    final archivedCount = vm.archivedSessionsCount;
 
     return Stack(
       children: [
@@ -409,7 +409,7 @@ class _SessionsTabScreenState extends State<SessionsTabScreen> {
             size: 24,
           ),
         ),
-        if (pendingCount > 0)
+        if (archivedCount > 0)
           Positioned(
             right: 4,
             top: 4,
@@ -430,7 +430,7 @@ class _SessionsTabScreenState extends State<SessionsTabScreen> {
               ),
               child: Center(
                 child: Text(
-                  pendingCount > 99 ? '99+' : pendingCount.toString(),
+                  archivedCount > 99 ? '99+' : archivedCount.toString(),
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 11,

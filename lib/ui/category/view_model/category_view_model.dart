@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:agapai/ui/home/view_model/home_view_models.dart';
 import 'package:agapai/data/services/sessions_services.dart';
 import 'package:agapai/data/services/categories_services.dart';
-import 'package:agapai/domain/models/sessions_model.dart'; // Required for SessionUtils.convertToRecentSessionItem
 import 'package:agapai/domain/models/category_model.dart';
 
 class CategoryViewModel extends ChangeNotifier {
@@ -93,21 +92,26 @@ class CategoryViewModel extends ChangeNotifier {
           print(
               'CategoryViewModel: Converting session: ${session.sessionName}');
 
-          // Create a simplified conversion that doesn't depend on session history
-          final recentItem = RecentSessionItem(
-            id: session.sessionId.toString(),
-            subject: categoryName, // Use the category name we already have
-            title: session.sessionName,
-            dateCreated: session.dateCreated,
-            sessionLength: 600, // Default 10 minutes for now
-            sessionRating: 0.8, // Default rating for now
-            description: session.summaryText,
-            uploader: session.isPublic ? 'Community' : 'You',
-            listens: session.numOfListens,
+          // Use the existing SessionUtils.convertToRecentSessionItem method for consistency
+          final recentItem = await SessionUtils.convertToRecentSessionItem(
+            session,
             isPublic: session.isPublic,
-            userId: session.userId, // Added required userId argument
           );
-          _allSessions.add(recentItem);
+          // Update the subject to match the category name
+          final updatedItem = RecentSessionItem(
+            id: recentItem.id,
+            subject: categoryName, // Use the category name we already have
+            title: recentItem.title,
+            dateCreated: recentItem.dateCreated,
+            sessionLength: recentItem.sessionLength,
+            sessionRating: recentItem.sessionRating,
+            description: recentItem.description,
+            uploader: recentItem.uploader,
+            listens: recentItem.listens,
+            isPublic: recentItem.isPublic,
+            userId: recentItem.userId,
+          );
+          _allSessions.add(updatedItem);
           print(
               'CategoryViewModel: Successfully converted session: ${session.sessionName}');
         } catch (e) {

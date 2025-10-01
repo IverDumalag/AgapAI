@@ -61,7 +61,7 @@ class _SelectedSessionBodyState extends State<_SelectedSessionBody>
       );
       return;
     }
-    
+
     Navigator.of(context).push(
       PageRouteBuilder(
         opaque: false,
@@ -91,13 +91,18 @@ class _SelectedSessionBodyState extends State<_SelectedSessionBody>
                                       fit: BoxFit.contain,
                                     );
                                   },
-                                  loadingBuilder: (context, child, loadingProgress) {
+                                  loadingBuilder:
+                                      (context, child, loadingProgress) {
                                     if (loadingProgress == null) return child;
                                     return Center(
                                       child: CircularProgressIndicator(
-                                        value: loadingProgress.expectedTotalBytes != null
-                                            ? loadingProgress.cumulativeBytesLoaded /
-                                                loadingProgress.expectedTotalBytes!
+                                        value: loadingProgress
+                                                    .expectedTotalBytes !=
+                                                null
+                                            ? loadingProgress
+                                                    .cumulativeBytesLoaded /
+                                                loadingProgress
+                                                    .expectedTotalBytes!
                                             : null,
                                         color: Colors.white,
                                       ),
@@ -222,7 +227,8 @@ class _SelectedSessionBodyState extends State<_SelectedSessionBody>
                                       vm.sessionImageUrl,
                                     ),
                                     child: Hero(
-                                      tag: 'session_image_${vm.sessionImageUrl ?? 'placeholder'}',
+                                      tag:
+                                          'session_image_${vm.sessionImageUrl ?? 'placeholder'}',
                                       child: Container(
                                         width: 70,
                                         height: 70,
@@ -243,28 +249,36 @@ class _SelectedSessionBodyState extends State<_SelectedSessionBody>
                                               offset: const Offset(0, 2),
                                             ),
                                           ],
-                                          image: vm.sessionImageUrl != null && vm.sessionImageUrl!.isNotEmpty
+                                          image: vm.sessionImageUrl != null &&
+                                                  vm.sessionImageUrl!.isNotEmpty
                                               ? DecorationImage(
-                                                  image: vm.sessionImageUrl!.startsWith('http')
-                                                      ? NetworkImage(vm.sessionImageUrl!) as ImageProvider
-                                                      : AssetImage(vm.sessionImageUrl!),
+                                                  image: vm.sessionImageUrl!
+                                                          .startsWith('http')
+                                                      ? NetworkImage(vm
+                                                              .sessionImageUrl!)
+                                                          as ImageProvider
+                                                      : AssetImage(
+                                                          vm.sessionImageUrl!),
                                                   fit: BoxFit.cover,
                                                   onError: (error, stackTrace) {
                                                     // If network image fails, fallback will be handled by error widget
                                                   },
                                                 )
                                               : DecorationImage(
-                                                  image: AssetImage('assets/images/image_sample.png'),
+                                                  image: AssetImage(
+                                                      'assets/images/image_sample.png'),
                                                   fit: BoxFit.cover,
                                                 ),
                                         ),
-                                        child: vm.sessionImageUrl == null || vm.sessionImageUrl!.isEmpty
+                                        child: vm.sessionImageUrl == null ||
+                                                vm.sessionImageUrl!.isEmpty
                                             ? Material(
                                                 color: Colors.transparent,
                                                 child: InkWell(
                                                   borderRadius:
                                                       BorderRadius.circular(12),
-                                                  onTap: () => _showFullScreenImage(
+                                                  onTap: () =>
+                                                      _showFullScreenImage(
                                                     context,
                                                     'assets/images/image_sample.png',
                                                   ),
@@ -282,29 +296,34 @@ class _SelectedSessionBodyState extends State<_SelectedSessionBody>
                                                 child: InkWell(
                                                   borderRadius:
                                                       BorderRadius.circular(12),
-                                                  onTap: () => _showFullScreenImage(
+                                                  onTap: () =>
+                                                      _showFullScreenImage(
                                                     context,
                                                     vm.sessionImageUrl,
                                                   ),
                                                   child: Align(
-                                                    alignment: Alignment.bottomRight,
+                                                    alignment:
+                                                        Alignment.bottomRight,
                                                     child: Container(
-                                                margin: const EdgeInsets.all(4),
-                                                padding:
-                                                    const EdgeInsets.all(4),
-                                                decoration: BoxDecoration(
-                                                  color: Colors.black54,
-                                                  shape: BoxShape.circle,
-                                                ),
-                                                child: const Icon(
-                                                  Icons.fullscreen,
-                                                  color: Colors.white,
-                                                  size: 12,
+                                                      margin:
+                                                          const EdgeInsets.all(
+                                                              4),
+                                                      padding:
+                                                          const EdgeInsets.all(
+                                                              4),
+                                                      decoration: BoxDecoration(
+                                                        color: Colors.black54,
+                                                        shape: BoxShape.circle,
+                                                      ),
+                                                      child: const Icon(
+                                                        Icons.fullscreen,
+                                                        color: Colors.white,
+                                                        size: 12,
+                                                      ),
+                                                    ),
+                                                  ),
                                                 ),
                                               ),
-                                            ),
-                                          ),
-                                        ),
                                       ),
                                     ),
                                   ),
@@ -558,20 +577,27 @@ class _SelectedSessionBodyState extends State<_SelectedSessionBody>
                                 height: 52,
                                 width: double.infinity,
                                 child: ElevatedButton(
-                                  onPressed: vm.latestScores != null ? () {
-                                    Navigator.of(context).push(
-                                      MaterialPageRoute(
-                                        builder: (context) => SessionAssessmentResultScreen(
-                                          sessionScore: vm.latestScores!,
-                                          sessionTitle: vm.title,
-                                          sessionContent: vm.content,
-                                        ),
-                                      ),
-                                    );
-                                  } : null, // Disable button if no scores available
+                                  onPressed: vm.latestScores != null
+                                      ? () {
+                                          Navigator.of(context).push(
+                                            MaterialPageRoute(
+                                              builder: (context) =>
+                                                  SessionAssessmentResultScreen(
+                                                sessionScore: vm.latestScores!,
+                                                sessionTitle: vm.title,
+                                                sessionContent: vm.content,
+                                                sessionId: vm
+                                                    .sessionId, // Pass the sessionId
+                                                isOwner: vm
+                                                    .isOwner, // Pass the ownership status
+                                              ),
+                                            ),
+                                          );
+                                        }
+                                      : null, // Disable button if no scores available
                                   style: ElevatedButton.styleFrom(
-                                    backgroundColor: vm.latestScores != null 
-                                        ? AppColors.primary 
+                                    backgroundColor: vm.latestScores != null
+                                        ? AppColors.primary
                                         : AppColors.gray.withOpacity(0.5),
                                     foregroundColor: Colors.white,
                                     elevation: vm.latestScores != null ? 2 : 0,
@@ -585,15 +611,14 @@ class _SelectedSessionBodyState extends State<_SelectedSessionBody>
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
                                       Icon(
-                                        vm.latestScores != null 
-                                            ? Icons.insights 
-                                            : Icons.info_outline, 
-                                        size: 20
-                                      ),
+                                          vm.latestScores != null
+                                              ? Icons.insights
+                                              : Icons.info_outline,
+                                          size: 20),
                                       const SizedBox(width: 8),
                                       Text(
-                                        vm.latestScores != null 
-                                            ? 'View Result' 
+                                        vm.latestScores != null
+                                            ? 'View Result'
                                             : 'No Results',
                                         style: TextStyle(
                                           fontSize: 16,
