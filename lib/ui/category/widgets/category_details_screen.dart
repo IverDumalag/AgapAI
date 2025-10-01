@@ -390,6 +390,8 @@ class CategoryDetailsScreen extends StatelessWidget {
             },
             onTap: () => context.push('/session/${session.id}'),
             uploader: session.uploader,
+            isPublic: session.isPublic,
+            showPublicBadge: true,
             showMenu: false,
           ),
         );

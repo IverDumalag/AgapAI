@@ -5,6 +5,18 @@
 -- Run these in your Supabase SQL editor to create the RPC functions
 -- ================================================================================================
 
+-- Function to get latest archived sessions (deduplicated by original_session_id)
+CREATE OR REPLACE FUNCTION get_latest_archived_sessions(p_user_id UUID)
+RETURNS SETOF session_archive_flat AS $$
+BEGIN
+  RETURN QUERY
+  SELECT DISTINCT ON (original_session_id) *
+  FROM session_archive_flat
+  WHERE session_user_id = p_user_id
+  ORDER BY original_session_id, archived_at DESC;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
 -- Function to get accuracy trend data
 CREATE OR REPLACE FUNCTION get_accuracy_trend(p_limit INTEGER DEFAULT 10)
 RETURNS TABLE (
@@ -101,6 +113,7 @@ $$ LANGUAGE plpgsql SECURITY DEFINER;
 -- ================================================================================================
 
 -- Grant execute permissions to authenticated users
+GRANT EXECUTE ON FUNCTION get_latest_archived_sessions(UUID) TO authenticated;
 GRANT EXECUTE ON FUNCTION get_accuracy_trend(INTEGER) TO authenticated;
 GRANT EXECUTE ON FUNCTION get_most_active_category() TO authenticated;
 GRANT EXECUTE ON FUNCTION get_best_accuracy_subject() TO authenticated;

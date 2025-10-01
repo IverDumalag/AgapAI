@@ -1,10 +1,5 @@
 name: agapai
-description: "A new Flutter pr  google_mlkit_text_recognition: ^0.15.0
-  flutter_tts: ^4.0.2
-  just_audio: ^0.9.43
-  permission_handler: ^12.0.1
-  audio_waveforms: ^1.1.1
-  record: ^6.1.0"
+description: "A new Flutter project for AgapAI"
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev

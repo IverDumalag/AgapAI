@@ -5,11 +5,13 @@ import 'package:agapai/data/services/sessions_services.dart';
 import 'package:agapai/data/services/pending_deletion_service.dart';
 import 'package:agapai/data/services/session_history_services.dart';
 import 'package:agapai/data/services/session_history_score_services.dart';
+import 'package:agapai/data/services/session_archive_service.dart';
 
 import 'package:agapai/domain/models/sessions_history_scores_model.dart';
 
 import 'package:agapai/domain/models/category_model.dart';
 import 'package:agapai/domain/models/pending_deletion_model.dart';
+import 'package:agapai/domain/models/session_archive_model.dart';
 
 enum SessionSortOption {
   recent,
@@ -46,6 +48,7 @@ class SessionsTabViewModel extends ChangeNotifier {
   final SessionsService _sessionsService = SessionsService();
   final PendingDeletionService _pendingDeletionService =
       PendingDeletionService();
+  final SessionArchiveService _archiveService = SessionArchiveService();
 
   final SessionHistoryService _historyService = SessionHistoryService();
 
@@ -60,6 +63,7 @@ class SessionsTabViewModel extends ChangeNotifier {
   bool _sessionsLoading = false;
   final Map<int, String> _categoryCache = {};
   List<PendingDeletionModel> _pendingDeletions = [];
+  int _archivedSessionsCount = 0;
 
   // Filters
   String _query = '';
@@ -77,6 +81,7 @@ class SessionsTabViewModel extends ChangeNotifier {
   bool get sessionsLoading => _sessionsLoading;
   List<PendingDeletionModel> get pendingDeletions => _pendingDeletions;
   int get pendingDeletionCount => _pendingDeletions.length;
+  int get archivedSessionsCount => _archivedSessionsCount;
   bool get hasPendingDeletions => _pendingDeletions.isNotEmpty;
   List<String> get categoryNames =>
       ['All'] + _categories.map((c) => c.categoryName).toList();
@@ -178,8 +183,9 @@ class SessionsTabViewModel extends ChangeNotifier {
     } finally {
       _sessionsLoading = false;
 
-      // Also load pending deletions when loading sessions
+      // Also load pending deletions and archived sessions count when loading sessions
       await _loadPendingDeletions();
+      await _loadArchivedSessionsCount();
       notifyListeners();
     }
   }
@@ -320,22 +326,28 @@ class SessionsTabViewModel extends ChangeNotifier {
     }
   }
 
-  /// Delete a session (marks for pending deletion)
+  /// Delete a session (archive it instead of marking for pending deletion)
   Future<bool> deleteSession(int sessionId) async {
     try {
-      final success = await _sessionsService.deleteSession(sessionId);
+      print('SessionsTabViewModel: Archiving session $sessionId');
+      final success = await _archiveService.archiveSession(sessionId,
+          reason: 'user_delete');
       if (success) {
         // Remove from current sessions
         _sessions
             .removeWhere((session) => session.item.id == sessionId.toString());
 
-        // Reload pending deletions to update UI
+        // Reload pending deletions and archived sessions count to update UI
         await _loadPendingDeletions();
+        await _loadArchivedSessionsCount();
         notifyListeners();
+        print('SessionsTabViewModel: Successfully archived session $sessionId');
+      } else {
+        print('SessionsTabViewModel: Failed to archive session $sessionId');
       }
       return success;
     } catch (e) {
-      print('Error deleting session: $e');
+      print('Error archiving session: $e');
       return false;
     }
   }
@@ -416,6 +428,16 @@ class SessionsTabViewModel extends ChangeNotifier {
     }
   }
 
+  /// Load archived sessions count
+  Future<void> _loadArchivedSessionsCount() async {
+    try {
+      _archivedSessionsCount = await _archiveService.getArchivedSessionsCount();
+    } catch (e) {
+      print('Error loading archived sessions count: $e');
+      _archivedSessionsCount = 0;
+    }
+  }
+
   /// Permanently delete a single session immediately (remove from pending and delete from database)
   Future<bool> permanentlyDeleteSingleSession(int sessionId) async {
     try {
@@ -436,6 +458,96 @@ class SessionsTabViewModel extends ChangeNotifier {
     } catch (e) {
       print('Error permanently deleting session $sessionId: $e');
       return false;
+    }
+  }
+
+  // New methods for archived sessions management
+
+  /// Get archived sessions (these appear in the bin now)
+  Future<List<SessionArchiveModel>> getArchivedSessions() async {
+    try {
+      return await _archiveService.getArchivedSessions();
+    } catch (e) {
+      print('Error getting archived sessions: $e');
+      return [];
+    }
+  }
+
+  /// Restore an archived session back to live sessions
+  Future<bool> restoreArchivedSession(int originalSessionId) async {
+    try {
+      final success = await _archiveService
+          .restoreArchivedSession(originalSessionId, consumeArchive: true);
+      if (success) {
+        // Reload sessions and pending deletions
+        await loadSessions();
+        await _loadPendingDeletions();
+        await _loadArchivedSessionsCount();
+        notifyListeners();
+      }
+      return success;
+    } catch (e) {
+      print('Error restoring archived session $originalSessionId: $e');
+      return false;
+    }
+  }
+
+  /// Permanently delete an archived session (cannot be undone)
+  Future<bool> permanentlyDeleteArchivedSession(int originalSessionId) async {
+    try {
+      final success = await _archiveService
+          .permanentlyDeleteArchivedSession(originalSessionId);
+      if (success) {
+        // Update pending deletions to refresh the UI
+        await _loadPendingDeletions();
+        await _loadArchivedSessionsCount();
+        notifyListeners();
+      }
+      return success;
+    } catch (e) {
+      print(
+          'Error permanently deleting archived session $originalSessionId: $e');
+      return false;
+    }
+  }
+
+  /// Restore all archived sessions
+  Future<bool> restoreAllArchivedSessions() async {
+    try {
+      final archivedSessions = await getArchivedSessions();
+      final uniqueSessionIds =
+          archivedSessions.map((s) => s.originalSessionId).toSet().toList();
+
+      bool allSuccess = true;
+      for (final sessionId in uniqueSessionIds) {
+        final success = await _archiveService.restoreArchivedSession(sessionId,
+            consumeArchive: true);
+        if (!success) {
+          allSuccess = false;
+        }
+      }
+
+      if (allSuccess) {
+        await loadSessions();
+        await _loadPendingDeletions();
+        await _loadArchivedSessionsCount();
+        notifyListeners();
+      }
+
+      return allSuccess;
+    } catch (e) {
+      print('Error restoring all archived sessions: $e');
+      return false;
+    }
+  }
+
+  /// Get count of archived sessions
+  Future<int> getArchivedSessionsCount() async {
+    try {
+      return await _archiveService.getArchivedSessionsCount();
+    } catch (e) {
+      print('Error getting archived sessions count: $e');
+      return 0;
     }
   }
 
