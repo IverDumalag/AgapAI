@@ -31,12 +31,24 @@ class _BinScreenState extends State<BinScreen> {
     });
 
     final vm = Provider.of<SessionsTabViewModel>(context, listen: false);
+
+    // Refresh the archived sessions count to ensure consistency
+    await vm.refreshArchivedSessionsCount();
+
+    // Get archived sessions
     final archivedSessions = await vm.getArchivedSessions();
 
     setState(() {
       _archivedSessions = archivedSessions;
       _isLoading = false;
     });
+
+    // Log results for debugging
+    print('BinScreen: Loaded ${archivedSessions.length} archived sessions');
+    if (archivedSessions.isEmpty) {
+      print(
+          'BinScreen: No archived sessions found - check authentication state and database');
+    }
   }
 
   @override

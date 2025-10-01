@@ -428,12 +428,37 @@ class SessionsTabViewModel extends ChangeNotifier {
     }
   }
 
-  /// Load archived sessions count
+  /// Load archived sessions count with retry logic for authentication state
   Future<void> _loadArchivedSessionsCount() async {
     try {
-      _archivedSessionsCount = await _archiveService.getArchivedSessionsCount();
+      // Wait a bit longer for auth state to be established on first load
+      const maxRetries = 3;
+      const retryDelay = Duration(milliseconds: 500);
+
+      for (int attempt = 1; attempt <= maxRetries; attempt++) {
+        try {
+          _archivedSessionsCount =
+              await _archiveService.getArchivedSessionsCount();
+          print(
+              'SessionsTabViewModel: Successfully loaded archived sessions count: $_archivedSessionsCount (attempt $attempt)');
+          return; // Success, exit retry loop
+        } catch (e) {
+          print(
+              'SessionsTabViewModel: Attempt $attempt failed to load archived sessions count: $e');
+          if (attempt < maxRetries) {
+            print(
+                'SessionsTabViewModel: Retrying in ${retryDelay.inMilliseconds}ms...');
+            await Future.delayed(retryDelay);
+          }
+        }
+      }
+
+      // All retries failed
+      print(
+          'SessionsTabViewModel: All retries failed, setting archived sessions count to 0');
+      _archivedSessionsCount = 0;
     } catch (e) {
-      print('Error loading archived sessions count: $e');
+      print('SessionsTabViewModel: Error loading archived sessions count: $e');
       _archivedSessionsCount = 0;
     }
   }
@@ -463,14 +488,31 @@ class SessionsTabViewModel extends ChangeNotifier {
 
   // New methods for archived sessions management
 
-  /// Get archived sessions (these appear in the bin now)
+  /// Get archived sessions (these appear in the bin now) with retry logic
   Future<List<SessionArchiveModel>> getArchivedSessions() async {
-    try {
-      return await _archiveService.getArchivedSessions();
-    } catch (e) {
-      print('Error getting archived sessions: $e');
-      return [];
+    const maxRetries = 3;
+    const retryDelay = Duration(milliseconds: 500);
+
+    for (int attempt = 1; attempt <= maxRetries; attempt++) {
+      try {
+        final result = await _archiveService.getArchivedSessions();
+        print(
+            'SessionsTabViewModel: Successfully loaded ${result.length} archived sessions (attempt $attempt)');
+        return result;
+      } catch (e) {
+        print(
+            'SessionsTabViewModel: Attempt $attempt failed to load archived sessions: $e');
+        if (attempt < maxRetries) {
+          print(
+              'SessionsTabViewModel: Retrying in ${retryDelay.inMilliseconds}ms...');
+          await Future.delayed(retryDelay);
+        }
+      }
     }
+
+    // All retries failed
+    print('SessionsTabViewModel: All retries failed, returning empty list');
+    return [];
   }
 
   /// Restore an archived session back to live sessions
@@ -549,6 +591,12 @@ class SessionsTabViewModel extends ChangeNotifier {
       print('Error getting archived sessions count: $e');
       return 0;
     }
+  }
+
+  /// Refresh archived sessions count and notify listeners
+  Future<void> refreshArchivedSessionsCount() async {
+    await _loadArchivedSessionsCount();
+    notifyListeners();
   }
 
   @override
