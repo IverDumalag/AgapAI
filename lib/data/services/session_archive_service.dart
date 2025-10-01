@@ -4,6 +4,28 @@ import 'package:agapai/domain/models/session_archive_model.dart';
 class SessionArchiveService {
   final SupabaseClient _client = Supabase.instance.client;
 
+  /// Check if user is properly authenticated
+  Future<bool> _ensureAuthenticated() async {
+    final user = _client.auth.currentUser;
+    if (user == null) {
+      print('SessionArchiveService: No authenticated user found');
+      return false;
+    }
+
+    // Additional check: try to access user profile to ensure session is valid
+    try {
+      await _client
+          .from('profiles')
+          .select('user_id')
+          .eq('user_id', user.id)
+          .limit(1);
+      return true;
+    } catch (e) {
+      print('SessionArchiveService: Authentication validation failed: $e');
+      return false;
+    }
+  }
+
   /// Archive a session (moves it from live tables to archive)
   /// This is the first step when "deleting" a session
   Future<bool> archiveSession(int sessionId,
@@ -39,10 +61,14 @@ class SessionArchiveService {
   /// Get all archived sessions for the current user (deduplicated by original_session_id)
   Future<List<SessionArchiveModel>> getArchivedSessions() async {
     try {
-      final user = _client.auth.currentUser;
-      if (user == null) {
-        throw Exception('No authenticated user found');
+      // Ensure proper authentication before proceeding
+      if (!await _ensureAuthenticated()) {
+        print('SessionArchiveService: Authentication check failed');
+        return [];
       }
+
+      final user =
+          _client.auth.currentUser!; // Safe to use ! here after auth check
 
       print(
           'SessionArchiveService: Fetching archived sessions for user ${user.id}');
@@ -53,18 +79,25 @@ class SessionArchiveService {
         'p_user_id': user.id,
       });
 
+      print(
+          'SessionArchiveService: RPC response received, processing ${response.length} records');
+
       final archivedSessions = response
           .map<SessionArchiveModel>(
               (json) => SessionArchiveModel.fromJson(json))
           .toList();
 
       print(
-          'SessionArchiveService: Found ${archivedSessions.length} archived sessions');
+          'SessionArchiveService: Successfully processed ${archivedSessions.length} archived sessions');
       return archivedSessions;
     } on PostgrestException catch (e) {
       print(
-          'SessionArchiveService: Error fetching archived sessions: ${e.message}');
-      // Fallback to the old method if the RPC doesn't exist
+          'SessionArchiveService: PostgrestException fetching archived sessions: ${e.message}');
+      print('SessionArchiveService: Error details: ${e.details}');
+      print('SessionArchiveService: Error hint: ${e.hint}');
+      print('SessionArchiveService: Attempting fallback method...');
+
+      // Fallback to the old method if the RPC doesn't exist or fails
       return await _getArchivedSessionsFallback();
     } catch (e) {
       print(
@@ -76,16 +109,26 @@ class SessionArchiveService {
   /// Fallback method to get archived sessions (manual deduplication)
   Future<List<SessionArchiveModel>> _getArchivedSessionsFallback() async {
     try {
-      final user = _client.auth.currentUser;
-      if (user == null) {
-        throw Exception('No authenticated user found');
+      // Ensure proper authentication before proceeding
+      if (!await _ensureAuthenticated()) {
+        print(
+            'SessionArchiveService: Authentication check failed in fallback method');
+        return [];
       }
+
+      final user =
+          _client.auth.currentUser!; // Safe to use ! here after auth check
+
+      print('SessionArchiveService: Using fallback method for user ${user.id}');
 
       final response = await _client
           .from('session_archive_flat')
           .select('*')
           .eq('session_user_id', user.id)
           .order('archived_at', ascending: false);
+
+      print(
+          'SessionArchiveService: Fallback query returned ${response.length} total records');
 
       final allArchives = response
           .map<SessionArchiveModel>(
@@ -102,7 +145,10 @@ class SessionArchiveService {
         }
       }
 
-      return uniqueArchives.values.toList();
+      final deduplicatedList = uniqueArchives.values.toList();
+      print(
+          'SessionArchiveService: Fallback method returning ${deduplicatedList.length} unique archived sessions');
+      return deduplicatedList;
     } catch (e) {
       print('SessionArchiveService: Error in fallback method: $e');
       return [];
@@ -222,17 +268,47 @@ class SessionArchiveService {
   /// Get count of archived sessions for the current user
   Future<int> getArchivedSessionsCount() async {
     try {
-      final user = _client.auth.currentUser;
-      if (user == null) {
+      // Ensure proper authentication before proceeding
+      if (!await _ensureAuthenticated()) {
+        print('SessionArchiveService: Authentication check failed for count');
         return 0;
       }
 
-      final response = await _client
-          .from('session_archive_flat')
-          .select('original_session_id')
-          .eq('session_user_id', user.id);
+      final user =
+          _client.auth.currentUser!; // Safe to use ! here after auth check
 
-      return response.length;
+      print(
+          'SessionArchiveService: Getting archived sessions count for user ${user.id}');
+
+      // Use the same RPC function to get deduplicated count
+      try {
+        final response =
+            await _client.rpc('get_latest_archived_sessions', params: {
+          'p_user_id': user.id,
+        });
+
+        final count = response.length;
+        print(
+            'SessionArchiveService: Found $count unique archived sessions (deduplicated)');
+        return count;
+      } on PostgrestException catch (e) {
+        print(
+            'SessionArchiveService: RPC failed, using fallback count method: ${e.message}');
+        // Fallback to manual deduplication
+        final response = await _client
+            .from('session_archive_flat')
+            .select('original_session_id')
+            .eq('session_user_id', user.id);
+
+        // Deduplicate by original_session_id
+        final uniqueSessionIds =
+            response.map((row) => row['original_session_id'] as int).toSet();
+
+        final count = uniqueSessionIds.length;
+        print(
+            'SessionArchiveService: Fallback count: $count unique archived sessions');
+        return count;
+      }
     } catch (e) {
       print('SessionArchiveService: Error getting archived sessions count: $e');
       return 0;
