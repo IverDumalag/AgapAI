@@ -382,7 +382,7 @@ class CategoryDetailsScreen extends StatelessWidget {
             date: session.dateCreated,
             durationSeconds: session.sessionLength,
             rating: session.sessionRating,
-            isRatingPercentage: false, // RecentSessionItem uses 0-1 scale
+            isRatingPercentage: true, // RecentSessionItem now uses 1-100 scale
             listens: session.listens,
             isBookmarked: false, // TODO: Handle bookmark state
             onBookmarkTap: () {
@@ -391,7 +391,7 @@ class CategoryDetailsScreen extends StatelessWidget {
             onTap: () => context.push('/session/${session.id}'),
             uploader: session.uploader,
             isPublic: session.isPublic,
-            showPublicBadge: true,
+            showPublicBadge: false,
             showMenu: false,
           ),
         );

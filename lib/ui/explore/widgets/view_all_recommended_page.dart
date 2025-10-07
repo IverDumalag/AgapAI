@@ -126,7 +126,8 @@ class _ViewAllRecommendedPageState extends State<ViewAllRecommendedPage> {
               padding: const EdgeInsets.all(8), // Reduced from 12 to 8
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly, // Changed from spaceBetween
+                mainAxisAlignment:
+                    MainAxisAlignment.spaceEvenly, // Changed from spaceBetween
                 children: [
                   // Score skeleton
                   Row(
@@ -134,7 +135,8 @@ class _ViewAllRecommendedPageState extends State<ViewAllRecommendedPage> {
                       SkeletonLoader(
                         width: 16,
                         height: 16,
-                        borderRadius: BorderRadius.circular(8), // Rounded for trending icon
+                        borderRadius: BorderRadius.circular(
+                            8), // Rounded for trending icon
                         semanticLabel: 'Loading score icon',
                       ),
                       const SizedBox(width: 4),
@@ -238,7 +240,8 @@ class _ViewAllRecommendedPageState extends State<ViewAllRecommendedPage> {
     final duration = Duration(seconds: session.sessionLength);
     final minutes = duration.inMinutes;
     final seconds = duration.inSeconds % 60;
-    final durationText = minutes > 0 ? '${minutes}m ${seconds}s' : '${seconds}s';
+    final durationText =
+        minutes > 0 ? '${minutes}m ${seconds}s' : '${seconds}s';
 
     // Get category icon
     final categoryIcon = _getCategoryIcon(session.subject);
@@ -284,19 +287,21 @@ class _ViewAllRecommendedPageState extends State<ViewAllRecommendedPage> {
                 padding: const EdgeInsets.all(8), // Reduced from 12 to 8
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly, // Changed from spaceBetween
+                  mainAxisAlignment: MainAxisAlignment
+                      .spaceEvenly, // Changed from spaceBetween
                   children: [
                     // Session Score with trending up icon
                     Row(
                       children: [
                         Icon(
-                          Icons.trending_up_rounded, // More professional than assessment
+                          Icons
+                              .trending_up_rounded, // More professional than assessment
                           size: 16,
                           color: _getScoreColor(session.sessionRating),
                         ),
                         const SizedBox(width: 4),
                         Text(
-                          '${(session.sessionRating * 100).round()}%',
+                          '${session.sessionRating.round()}%',
                           style: AppTextStyles.bodyS(context).copyWith(
                             fontWeight: FontWeight.w600,
                             color: AppColors.textDark,
@@ -402,9 +407,9 @@ class _ViewAllRecommendedPageState extends State<ViewAllRecommendedPage> {
   }
 
   Color _getScoreColor(double score) {
-    // Assuming score is 0-1, convert to color like SessionProgressCard
-    if (score >= 0.8) return const Color(0xFF4CAF50); // Green
-    if (score >= 0.6) return const Color(0xFFFF9800); // Orange
+    // Score is now 1-100 scale, so adjust thresholds accordingly
+    if (score >= 80) return const Color(0xFF4CAF50); // Green
+    if (score >= 60) return const Color(0xFFFF9800); // Orange
     return const Color(0xFFF44336); // Red
   }
 }

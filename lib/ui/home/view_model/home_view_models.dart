@@ -4,6 +4,7 @@ import 'package:agapai/data/services/sessions_services.dart';
 import 'package:agapai/data/services/session_history_services.dart';
 import 'package:agapai/data/services/session_history_score_services.dart';
 import 'package:agapai/data/services/recommendation_service.dart';
+import 'package:agapai/data/services/profile_services.dart';
 import 'package:agapai/domain/models/category_model.dart';
 import 'package:agapai/domain/models/sessions_model.dart';
 import 'package:flutter/material.dart';
@@ -246,12 +247,16 @@ class ExploreTabViewModel extends ChangeNotifier {
       print('[ExploreTabViewModel] Loading public sessions...');
 
       // Get intelligent recommendations for the user
-      final recommendedSessionsData = await _recommendationService.getRecommendedSessions(limit: 10);
-      print('[ExploreTabViewModel] Got ${recommendedSessionsData.length} recommended sessions');
+      final recommendedSessionsData =
+          await _recommendationService.getRecommendedSessions(limit: 10);
+      print(
+          '[ExploreTabViewModel] Got ${recommendedSessionsData.length} recommended sessions');
 
       // Get trending sessions (most popular public sessions)
-      final trendingSessionsData = await _sessionsService.getPublicSessions(limit: 10);
-      print('[ExploreTabViewModel] Got ${trendingSessionsData.length} trending sessions');
+      final trendingSessionsData =
+          await _sessionsService.getPublicSessions(limit: 10);
+      print(
+          '[ExploreTabViewModel] Got ${trendingSessionsData.length} trending sessions');
 
       // Convert SessionModel to RecentSessionItem for recommended sessions
       final recommendedItems = <RecentSessionItem>[];
@@ -279,8 +284,8 @@ class ExploreTabViewModel extends ChangeNotifier {
       _recommendedSessions = recommendedItems.take(8).toList();
       _trendingSessions = trendingItems.take(8).toList();
 
-      print('[ExploreTabViewModel] Processed ${_recommendedSessions.length} recommended and ${_trendingSessions.length} trending sessions');
-      
+      print(
+          '[ExploreTabViewModel] Processed ${_recommendedSessions.length} recommended and ${_trendingSessions.length} trending sessions');
     } catch (e) {
       print('[ExploreTabViewModel] Error loading public sessions: $e');
       _recommendedSessions = [];
@@ -351,12 +356,14 @@ class ExploreTabViewModel extends ChangeNotifier {
 // Utility methods for converting SessionModel to RecentSessionItem
 class SessionUtils {
   static final CategoriesService _categoriesService = CategoriesService();
-
   static final SessionHistoryService _historyService = SessionHistoryService();
   static final SessionHistoryScoreService _scoreService =
       SessionHistoryScoreService();
+  static final ProfileService _profileService = ProfileService();
 
+  // Cache for categories and user profiles to avoid repeated API calls
   static final Map<int, String> _categoryCache = {};
+  static final Map<String, String> _userDisplayNameCache = {};
 
   // Shared category icons and colors
   static const Map<String, IconData> categoryIcons = {
@@ -401,9 +408,8 @@ class SessionUtils {
       int sessionLength = await _getActualSessionDuration(session.sessionId);
       print('SessionUtils: Got session length: $sessionLength');
 
-      // Generate appropriate uploader name
-      String uploader =
-          isPublic ? _generateUploaderName(session.sessionName) : 'You';
+      // Get real user data for uploader name
+      String uploader = await _getRealUploaderName(session.userId, isPublic);
       print('SessionUtils: Got uploader: $uploader');
 
       // Get actual overall score from session history scores
@@ -494,8 +500,8 @@ class SessionUtils {
           .getScoresForSessionHistory(latestHistory.historyId);
 
       if (scores.isNotEmpty) {
-        // Return the latest overall score as a ratio for display
-        return scores.first.overallScoreAsRatio;
+        // Return the latest overall score as raw percentage (1-100 scale)
+        return scores.first.overallScore;
       }
 
       // Fallback to 0.0 if no scores found
@@ -511,34 +517,59 @@ class SessionUtils {
     _categoryCache.clear();
   }
 
-  /// Generate a realistic uploader name for public sessions
-  static String _generateUploaderName(String sessionTitle) {
-    final uploaders = [
-      'Dr. Sarah Chen',
-      'Prof. Michael Rodriguez',
-      'Dr. Lisa Thompson',
-      'Prof. James Wilson',
-      'Ms. Amanda Davis',
-      'Dr. Robert Johnson',
-      'Prof. Marie Dubois',
-      'Dr. Vladimir Petrov',
-      'Dr. Alex Park',
-      'Prof. Emma Zhang',
-      'Judge Patricia Moore',
-      'Attorney David Miller',
-      'Dr. Jennifer Lee',
-      'Prof. Richard Kumar',
-      'Dr. Stephen Hawkins',
-      'Prof. Maria Santos',
-      'Dr. Yuki Tanaka',
-      'Prof. Winston Churchill III',
-      'Dr. Catherine Smith',
-      'Dr. Margaret Foster'
-    ];
+  /// Clear user display name cache
+  static void clearUserDisplayNameCache() {
+    _userDisplayNameCache.clear();
+  }
 
-    // Use hash of session title to get consistent uploader for same session
-    final hash = sessionTitle.hashCode.abs();
-    return uploaders[hash % uploaders.length];
+  /// Get real uploader name from user profile data
+  static Future<String> _getRealUploaderName(
+      String userId, bool isPublic) async {
+    // If it's not a public session, just return 'You'
+    if (!isPublic) {
+      return 'You';
+    }
+
+    // Check cache first
+    if (_userDisplayNameCache.containsKey(userId)) {
+      return _userDisplayNameCache[userId]!;
+    }
+
+    try {
+      // Fetch user profile from Supabase
+      final profile = await _profileService.getPublicProfile(userId);
+
+      String displayName;
+      if (profile != null) {
+        // Try to construct a display name from available profile data
+        final firstName = profile['first_name'] as String?;
+        final lastName = profile['last_name'] as String?;
+        final username = profile['username'] as String?;
+
+        if (firstName != null && lastName != null) {
+          // Use first name + last initial for privacy
+          displayName = '$firstName ${lastName.substring(0, 1).toUpperCase()}.';
+        } else if (firstName != null) {
+          displayName = firstName;
+        } else if (username != null) {
+          displayName = username;
+        } else {
+          displayName = 'Anonymous User';
+        }
+      } else {
+        displayName = 'Anonymous User';
+      }
+
+      // Cache the result
+      _userDisplayNameCache[userId] = displayName;
+      return displayName;
+    } catch (e) {
+      print('SessionUtils: Error fetching user profile for $userId: $e');
+      // Fallback to anonymous user
+      const fallback = 'Anonymous User';
+      _userDisplayNameCache[userId] = fallback;
+      return fallback;
+    }
   }
 }
 

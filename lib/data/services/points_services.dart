@@ -8,15 +8,22 @@ class PointsService {
     final uid = _supabase.auth.currentUser!.id;
 
     // Read from profiles (fast)
-    final prof = await _supabase.from('profiles').select('total_points').eq('user_id', uid).single();
+    final prof = await _supabase
+        .from('profiles')
+        .select('total_points')
+        .eq('user_id', uid)
+        .single();
     final profileTotal = (prof['total_points'] as num?)?.toInt() ?? 0;
 
     // Optional self-heal: compare with live sum
-    final rows = await _supabase.from('points').select('points').eq('user_id', uid);
-    final liveSum = (rows as List).fold<int>(0, (a, r) => a + (r['points'] as num).toInt());
+    final rows =
+        await _supabase.from('points').select('points').eq('user_id', uid);
+    final liveSum =
+        (rows as List).fold<int>(0, (a, r) => a + (r['points'] as num).toInt());
 
     if ((liveSum - profileTotal).abs() >= 1) {
-      await _supabase.rpc('recalc_profile_totals', params: {'p_user': uid, 'p_tz': 'Asia/Manila'});
+      await _supabase.rpc('recalc_profile_totals',
+          params: {'p_user': uid, 'p_tz': 'Asia/Manila'});
       return liveSum;
     }
     return profileTotal;
@@ -367,7 +374,8 @@ class PointsService {
         .from('session_history')
         .select('created_at, sessions!inner(user_id)')
         .eq('sessions.user_id', uid)
-        .gte('created_at', DateTime(since.year, since.month, since.day).toIso8601String());
+        .gte('created_at',
+            DateTime(since.year, since.month, since.day).toIso8601String());
     final counts = List<int>.filled(7, 0);
     for (final r in (rows as List)) {
       final d = DateTime.parse(r['created_at'] as String);
@@ -378,27 +386,32 @@ class PointsService {
   }
 
   Future<List<double>> accuracyTrend({int lastN = 10}) async {
-    final res = await _supabase.rpc('user_accuracy_trend', params: {
+    final res = await _supabase.rpc('get_accuracy_trend', params: {
       'p_limit': lastN,
     });
     final rows = (res as List).cast<Map<String, dynamic>>();
-    return rows
-        .map((r) => (r['overall_score'] as num).toDouble())
-        .toList();
+    return rows.map((r) => (r['overall_score'] as num).toDouble()).toList();
   }
 
   Future<int> getUserTotalPoints(String userId) async {
     try {
       // Read from profiles table first (fast)
-      final prof = await _supabase.from('profiles').select('total_points').eq('user_id', userId).single();
+      final prof = await _supabase
+          .from('profiles')
+          .select('total_points')
+          .eq('user_id', userId)
+          .single();
       final profileTotal = (prof['total_points'] as num?)?.toInt() ?? 0;
 
       // Optional self-heal: compare with live sum
-      final rows = await _supabase.from('points').select('points').eq('user_id', userId);
-      final liveSum = (rows as List).fold<int>(0, (a, r) => a + (r['points'] as num).toInt());
+      final rows =
+          await _supabase.from('points').select('points').eq('user_id', userId);
+      final liveSum = (rows as List)
+          .fold<int>(0, (a, r) => a + (r['points'] as num).toInt());
 
       if ((liveSum - profileTotal).abs() >= 1) {
-        await _supabase.rpc('recalc_profile_totals', params: {'p_user': userId, 'p_tz': 'Asia/Manila'});
+        await _supabase.rpc('recalc_profile_totals',
+            params: {'p_user': userId, 'p_tz': 'Asia/Manila'});
         return liveSum;
       }
       return profileTotal;

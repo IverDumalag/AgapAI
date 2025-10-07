@@ -29,7 +29,8 @@ class ExploreTabSkeleton extends StatelessWidget {
                     const SizedBox(height: 20),
 
                     // Recommended for You Section
-                    _buildSectionHeader(context, 'Recommended for You'),
+                    _buildSectionHeader(context, 'Recommended for You',
+                        showViewAll: true),
                     const SizedBox(height: 12),
                     const SizedBox(
                       height: 120,
@@ -38,7 +39,8 @@ class ExploreTabSkeleton extends StatelessWidget {
                     const SizedBox(height: 15),
 
                     // Trending Sessions Section
-                    _buildSectionHeader(context, 'Trending Sessions'),
+                    _buildSectionHeader(context, 'Trending Sessions',
+                        showViewAll: true),
                     const SizedBox(height: 12),
                     const SizedBox(
                       height: 120,
@@ -128,42 +130,13 @@ class ExploreTabSkeleton extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: 12),
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: AppColors.primary,
-              borderRadius: BorderRadius.circular(5),
-            ),
-            child: PopupMenuButton<String>(
-              icon: Icon(
-                Icons.tune,
-                color: Colors.white,
-                size: 20,
-              ),
-              itemBuilder: (context) => [
-                const PopupMenuItem(
-                  value: 'recent',
-                  child: Text('Most Recent'),
-                ),
-                const PopupMenuItem(
-                  value: 'popular',
-                  child: Text('Most Popular'),
-                ),
-                const PopupMenuItem(
-                  value: 'rating',
-                  child: Text('Highest Rated'),
-                ),
-              ],
-            ),
-          ),
         ],
       ),
     );
   }
 
-  Widget _buildSectionHeader(BuildContext context, String title) {
+  Widget _buildSectionHeader(BuildContext context, String title,
+      {bool showViewAll = false}) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -175,15 +148,16 @@ class ExploreTabSkeleton extends StatelessWidget {
             fontSize: 18,
           ),
         ),
-        TextButton(
-          onPressed: () {},
-          child: Text(
-            'View all',
-            style: AppTextStyles.bodyM(context).copyWith(
-              color: AppColors.primary,
+        if (showViewAll)
+          TextButton(
+            onPressed: () {},
+            child: Text(
+              'View all',
+              style: AppTextStyles.bodyM(context).copyWith(
+                color: AppColors.primary,
+              ),
             ),
           ),
-        ),
       ],
     );
   }

@@ -169,7 +169,8 @@ class SessionsTabViewModel extends ChangeNotifier {
           uploader: 'You', // Since these are user's own sessions
           isPublic: session.isPublic,
 
-          isRatingPercentage: false, // Using ratio format (0-1 scale)
+          isRatingPercentage:
+              true, // Now using raw percentage format (1-100 scale)
 
           listens: session.numOfListens,
           accuracyScore: accuracyScore,
@@ -233,8 +234,8 @@ class SessionsTabViewModel extends ChangeNotifier {
           .getScoresForSessionHistory(latestHistory.historyId);
 
       if (scores.isNotEmpty) {
-        // Return the latest overall score as a ratio for display
-        return scores.first.overallScoreAsRatio;
+        // Return the latest overall score as raw percentage (1-100 scale)
+        return scores.first.overallScore;
       }
 
       // Fallback to 0.0 if no scores found

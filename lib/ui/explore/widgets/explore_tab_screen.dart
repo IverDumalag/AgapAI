@@ -85,8 +85,7 @@ class _ExploreTabScreenState extends State<ExploreTabScreen> {
                     const SizedBox(height: 15),
 
                     // Browse Categories Section
-                    _buildSectionHeader(context, 'Browse Categories',
-                        onViewAll: () {}),
+                    _buildSectionHeader(context, 'Browse Categories'),
                     const SizedBox(height: 12),
                     Semantics(
                       label: vm.isInitializing || vm.categoriesLoading
@@ -170,36 +169,6 @@ class _ExploreTabScreenState extends State<ExploreTabScreen> {
               ),
             ),
           ),
-          const SizedBox(width: 12),
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: AppColors.primary,
-              borderRadius: BorderRadius.circular(5),
-            ),
-            child: PopupMenuButton<String>(
-              icon: Icon(
-                Icons.tune,
-                color: Colors.white,
-                size: 20,
-              ),
-              itemBuilder: (context) => [
-                const PopupMenuItem(
-                  value: 'recent',
-                  child: Text('Most Recent'),
-                ),
-                const PopupMenuItem(
-                  value: 'popular',
-                  child: Text('Most Popular'),
-                ),
-                const PopupMenuItem(
-                  value: 'rating',
-                  child: Text('Highest Rated'),
-                ),
-              ],
-            ),
-          ),
         ],
       ),
     );
@@ -218,22 +187,24 @@ class _ExploreTabScreenState extends State<ExploreTabScreen> {
             fontSize: 18,
           ),
         ),
-        TextButton(
-          onPressed: onViewAll,
-          child: Text(
-            'View all',
-            style: AppTextStyles.bodyM(context).copyWith(
-              color: AppColors.primary,
+        if (onViewAll != null)
+          TextButton(
+            onPressed: onViewAll,
+            child: Text(
+              'View all',
+              style: AppTextStyles.bodyM(context).copyWith(
+                color: AppColors.primary,
+              ),
             ),
           ),
-        ),
       ],
     );
   }
 
   Widget _buildRecommendedSessions(BuildContext context) {
     final vm = context.watch<ExploreViewModel>();
-    if ((vm.isInitializing || vm.sessionsLoading) && vm.recommendedSessions.isEmpty) {
+    if ((vm.isInitializing || vm.sessionsLoading) &&
+        vm.recommendedSessions.isEmpty) {
       return const SessionsListSkeleton(itemCount: 3);
     }
 
@@ -268,7 +239,8 @@ class _ExploreTabScreenState extends State<ExploreTabScreen> {
               durationSeconds: session.sessionLength,
               rating: session.sessionRating,
 
-              isRatingPercentage: false, // RecentSessionItem uses 0-1 scale
+              isRatingPercentage:
+                  true, // RecentSessionItem now uses 1-100 scale
 
               listens: session.listens,
 
@@ -287,7 +259,8 @@ class _ExploreTabScreenState extends State<ExploreTabScreen> {
 
   Widget _buildTrendingSessions(BuildContext context) {
     final vm = context.watch<ExploreViewModel>();
-    if ((vm.isInitializing || vm.sessionsLoading) && vm.trendingSessions.isEmpty) {
+    if ((vm.isInitializing || vm.sessionsLoading) &&
+        vm.trendingSessions.isEmpty) {
       return const SessionsListSkeleton(itemCount: 3);
     }
 
@@ -321,7 +294,8 @@ class _ExploreTabScreenState extends State<ExploreTabScreen> {
               date: session.dateCreated,
               durationSeconds: session.sessionLength,
               rating: session.sessionRating,
-              isRatingPercentage: false, // RecentSessionItem uses 0-1 scale
+              isRatingPercentage:
+                  true, // RecentSessionItem now uses 1-100 scale
               listens: session.listens,
               isBookmarked: false,
               onBookmarkTap: () {},
