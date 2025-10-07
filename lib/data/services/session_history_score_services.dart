@@ -135,10 +135,10 @@ class SessionHistoryScoreService {
       double bestOverall = 0.0;
 
       for (final score in scores) {
-        // Use accuracy from model (which combines accuracy, grammar, vocab)
-        final accuracy = (score.accuracy + score.grammar + score.vocab) / 3;
-        totalAccuracy += accuracy;
-        if (accuracy > bestAccuracy) bestAccuracy = accuracy;
+        // Use overall_score as the primary accuracy metric
+        final overallScore = score.overallScore;
+        totalAccuracy += overallScore;
+        if (overallScore > bestAccuracy) bestAccuracy = overallScore;
 
         // Calculate overall score
         totalOverall += score.overallScore;
@@ -185,7 +185,7 @@ class SessionHistoryScoreService {
                 )
               )
             )
-          ''').eq('user_id', targetUserId);
+          ''').eq('session_history.sessions.user_id', targetUserId);
 
       if (response.isEmpty) {
         return 'No Category';
@@ -230,7 +230,7 @@ class SessionHistoryScoreService {
 
       // Join with session_history and sessions to get category information and scores
       final response = await _client.from('session_history_scores').select('''
-            accuracy, grammar, vocab,
+            overall_score,
             session_history!inner(
               session_id,
               sessions!inner(
@@ -240,13 +240,13 @@ class SessionHistoryScoreService {
                 )
               )
             )
-          ''').eq('user_id', targetUserId);
+          ''').eq('session_history.sessions.user_id', targetUserId);
 
       if (response.isEmpty) {
         return 'No Subject';
       }
 
-      // Calculate average accuracy per category
+      // Calculate average overall score per category
       final categoryAccuracy = <String, List<double>>{};
       for (final item in response) {
         final sessionHistory = item['session_history'];
@@ -254,13 +254,10 @@ class SessionHistoryScoreService {
         final categories = sessions['categories'];
         final categoryName = categories['category_name'] as String;
 
-        final accuracy = item['accuracy'] as double;
-        final grammar = item['grammar'] as double;
-        final vocab = item['vocab'] as double;
-        final avgAccuracy = (accuracy + grammar + vocab) / 3;
+        final overallScore = item['overall_score'] as double;
 
         categoryAccuracy.putIfAbsent(categoryName, () => []);
-        categoryAccuracy[categoryName]!.add(avgAccuracy);
+        categoryAccuracy[categoryName]!.add(overallScore);
       }
 
       // Find category with highest average accuracy
@@ -276,14 +273,16 @@ class SessionHistoryScoreService {
 
       return bestSubject;
     } catch (e) {
-      print('SessionHistoryScoreService: Error getting best accuracy subject: $e');
+      print(
+          'SessionHistoryScoreService: Error getting best accuracy subject: $e');
       return 'No Subject';
     }
   }
 
   /// Get accuracy trend data using RPC function
   Future<List<Map<String, dynamic>>> accuracyTrend({int lastN = 10}) async {
-    final res = await _client.rpc('get_accuracy_trend', params: {'p_limit': lastN});
+    final res =
+        await _client.rpc('get_accuracy_trend', params: {'p_limit': lastN});
     return (res as List).cast<Map<String, dynamic>>();
   }
 
@@ -310,7 +309,8 @@ class SessionHistoryScoreService {
 
   /// Get weekly attempt counts using RPC function
   Future<List<Map<String, dynamic>>> weeklyAttemptCounts({int days = 7}) async {
-    final res = await _client.rpc('get_weekly_attempt_counts', params: {'p_days': days});
+    final res = await _client
+        .rpc('get_weekly_attempt_counts', params: {'p_days': days});
     return (res as List).cast<Map<String, dynamic>>();
   }
 }

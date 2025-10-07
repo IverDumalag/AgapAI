@@ -33,7 +33,7 @@ BEGIN
     shs.accuracy,
     shs.grammar,
     shs.vocab,
-    (shs.accuracy + shs.grammar + shs.vocab) / 3 as overall_score
+    shs.overall_score
   FROM session_history_scores shs
   JOIN session_history sh ON sh.history_id = shs.history_id
   JOIN sessions s ON s.session_id = sh.session_id
@@ -75,7 +75,7 @@ BEGIN
   RETURN QUERY
   SELECT
     c.category_name as subject_name,
-    AVG((shs.accuracy + shs.grammar + shs.vocab) / 3) as avg_accuracy
+    AVG(shs.overall_score) as avg_accuracy
   FROM session_history_scores shs
   JOIN session_history sh ON sh.history_id = shs.history_id
   JOIN sessions s ON s.session_id = sh.session_id

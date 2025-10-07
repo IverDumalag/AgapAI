@@ -345,7 +345,7 @@ class SelectedSessionViewModel extends ChangeNotifier {
           _audioPosition = Duration.zero;
         }
         await _player.play();
-        
+
         // Record listen for points if this is not the user's own session
         if (_session != null) {
           final currentUserId = Supabase.instance.client.auth.currentUser?.id;
@@ -357,7 +357,7 @@ class SelectedSessionViewModel extends ChangeNotifier {
             }
           }
         }
-        
+
         // State will be updated by the playerStateStream listener
       }
       // State will be updated by the playerStateStream listener

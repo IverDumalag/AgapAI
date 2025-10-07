@@ -45,14 +45,6 @@ class _SessionManagementScreenState extends State<SessionManagementScreen> {
           color: AppColors.primary,
           onPressed: () => Navigator.of(context).maybePop(),
         ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.add),
-            color: AppColors.primary,
-            onPressed: () => context.push('/session-management/create'),
-            tooltip: 'Create New Session',
-          ),
-        ],
       ),
       body: Consumer<SessionManagementViewModel>(
         builder: (context, vm, child) {
@@ -116,21 +108,11 @@ class _SessionManagementScreenState extends State<SessionManagementScreen> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Create your first session to get started.',
+                    'Sessions will appear here automatically.',
                     style: AppTextStyles.bodyM(context).copyWith(
                       color: AppColors.gray,
                     ),
                     textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 20),
-                  ElevatedButton.icon(
-                    onPressed: () => context.push('/session-management/create'),
-                    icon: const Icon(Icons.add),
-                    label: const Text('Create Session'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
-                    ),
                   ),
                 ],
               ),
