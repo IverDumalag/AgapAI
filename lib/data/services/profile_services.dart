@@ -259,7 +259,12 @@ class ProfileService {
           .from('profiles')
           .select('user_id, username, first_name, last_name, avatar_url, total_points, current_streak, highest_streak, last_activity_date')
           .eq('user_id', userId)
-          .single();
+          .maybeSingle(); // Use maybeSingle() instead of single() to handle missing profiles gracefully
+
+      if (response == null) {
+        print('ProfileService: No profile found for user: $userId (user may not have completed registration)');
+        return null;
+      }
 
       print('ProfileService: Public profile fetched successfully');
       return response;
