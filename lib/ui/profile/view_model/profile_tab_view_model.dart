@@ -77,7 +77,8 @@ class ProfileTabViewModel extends ChangeNotifier {
   int get recentSessions => _sessionStats?['recentSessions'] ?? 0;
   String get mostActiveCategory => _mostActiveCategory ?? 'No Category';
   int get categorySessionCount => _mostActiveCategorySessionCount ?? 0;
-  String get bestAccuracySubject => _categoryStats?['bestAccuracySubject'] ?? 'No Subject';
+  String get bestAccuracySubject =>
+      _categoryStats?['bestAccuracySubject'] ?? 'No Subject';
   String get topPlayedSession => _topSessionStats?['sessionName'] ?? '';
   int get topSessionPlays => _topSessionStats?['playCount'] ?? 0;
   int get savedCategories => 0; // TODO: Implement when bookmarks are added
@@ -232,10 +233,8 @@ class ProfileTabViewModel extends ChangeNotifier {
   /// Load accuracy statistics using new RPC method
   Future<Map<String, dynamic>> _loadAccuracyStats() async {
     try {
-      final trendRows = await _sessionHistoryScoreService.accuracyTrend(lastN: 10);
-      final scores = trendRows.map((r) => (r['overall_score'] as num).toDouble()).toList();
-
-      if (scores.isEmpty) {
+      final user = Supabase.instance.client.auth.currentUser;
+      if (user == null) {
         return {
           'avgAccuracy': 0.0,
           'bestAccuracyScore': 0.0,
@@ -245,6 +244,26 @@ class ProfileTabViewModel extends ChangeNotifier {
         };
       }
 
+      // Get all scores for sessions owned by the current user
+      final scoresResponse = await Supabase.instance.client
+          .from('session_history_scores')
+          .select(
+              'overall_score, session_history!inner(session_id, sessions!inner(user_id))')
+          .eq('session_history.sessions.user_id', user.id);
+
+      if (scoresResponse.isEmpty) {
+        return {
+          'avgAccuracy': 0.0,
+          'bestAccuracyScore': 0.0,
+          'avgOverallScore': 0.0,
+          'bestOverallScore': 0.0,
+          'totalScoreEntries': 0,
+        };
+      }
+
+      final scores = scoresResponse
+          .map((r) => (r['overall_score'] as num).toDouble())
+          .toList();
       final avgAccuracy = scores.reduce((a, b) => a + b) / scores.length;
       final bestAccuracyScore = scores.reduce((a, b) => a > b ? a : b);
 
@@ -272,7 +291,8 @@ class ProfileTabViewModel extends ChangeNotifier {
     try {
       final mostActive = await _sessionHistoryScoreService.mostActiveCategory();
       return {
-        'categoryName': mostActive?['category_name'] as String? ?? 'No Category',
+        'categoryName':
+            mostActive?['category_name'] as String? ?? 'No Category',
         'sessionCount': mostActive?['session_count'] as int? ?? 0,
       };
     } catch (e) {
@@ -287,8 +307,10 @@ class ProfileTabViewModel extends ChangeNotifier {
   /// Load accuracy trend using new RPC method
   Future<Map<String, dynamic>> _loadAccuracyTrend() async {
     try {
-      final trendRows = await _sessionHistoryScoreService.accuracyTrend(lastN: 20);
-      final scores = trendRows.map((r) => (r['overall_score'] as num).toDouble()).toList();
+      final trendRows =
+          await _sessionHistoryScoreService.accuracyTrend(lastN: 20);
+      final scores =
+          trendRows.map((r) => (r['overall_score'] as num).toDouble()).toList();
 
       if (scores.length < 2) {
         return {
@@ -303,8 +325,10 @@ class ProfileTabViewModel extends ChangeNotifier {
       final recentScores = scores.take(5).toList();
       final historicalScores = scores.skip(5).toList();
 
-      final recentAvg = recentScores.reduce((a, b) => a + b) / recentScores.length;
-      final historicalAvg = historicalScores.reduce((a, b) => a + b) / historicalScores.length;
+      final recentAvg =
+          recentScores.reduce((a, b) => a + b) / recentScores.length;
+      final historicalAvg =
+          historicalScores.reduce((a, b) => a + b) / historicalScores.length;
 
       final trendPercentage = historicalAvg > 0
           ? ((recentAvg - historicalAvg) / historicalAvg * 100).round()
@@ -331,7 +355,8 @@ class ProfileTabViewModel extends ChangeNotifier {
   Future<Map<String, dynamic>> _loadCategoryStats() async {
     try {
       // Get the subject with best accuracy
-      final bestSubject = await _sessionHistoryScoreService.bestAccuracySubject();
+      final bestSubject =
+          await _sessionHistoryScoreService.bestAccuracySubject();
 
       return {
         'bestAccuracySubject': bestSubject,
@@ -504,7 +529,8 @@ class ProfileTabViewModel extends ChangeNotifier {
         await _profileService.deleteAvatar(_profile!.avatarUrl!);
 
         // Update profile to remove avatar URL
-        final updatedProfile = await _profileService.updateProfile(avatarUrl: null);
+        final updatedProfile =
+            await _profileService.updateProfile(avatarUrl: null);
         if (updatedProfile != null) {
           _profile = updatedProfile;
           _error = null;
@@ -576,7 +602,8 @@ class ProfileTabViewModel extends ChangeNotifier {
           event: PostgresChangeEvent.insert,
           schema: 'public',
           table: 'points',
-          filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'user_id', value: uid),
+          filter: PostgresChangeFilter(
+              type: PostgresChangeFilterType.eq, column: 'user_id', value: uid),
           callback: (payload) async {
             // On any new points row, refresh balance & latest history
             try {
@@ -697,32 +724,44 @@ class ProfileTabViewModel extends ChangeNotifier {
     final name = activityName.toLowerCase();
 
     // Session and practice related activities
-    if (name.contains('session') || name.contains('practice') || name.contains('attempt')) {
+    if (name.contains('session') ||
+        name.contains('practice') ||
+        name.contains('attempt')) {
       return Icons.play_circle_outline;
     }
 
     // Check-in and daily activities
-    if (name.contains('check') || name.contains('daily') || name.contains('streak')) {
+    if (name.contains('check') ||
+        name.contains('daily') ||
+        name.contains('streak')) {
       return Icons.calendar_today;
     }
 
     // Achievement and milestone activities
-    if (name.contains('achievement') || name.contains('milestone') || name.contains('goal')) {
+    if (name.contains('achievement') ||
+        name.contains('milestone') ||
+        name.contains('goal')) {
       return Icons.emoji_events;
     }
 
     // Accuracy and performance related
-    if (name.contains('accuracy') || name.contains('score') || name.contains('performance')) {
+    if (name.contains('accuracy') ||
+        name.contains('score') ||
+        name.contains('performance')) {
       return Icons.trending_up;
     }
 
     // Listening and audio related
-    if (name.contains('listen') || name.contains('audio') || name.contains('record')) {
+    if (name.contains('listen') ||
+        name.contains('audio') ||
+        name.contains('record')) {
       return Icons.headphones;
     }
 
     // Bonus and reward activities
-    if (name.contains('bonus') || name.contains('reward') || name.contains('gift')) {
+    if (name.contains('bonus') ||
+        name.contains('reward') ||
+        name.contains('gift')) {
       return Icons.card_giftcard;
     }
 

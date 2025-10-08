@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:agapai/services/assessment_service.dart';
 import 'package:agapai/services/database_service.dart';
 import 'package:agapai/ui/core/themes/text_styles.dart';
@@ -57,39 +58,49 @@ class _AssessmentResultScreenState extends State<AssessmentResultScreen> {
       debugPrint('[AssessmentResultScreen] Assessment parameters:');
       debugPrint('  - Audio file path: ${widget.audioFile.path}');
       debugPrint('  - Audio file exists: ${await widget.audioFile.exists()}');
-      debugPrint('  - Audio file size: ${await widget.audioFile.length()} bytes');
+      debugPrint(
+          '  - Audio file size: ${await widget.audioFile.length()} bytes');
       debugPrint('  - Summary text length: ${widget.summary.length}');
       debugPrint('  - Summary text: "${widget.summary}"');
-      
-      debugPrint('[AssessmentResultScreen] Creating AssessmentService instance...');
+
+      debugPrint(
+          '[AssessmentResultScreen] Creating AssessmentService instance...');
       final assessmentService = AssessmentService();
-      
+
       debugPrint('[AssessmentResultScreen] Calling assessAudio method...');
       final result = await assessmentService.assessAudio(
         audioFile: widget.audioFile,
         summary: widget.summary,
       );
 
-      debugPrint('[AssessmentResultScreen] Assessment call completed, checking result...');
-      
+      debugPrint(
+          '[AssessmentResultScreen] Assessment call completed, checking result...');
+
       if (result != null) {
-        debugPrint('[AssessmentResultScreen] ✅ Assessment successful! Updating UI...');
+        debugPrint(
+            '[AssessmentResultScreen] ✅ Assessment successful! Updating UI...');
         setState(() {
           _assessmentResult = result;
           _isAnalyzing = false;
         });
-        debugPrint('[AssessmentResultScreen] UI updated with assessment result');
-        debugPrint('=== ASSESSMENT RESULT SCREEN: ASSESSMENT COMPLETED (SUCCESS) ===');
+        debugPrint(
+            '[AssessmentResultScreen] UI updated with assessment result');
+        debugPrint(
+            '=== ASSESSMENT RESULT SCREEN: ASSESSMENT COMPLETED (SUCCESS) ===');
       } else {
-        debugPrint('[AssessmentResultScreen] ❌ Assessment returned null result');
+        debugPrint(
+            '[AssessmentResultScreen] ❌ Assessment returned null result');
         setState(() {
-          _error = 'Failed to analyze your speech. Please check your internet connection and try again.';
+          _error =
+              'Failed to analyze your speech. Please check your internet connection and try again.';
           _isAnalyzing = false;
         });
-        debugPrint('=== ASSESSMENT RESULT SCREEN: ASSESSMENT COMPLETED (FAILED) ===');
+        debugPrint(
+            '=== ASSESSMENT RESULT SCREEN: ASSESSMENT COMPLETED (FAILED) ===');
       }
     } catch (e, stackTrace) {
-      debugPrint('=== ASSESSMENT RESULT SCREEN: ASSESSMENT COMPLETED (ERROR) ===');
+      debugPrint(
+          '=== ASSESSMENT RESULT SCREEN: ASSESSMENT COMPLETED (ERROR) ===');
       debugPrint('[AssessmentResultScreen] ❌ Assessment exception:');
       debugPrint('[AssessmentResultScreen] Error type: ${e.runtimeType}');
       debugPrint('[AssessmentResultScreen] Error message: $e');
@@ -106,10 +117,8 @@ class _AssessmentResultScreenState extends State<AssessmentResultScreen> {
     if (_assessmentResult == null) return;
 
     bool tempMakePublic = _makePublic; // Local copy for dialog
-    bool showMore = false;
     final titleController = TextEditingController(text: widget.sessionName);
     String selectedTopic = '';
-    final notesController = TextEditingController();
     List<Map<String, dynamic>> categories = [];
 
     // Fetch categories from database
@@ -136,8 +145,10 @@ class _AssessmentResultScreenState extends State<AssessmentResultScreen> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => Dialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-          insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+          insetPadding:
+              const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
           child: ConstrainedBox(
             constraints: BoxConstraints(
               maxHeight: MediaQuery.of(context).size.height * 0.85,
@@ -202,6 +213,13 @@ class _AssessmentResultScreenState extends State<AssessmentResultScreen> {
                     TextField(
                       controller: titleController,
                       style: AppTextStyles.bodyM(context),
+                      inputFormatters: [
+                        LengthLimitingTextInputFormatter(50),
+                      ],
+                      onChanged: (value) {
+                        setDialogState(
+                            () {}); // Trigger rebuild to update counter
+                      },
                       decoration: InputDecoration(
                         labelText: 'Session Title',
                         hintText: 'Give this session a memorable name…',
@@ -211,15 +229,18 @@ class _AssessmentResultScreenState extends State<AssessmentResultScreen> {
                         floatingLabelBehavior: FloatingLabelBehavior.always,
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide(color: AppColors.gray.withOpacity(0.3)),
+                          borderSide: BorderSide(
+                              color: AppColors.gray.withOpacity(0.3)),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide(color: AppColors.gray.withOpacity(0.3)),
+                          borderSide: BorderSide(
+                              color: AppColors.gray.withOpacity(0.3)),
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide(color: AppColors.primary, width: 1.5),
+                          borderSide:
+                              BorderSide(color: AppColors.primary, width: 1.5),
                         ),
                         prefixIcon: Icon(
                           Icons.edit_note,
@@ -227,6 +248,13 @@ class _AssessmentResultScreenState extends State<AssessmentResultScreen> {
                         ),
                         filled: true,
                         fillColor: AppColors.surfaceVariant.withOpacity(0.3),
+                        counterText: '${titleController.text.length}/50',
+                        helperText: titleController.text.length > 50
+                            ? 'Exceeds 50 character limit'
+                            : null,
+                        helperStyle: titleController.text.length > 50
+                            ? const TextStyle(color: Colors.red)
+                            : null,
                       ),
                       textCapitalization: TextCapitalization.sentences,
                     ),
@@ -235,7 +263,8 @@ class _AssessmentResultScreenState extends State<AssessmentResultScreen> {
 
                     // Category Dropdown
                     DropdownButtonFormField<String>(
-                      initialValue: selectedTopic.isEmpty ? null : selectedTopic,
+                      initialValue:
+                          selectedTopic.isEmpty ? null : selectedTopic,
                       items: categories
                           .map((category) => DropdownMenuItem(
                                 value: category['category_name'] as String,
@@ -255,11 +284,13 @@ class _AssessmentResultScreenState extends State<AssessmentResultScreen> {
                         floatingLabelBehavior: FloatingLabelBehavior.always,
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide(color: AppColors.gray.withOpacity(0.3)),
+                          borderSide: BorderSide(
+                              color: AppColors.gray.withOpacity(0.3)),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide(color: AppColors.gray.withOpacity(0.3)),
+                          borderSide: BorderSide(
+                              color: AppColors.gray.withOpacity(0.3)),
                         ),
                         prefixIcon: Icon(
                           Icons.category_outlined,
@@ -308,8 +339,12 @@ class _AssessmentResultScreenState extends State<AssessmentResultScreen> {
                               shape: BoxShape.circle,
                             ),
                             child: Icon(
-                              tempMakePublic ? Icons.public : Icons.lock_outline,
-                              color: tempMakePublic ? AppColors.primary : AppColors.gray,
+                              tempMakePublic
+                                  ? Icons.public
+                                  : Icons.lock_outline,
+                              color: tempMakePublic
+                                  ? AppColors.primary
+                                  : AppColors.gray,
                               size: 20,
                             ),
                           ),
@@ -352,50 +387,14 @@ class _AssessmentResultScreenState extends State<AssessmentResultScreen> {
                       ),
                     ),
 
-                    if (!showMore)
-                      Center(
-                        child: TextButton.icon(
-                          onPressed: () => setDialogState(() => showMore = true),
-                          icon: const Icon(Icons.expand_more),
-                          label: Text(
-                            'Add notes',
-                            style: AppTextStyles.labelM(context).copyWith(
-                              color: AppColors.primary,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ),
-                      ),
-
-                    if (showMore)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 16.0),
-                        child: TextField(
-                          controller: notesController,
-                          style: AppTextStyles.bodyM(context),
-                          decoration: InputDecoration(
-                            labelText: 'Notes & Reflections',
-                            hintText: 'Add any thoughts or key takeaways...',
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            prefixIcon: Icon(Icons.note_add, color: AppColors.primary),
-                            filled: true,
-                            fillColor: AppColors.surfaceVariant.withOpacity(0.3),
-                          ),
-                          maxLines: 3,
-                          minLines: 3,
-                          textCapitalization: TextCapitalization.sentences,
-                        ),
-                      ),
-
                     const SizedBox(height: 28),
 
                     Row(
                       children: [
                         Expanded(
                           child: OutlinedButton(
-                            onPressed: () => Navigator.of(context).pop('cancel'),
+                            onPressed: () =>
+                                Navigator.of(context).pop('cancel'),
                             child: const Text('Cancel'),
                           ),
                         ),
@@ -435,7 +434,7 @@ class _AssessmentResultScreenState extends State<AssessmentResultScreen> {
         _makePublic = tempMakePublic;
       });
       // Proceed with saving
-      await _saveResultsWithCategory(selectedTopic, titleController.text, notesController.text);
+      await _saveResultsWithCategory(selectedTopic, titleController.text);
     }
   }
 
@@ -498,7 +497,9 @@ class _AssessmentResultScreenState extends State<AssessmentResultScreen> {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    _makePublic ? 'Saved as Public Session' : 'Saved as Private Session',
+                    _makePublic
+                        ? 'Saved as Public Session'
+                        : 'Saved as Private Session',
                     style: AppTextStyles.bodyS(context).copyWith(
                       color: Colors.green,
                       fontWeight: FontWeight.w600,
@@ -523,7 +524,8 @@ class _AssessmentResultScreenState extends State<AssessmentResultScreen> {
           ElevatedButton.icon(
             onPressed: () {
               Navigator.of(context).pop(); // Close dialog
-              Navigator.of(context).popUntil((route) => route.isFirst); // Return to home
+              Navigator.of(context)
+                  .popUntil((route) => route.isFirst); // Return to home
             },
             icon: const Icon(Icons.home, size: 20),
             label: Text(
@@ -547,7 +549,8 @@ class _AssessmentResultScreenState extends State<AssessmentResultScreen> {
     );
   }
 
-  Future<void> _saveResultsWithCategory(String categoryName, String sessionTitle, String notes) async {
+  Future<void> _saveResultsWithCategory(
+      String categoryName, String sessionTitle) async {
     if (_assessmentResult == null) return;
 
     setState(() {
@@ -557,12 +560,13 @@ class _AssessmentResultScreenState extends State<AssessmentResultScreen> {
     try {
       debugPrint('[AssessmentResultScreen] Saving results to database...');
       final databaseService = DatabaseService();
-      
+
       // Get category ID from category name
       int? categoryId = await databaseService.getCategoryIdByName(categoryName);
-      
+
       final result = await databaseService.saveSessionResults(
-        sessionName: sessionTitle.isNotEmpty ? sessionTitle : widget.sessionName,
+        sessionName:
+            sessionTitle.isNotEmpty ? sessionTitle : widget.sessionName,
         summaryText: widget.summary,
         audioFile: widget.audioFile,
         imageFile: widget.imageFile,
@@ -576,16 +580,16 @@ class _AssessmentResultScreenState extends State<AssessmentResultScreen> {
           _resultsSaved = true;
           _isSaving = false;
         });
-        
+
         // Show success dialog with return home option
         if (mounted) {
           _showSuccessDialog();
         }
-        
+
         debugPrint('[AssessmentResultScreen] Results saved successfully');
       } else {
         setState(() => _isSaving = false);
-        
+
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
@@ -598,7 +602,7 @@ class _AssessmentResultScreenState extends State<AssessmentResultScreen> {
     } catch (e) {
       debugPrint('[AssessmentResultScreen] Save error: $e');
       setState(() => _isSaving = false);
-      
+
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -766,7 +770,7 @@ class _AssessmentResultScreenState extends State<AssessmentResultScreen> {
 
   Widget _buildResultsState() {
     final result = _assessmentResult!;
-    
+
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
       child: Column(
@@ -775,15 +779,15 @@ class _AssessmentResultScreenState extends State<AssessmentResultScreen> {
           // Overall Score Card
           _buildOverallScoreCard(result),
           const SizedBox(height: 24),
-          
+
           // Detailed Scores
           _buildDetailedScores(result),
           const SizedBox(height: 24),
-          
+
           // Feedback Section
           _buildFeedbackSection(result),
           const SizedBox(height: 24),
-          
+
           // Action Buttons
           _buildActionButtons(),
           const SizedBox(height: 32),
@@ -795,10 +799,10 @@ class _AssessmentResultScreenState extends State<AssessmentResultScreen> {
   Widget _buildOverallScoreCard(AssessmentResult result) {
     final score = result.overallLearningScore;
     final percentage = (score / 100).clamp(0.0, 1.0);
-    
+
     Color scoreColor;
     String scoreLabel;
-    
+
     if (score >= 80) {
       scoreColor = Colors.green;
       scoreLabel = 'Excellent';
@@ -887,7 +891,8 @@ class _AssessmentResultScreenState extends State<AssessmentResultScreen> {
         _buildScoreRow('Vocabulary', result.nlpAssessment.vocabScore),
         _buildScoreRow('Coherence', result.nlpAssessment.coherenceScore),
         const SizedBox(height: 16),
-        _buildStatRow('Speaking Rate', '${result.userSpeakingRateWps.toStringAsFixed(1)} words/sec'),
+        _buildStatRow('Speaking Rate',
+            '${result.userSpeakingRateWps.toStringAsFixed(1)} words/sec'),
         _buildStatRow('Prosody Score', result.prosody.toStringAsFixed(1)),
       ],
     );
@@ -895,8 +900,12 @@ class _AssessmentResultScreenState extends State<AssessmentResultScreen> {
 
   Widget _buildScoreRow(String label, double score) {
     final percentage = (score / 100).clamp(0.0, 1.0);
-    Color color = score >= 70 ? Colors.green : score >= 50 ? Colors.orange : Colors.red;
-    
+    Color color = score >= 70
+        ? Colors.green
+        : score >= 50
+            ? Colors.orange
+            : Colors.red;
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Column(
@@ -969,7 +978,6 @@ class _AssessmentResultScreenState extends State<AssessmentResultScreen> {
           ),
         ),
         const SizedBox(height: 16),
-        
         if (result.nlpAssessment.explanation.isNotEmpty) ...[
           Container(
             width: double.infinity,
@@ -1007,7 +1015,6 @@ class _AssessmentResultScreenState extends State<AssessmentResultScreen> {
           ),
           const SizedBox(height: 16),
         ],
-        
         if (result.nlpAssessment.suggestions.isNotEmpty) ...[
           Container(
             width: double.infinity,
@@ -1022,7 +1029,8 @@ class _AssessmentResultScreenState extends State<AssessmentResultScreen> {
               children: [
                 Row(
                   children: [
-                    Icon(Icons.tips_and_updates_outlined, color: Colors.green, size: 20),
+                    Icon(Icons.tips_and_updates_outlined,
+                        color: Colors.green, size: 20),
                     const SizedBox(width: 8),
                     Text(
                       'Improvement Tips',
@@ -1035,22 +1043,22 @@ class _AssessmentResultScreenState extends State<AssessmentResultScreen> {
                 ),
                 const SizedBox(height: 8),
                 ...result.nlpAssessment.suggestions.map((suggestion) => Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('• ', style: TextStyle(color: Colors.green)),
-                      Expanded(
-                        child: Text(
-                          suggestion,
-                          style: AppTextStyles.bodyS(context).copyWith(
-                            color: AppColors.textDark,
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('• ', style: TextStyle(color: Colors.green)),
+                          Expanded(
+                            child: Text(
+                              suggestion,
+                              style: AppTextStyles.bodyS(context).copyWith(
+                                color: AppColors.textDark,
+                              ),
+                            ),
                           ),
-                        ),
+                        ],
                       ),
-                    ],
-                  ),
-                )),
+                    )),
               ],
             ),
           ),
@@ -1067,7 +1075,8 @@ class _AssessmentResultScreenState extends State<AssessmentResultScreen> {
           child: SizedBox(
             height: 56,
             child: ElevatedButton.icon(
-              onPressed: _resultsSaved ? null : (_isSaving ? null : _showSaveDialog),
+              onPressed:
+                  _resultsSaved ? null : (_isSaving ? null : _showSaveDialog),
               icon: _isSaving
                   ? const SizedBox(
                       width: 20,
@@ -1084,10 +1093,12 @@ class _AssessmentResultScreenState extends State<AssessmentResultScreen> {
                     : _resultsSaved
                         ? 'Results Saved!'
                         : 'Save Results',
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                style:
+                    const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
               ),
               style: ElevatedButton.styleFrom(
-                backgroundColor: _resultsSaved ? Colors.green : AppColors.primary,
+                backgroundColor:
+                    _resultsSaved ? Colors.green : AppColors.primary,
                 foregroundColor: Colors.white,
                 disabledBackgroundColor: AppColors.gray.withOpacity(0.3),
                 elevation: _resultsSaved ? 0 : 2,

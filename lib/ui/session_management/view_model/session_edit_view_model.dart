@@ -87,16 +87,39 @@ class SessionEditViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Validation helpers
+  int _countWords(String text) {
+    if (text.trim().isEmpty) return 0;
+    return text.trim().split(RegExp(r'\s+')).length;
+  }
+
+  bool get isSessionNameValid =>
+      _sessionName.trim().isNotEmpty && _sessionName.length <= 50;
+
+  bool get isSummaryTextValid =>
+      _summaryText.trim().isNotEmpty && _countWords(_summaryText) <= 1000;
+
   /// Validation
   bool get canUpdate =>
-      _sessionName.trim().isNotEmpty &&
-      _summaryText.trim().isNotEmpty &&
-      _categoryId != null;
+      isSessionNameValid && isSummaryTextValid && _categoryId != null;
 
   /// Update session
   Future<bool> updateSession() async {
     if (!canUpdate) {
-      _error = 'Please fill in all required fields';
+      // Provide specific validation error messages
+      if (_sessionName.trim().isEmpty) {
+        _error = 'Session name is required';
+      } else if (_sessionName.length > 50) {
+        _error = 'Session name must not exceed 50 characters';
+      } else if (_summaryText.trim().isEmpty) {
+        _error = 'Summary text is required';
+      } else if (_countWords(_summaryText) > 1000) {
+        _error = 'Summary text must not exceed 1000 words';
+      } else if (_categoryId == null) {
+        _error = 'Please select a category';
+      } else {
+        _error = 'Please fill in all required fields';
+      }
       notifyListeners();
       return false;
     }

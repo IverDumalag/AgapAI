@@ -151,36 +151,39 @@ class SessionHistoryService {
         throw Exception('No user ID available');
       }
 
-      // Get session history for user's sessions by joining with sessions table
-      final sessionHistoryResponse = await _client
-          .from('session_history')
-          .select('session_id, sessions!inner(user_id), created_at')
-          .eq('sessions.user_id', targetUserId);
+      // Get all sessions owned by the user
+      final userSessionsResponse = await _client
+          .from('sessions')
+          .select('session_id, num_of_listens, date_created')
+          .eq('user_id', targetUserId);
 
-      final uniqueSessionIds = <int>{};
-      for (final item in sessionHistoryResponse) {
-        uniqueSessionIds.add(item['session_id'] as int);
+      if (userSessionsResponse.isEmpty) {
+        return {
+          'totalSessions': 0,
+          'totalPlays': 0,
+          'recentSessions': 0,
+        };
       }
 
-      // Get total plays count
-      final totalPlays = sessionHistoryResponse.length;
+      // Calculate total listens (sum of num_of_listens from all user sessions)
+      final totalPlays = userSessionsResponse.fold<int>(0, (sum, session) {
+        return sum + ((session['num_of_listens'] as int?) ?? 0);
+      });
+
+      // Get total sessions count
+      final totalSessions = userSessionsResponse.length;
 
       // Get recent sessions (last 30 days)
       final thirtyDaysAgo = DateTime.now().subtract(const Duration(days: 30));
-      final recentSessionsResponse = sessionHistoryResponse.where((item) {
-        final createdAt = DateTime.parse(item['created_at'] as String);
+      final recentSessions = userSessionsResponse.where((session) {
+        final createdAt = DateTime.parse(session['date_created'] as String);
         return createdAt.isAfter(thirtyDaysAgo);
-      }).toList();
-
-      final recentUniqueSessionIds = <int>{};
-      for (final item in recentSessionsResponse) {
-        recentUniqueSessionIds.add(item['session_id'] as int);
-      }
+      }).length;
 
       return {
-        'totalSessions': uniqueSessionIds.length,
+        'totalSessions': totalSessions,
         'totalPlays': totalPlays,
-        'recentSessions': recentUniqueSessionIds.length,
+        'recentSessions': recentSessions,
       };
     } catch (e) {
       print('SessionHistoryService: Error getting user stats: $e');
@@ -251,7 +254,8 @@ class SessionHistoryService {
       // Join with sessions and categories to count sessions per category
       final response = await _client
           .from('session_history')
-          .select('session_id, sessions!inner(user_id, category_id, categories!inner(category_name))')
+          .select(
+              'session_id, sessions!inner(user_id, category_id, categories!inner(category_name))')
           .eq('sessions.user_id', targetUserId);
 
       // Count unique sessions per category
