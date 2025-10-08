@@ -30,7 +30,8 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
     _activityViewModel = ActivityViewModel();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<ProfileTabViewModel>().loadUserProfile();
-      _activityViewModel.loadInitial(recentDays: 30); // Load recent 30 days of activity
+      _activityViewModel.loadInitial(
+          recentDays: 30); // Load recent 30 days of activity
     });
   }
 
@@ -38,7 +39,8 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
-        ChangeNotifierProvider.value(value: context.read<ProfileTabViewModel>()),
+        ChangeNotifierProvider.value(
+            value: context.read<ProfileTabViewModel>()),
         ChangeNotifierProvider.value(value: _activityViewModel),
       ],
       child: Selector<ProfileTabViewModel, (bool, String?)>(
@@ -61,7 +63,8 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.error_outline, size: 64, color: Colors.red[300]),
+                        Icon(Icons.error_outline,
+                            size: 64, color: Colors.red[300]),
                         const SizedBox(height: 16),
                         Text(
                           'Error loading profile',
@@ -74,7 +77,8 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
                         const SizedBox(height: 8),
                         Text(
                           error,
-                          style: AppTextStyles.bodyM(context).copyWith(color: AppColors.gray),
+                          style: AppTextStyles.bodyM(context)
+                              .copyWith(color: AppColors.gray),
                           textAlign: TextAlign.center,
                         ),
                         const SizedBox(height: 24),
@@ -82,7 +86,9 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
                           button: true,
                           label: 'Retry loading profile',
                           child: ElevatedButton(
-                            onPressed: () => context.read<ProfileTabViewModel>().loadUserProfile(),
+                            onPressed: () => context
+                                .read<ProfileTabViewModel>()
+                                .loadUserProfile(),
                             style: ElevatedButton.styleFrom(
                               backgroundColor: AppColors.primary,
                               foregroundColor: AppColors.white,
@@ -120,7 +126,8 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
             const SizedBox(width: 16),
             Semantics(
               label: 'AgapAI logo',
-              child: Image.asset('assets/images/logo_AgapAI.png', height: 26, fit: BoxFit.contain),
+              child: Image.asset('assets/images/logo_AgapAI.png',
+                  height: 26, fit: BoxFit.contain),
             ),
             const SizedBox(width: 12),
             Text(
@@ -146,8 +153,12 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
                     title: const Text('Confirm Logout'),
                     content: const Text('Are you sure you want to log out?'),
                     actions: [
-                      TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancel')),
-                      TextButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Logout')),
+                      TextButton(
+                          onPressed: () => Navigator.of(context).pop(false),
+                          child: const Text('Cancel')),
+                      TextButton(
+                          onPressed: () => Navigator.of(context).pop(true),
+                          child: const Text('Logout')),
                     ],
                   ),
                 );
@@ -158,7 +169,8 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
                   } else {
                     if (context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Logout failed. Please try again.')),
+                        const SnackBar(
+                            content: Text('Logout failed. Please try again.')),
                       );
                     }
                   }
@@ -169,7 +181,8 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
         ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1.0),
-          child: Container(color: AppColors.gray.withValues(alpha: 0.1), height: 1.0),
+          child: Container(
+              color: AppColors.gray.withValues(alpha: 0.1), height: 1.0),
         ),
       ),
       body: SafeArea(
@@ -209,7 +222,8 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
                       RepaintBoundary(
                         child: Semantics(
                           excludeSemantics: true,
-                          child: _buildActivitySection(context, profileVm, activityVm),
+                          child: _buildActivitySection(
+                              context, profileVm, activityVm),
                         ),
                       ),
                       const SizedBox(height: 32),
@@ -259,7 +273,9 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
                         height: 120,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          border: Border.all(color: AppColors.primary.withValues(alpha: 0.2), width: 2),
+                          border: Border.all(
+                              color: AppColors.primary.withValues(alpha: 0.2),
+                              width: 2),
                         ),
                         child: ClipOval(
                           child: Image.network(
@@ -275,62 +291,6 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
                     : _buildDefaultAvatar(vm.firstName, vm.lastName),
               ),
             ),
-            // New: Remove avatar button  visible only if avatar exists
-            if (hasAvatar)
-              Positioned(
-                top: -4,
-                right: -4,
-                child: Tooltip(
-                  message: 'Remove photo',
-                  child: Semantics(
-                    label: 'Remove profile photo',
-                    button: true,
-                    child: Material(
-                      color: Colors.transparent,
-                      child: InkWell(
-                        onTap: () async {
-                          final confirm = await showDialog<bool>(
-                            context: context,
-                            builder: (ctx) => AlertDialog(
-                              title: const Text('Remove Photo'),
-                              content: const Text('Do you want to remove your profile photo?'),
-                              actions: [
-                                TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-                                TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Remove')),
-                              ],
-                            ),
-                          );
-                          if (confirm == true) {
-                            final ok = await vm.removeAvatar();
-                            if (!ok && mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text(vm.error ?? 'Failed to remove avatar')),
-                              );
-                            }
-                            if (ok && mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('Profile photo removed')),
-                              );
-                            }
-                            setState(() {});
-                          }
-                        },
-                        borderRadius: BorderRadius.circular(16),
-                        child: Container(
-                          width: 36,
-                          height: 36,
-                          decoration: BoxDecoration(
-                            color: Colors.red.shade400,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: AppColors.white, width: 3),
-                          ),
-                          child: const Icon(Icons.close, color: AppColors.white, size: 18),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
             // Edit pencil (maintained)
             Positioned(
               bottom: 0,
@@ -345,7 +305,8 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
                     shape: BoxShape.circle,
                     border: Border.all(color: AppColors.white, width: 3),
                   ),
-                  child: const Icon(Icons.edit, color: AppColors.white, size: 20),
+                  child:
+                      const Icon(Icons.edit, color: AppColors.white, size: 20),
                 ),
               ),
             ),
@@ -376,14 +337,18 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
       children: [
-        _buildStatItem(context, vm.totalSessions.toString(), 'Sessions', semantic: 'Total sessions'),
-        _buildStatItem(context, vm.totalPlays.toString(), 'Listens', semantic: 'Total listens'),
-        _buildStatItem(context, '${vm.avgAccuracy}%', 'Avg. Accuracy', semantic: 'Average accuracy'),
+        _buildStatItem(context, vm.totalSessions.toString(), 'Sessions',
+            semantic: 'Total sessions'),
+        _buildStatItem(context, vm.totalPlays.toString(), 'Listens',
+            semantic: 'Total listens'),
+        _buildStatItem(context, '${vm.avgAccuracy}%', 'Avg. Accuracy',
+            semantic: 'Average accuracy'),
       ],
     );
   }
 
-  Widget _buildStatItem(BuildContext context, String value, String label, {String? semantic}) {
+  Widget _buildStatItem(BuildContext context, String value, String label,
+      {String? semantic}) {
     return Semantics(
       label: semantic ?? label,
       child: Column(
@@ -396,7 +361,9 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
             ),
           ),
           const SizedBox(height: 4),
-          Text(label, style: AppTextStyles.bodyM(context).copyWith(color: AppColors.gray)),
+          Text(label,
+              style:
+                  AppTextStyles.bodyM(context).copyWith(color: AppColors.gray)),
         ],
       ),
     );
@@ -422,10 +389,14 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
           mainAxisSpacing: 16,
           childAspectRatio: 1.2,
           children: [
-            _buildStatCard(context, Icons.calendar_today, 'Recent Activity', '${vm.recentSessions} sessions', 'this week'),
-            _buildStatCard(context, Icons.bar_chart, 'Favorite Category', vm.mostActiveCategory, '${vm.categorySessionCount} sessions'),
-            _buildStatCard(context, Icons.emoji_events, 'Best Overall Score', '${vm.bestAccuracyScore}%', vm.bestAccuracySubject),
-            _buildStatCard(context, Icons.play_arrow, 'Top Listened Session', vm.topPlayedSession, '${vm.topSessionPlays} listens'),
+            _buildStatCard(context, Icons.calendar_today, 'Recent Activity',
+                '${vm.recentSessions} sessions', 'this week'),
+            _buildStatCard(context, Icons.bar_chart, 'Favorite Category',
+                vm.mostActiveCategory, '${vm.categorySessionCount} sessions'),
+            _buildStatCard(context, Icons.emoji_events, 'Best Overall Score',
+                '${vm.bestAccuracyScore}%', vm.bestAccuracySubject),
+            _buildStatCard(context, Icons.play_arrow, 'Top Listened Session',
+                vm.topPlayedSession, '${vm.topSessionPlays} listens'),
           ],
         ),
       ],
@@ -480,7 +451,8 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
             const SizedBox(height: 8),
             Text(
               title,
-              style: AppTextStyles.bodyS(context).copyWith(color: AppColors.gray),
+              style:
+                  AppTextStyles.bodyS(context).copyWith(color: AppColors.gray),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -496,7 +468,8 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
             ),
             Text(
               subtitle,
-              style: AppTextStyles.bodyS(context).copyWith(color: AppColors.gray),
+              style:
+                  AppTextStyles.bodyS(context).copyWith(color: AppColors.gray),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -514,21 +487,26 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
     return Container(
       width: 120,
       height: 120,
-      decoration: const BoxDecoration(color: AppColors.primary, shape: BoxShape.circle),
+      decoration:
+          const BoxDecoration(color: AppColors.primary, shape: BoxShape.circle),
       child: Center(
         child: Text(
           displayInitial,
-          style: AppTextStyles.h3(context).copyWith(color: AppColors.white, fontWeight: FontWeight.w600),
+          style: AppTextStyles.h3(context)
+              .copyWith(color: AppColors.white, fontWeight: FontWeight.w600),
         ),
       ),
     );
   }
 
   void _showEditProfileDialog(BuildContext context, ProfileTabViewModel vm) {
-    showDialog(context: context, builder: (context) => EditProfileDialog(viewModel: vm));
+    showDialog(
+        context: context,
+        builder: (context) => EditProfileDialog(viewModel: vm));
   }
 
-  Widget _buildEmptyChartPlaceholder(BuildContext context, String title, String message) {
+  Widget _buildEmptyChartPlaceholder(
+      BuildContext context, String title, String message) {
     return Container(
       height: 355, // Consistent height with other chart containers
       padding: const EdgeInsets.all(20),
@@ -589,14 +567,27 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
     );
   }
 
-  Widget _buildWeeklySessionsChart(BuildContext context, List<int> weeklySessions) {
-    final maxSessions = weeklySessions.isNotEmpty ? weeklySessions.reduce((a, b) => a > b ? a : b) : 0;
+  Widget _buildWeeklySessionsChart(
+      BuildContext context, List<int> weeklySessions) {
+    final maxSessions = weeklySessions.isNotEmpty
+        ? weeklySessions.reduce((a, b) => a > b ? a : b)
+        : 0;
     final maxY = maxSessions > 0 ? (maxSessions * 1.2).ceil() : 5;
 
     // Calculate trend
     final hasTrend = weeklySessions.length >= 2;
-    final recentAvg = hasTrend ? weeklySessions.sublist(max(0, weeklySessions.length - 3)).reduce((a, b) => a + b) / min(3, weeklySessions.length) : 0.0;
-    final earlierAvg = hasTrend && weeklySessions.length > 3 ? weeklySessions.sublist(0, weeklySessions.length - 3).reduce((a, b) => a + b) / (weeklySessions.length - 3) : 0.0;
+    final recentAvg = hasTrend
+        ? weeklySessions
+                .sublist(max(0, weeklySessions.length - 3))
+                .reduce((a, b) => a + b) /
+            min(3, weeklySessions.length)
+        : 0.0;
+    final earlierAvg = hasTrend && weeklySessions.length > 3
+        ? weeklySessions
+                .sublist(0, weeklySessions.length - 3)
+                .reduce((a, b) => a + b) /
+            (weeklySessions.length - 3)
+        : 0.0;
     final isTrendingUp = hasTrend && recentAvg > earlierAvg * 1.1;
     final isTrendingDown = hasTrend && recentAvg < earlierAvg * 0.9;
 
@@ -656,8 +647,10 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
                 ),
                 titlesData: FlTitlesData(
                   show: true,
-                  rightTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                  topTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                  rightTitles:
+                      AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                  topTitles:
+                      AxisTitles(sideTitles: SideTitles(showTitles: false)),
                   bottomTitles: AxisTitles(
                     sideTitles: SideTitles(
                       showTitles: true,
@@ -665,7 +658,9 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
                       interval: 2,
                       getTitlesWidget: (value, meta) {
                         final weekIndex = value.toInt();
-                        if (weekIndex >= 0 && weekIndex < weeklySessions.length && weekIndex % 2 == 0) {
+                        if (weekIndex >= 0 &&
+                            weekIndex < weeklySessions.length &&
+                            weekIndex % 2 == 0) {
                           return Text(
                             '${weekIndex + 1}w',
                             style: AppTextStyles.bodyS(context).copyWith(
@@ -702,7 +697,8 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
                   LineChartBarData(
                     spots: List.generate(
                       weeklySessions.length,
-                      (index) => FlSpot(index.toDouble(), weeklySessions[index].toDouble()),
+                      (index) => FlSpot(
+                          index.toDouble(), weeklySessions[index].toDouble()),
                     ),
                     isCurved: true,
                     color: AppColors.primary,
@@ -741,9 +737,14 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
     );
   }
 
-  Widget _buildAccuracyChart(BuildContext context, List<double> accuracyHistory) {
-    final maxAccuracy = accuracyHistory.isNotEmpty ? accuracyHistory.reduce((a, b) => a > b ? a : b) : 0.0;
-    final minAccuracy = accuracyHistory.isNotEmpty ? accuracyHistory.reduce((a, b) => a < b ? a : b) : 0.0;
+  Widget _buildAccuracyChart(
+      BuildContext context, List<double> accuracyHistory) {
+    final maxAccuracy = accuracyHistory.isNotEmpty
+        ? accuracyHistory.reduce((a, b) => a > b ? a : b)
+        : 0.0;
+    final minAccuracy = accuracyHistory.isNotEmpty
+        ? accuracyHistory.reduce((a, b) => a < b ? a : b)
+        : 0.0;
     final range = maxAccuracy - minAccuracy;
     final padding = range * 0.1;
     final minY = (minAccuracy - padding).clamp(0.0, 100.0);
@@ -785,8 +786,10 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
                 ),
                 titlesData: FlTitlesData(
                   show: true,
-                  rightTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                  topTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                  rightTitles:
+                      AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                  topTitles:
+                      AxisTitles(sideTitles: SideTitles(showTitles: false)),
                   bottomTitles: AxisTitles(
                     sideTitles: SideTitles(
                       showTitles: true,
@@ -794,7 +797,9 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
                       interval: 2,
                       getTitlesWidget: (value, meta) {
                         final weekIndex = value.toInt();
-                        if (weekIndex >= 0 && weekIndex < accuracyHistory.length && weekIndex % 2 == 0) {
+                        if (weekIndex >= 0 &&
+                            weekIndex < accuracyHistory.length &&
+                            weekIndex % 2 == 0) {
                           return Text(
                             '${weekIndex + 1}w',
                             style: AppTextStyles.bodyS(context).copyWith(
@@ -831,7 +836,8 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
                   LineChartBarData(
                     spots: List.generate(
                       accuracyHistory.length,
-                      (index) => FlSpot(index.toDouble(), accuracyHistory[index]),
+                      (index) =>
+                          FlSpot(index.toDouble(), accuracyHistory[index]),
                     ),
                     isCurved: true,
                     color: Colors.green,
@@ -852,12 +858,15 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
     );
   }
 
-  Widget _buildPerformanceTrendsCharts(BuildContext context, ProfileTabViewModel vm) {
+  Widget _buildPerformanceTrendsCharts(
+      BuildContext context, ProfileTabViewModel vm) {
     final weeklySessions = vm.weeklySessions;
     final accuracyHistory = vm.accuracyHistory;
 
     // Always show the section if we have any data or if we're not loading
-    final showAnything = weeklySessions.isNotEmpty || accuracyHistory.isNotEmpty || !vm.isLoading;
+    final showAnything = weeklySessions.isNotEmpty ||
+        accuracyHistory.isNotEmpty ||
+        !vm.isLoading;
     if (!showAnything) return const SizedBox.shrink();
 
     return Column(
@@ -867,20 +876,24 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
           _buildWeeklySessionsChart(context, weeklySessions),
           const SizedBox(height: 24),
         ] else if (!vm.isLoading) ...[
-          _buildEmptyChartPlaceholder(context, 'Weekly Sessions', 'Complete more sessions to see your activity trends'),
+          _buildEmptyChartPlaceholder(context, 'Weekly Sessions',
+              'Complete more sessions to see your activity trends'),
           const SizedBox(height: 24),
         ],
         if (accuracyHistory.isNotEmpty) ...[
           _buildAccuracyChart(context, accuracyHistory),
         ] else if (!vm.isLoading) ...[
-          _buildEmptyChartPlaceholder(context, 'Accuracy Trend', 'Complete more assessments to see your accuracy trends'),
+          _buildEmptyChartPlaceholder(context, 'Accuracy Trend',
+              'Complete more assessments to see your accuracy trends'),
         ],
       ],
     );
   }
 
-  Widget _buildActivitySection(BuildContext context, ProfileTabViewModel vm, ActivityViewModel activityVm) {
-    final activities = activityVm.items.take(5).toList(); // Show only first 5 activities
+  Widget _buildActivitySection(BuildContext context, ProfileTabViewModel vm,
+      ActivityViewModel activityVm) {
+    final activities =
+        activityVm.items.take(5).toList(); // Show only first 5 activities
 
     if (activityVm.isLoading && activities.isEmpty) {
       return RepaintBoundary(
@@ -965,7 +978,8 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
                 ),
                 const SizedBox(height: 16),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   decoration: BoxDecoration(
                     color: AppColors.primary.withOpacity(0.1),
                     borderRadius: BorderRadius.circular(20),
@@ -1007,7 +1021,8 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
                   label: 'View all activity',
                   child: TextButton.icon(
                     onPressed: () => context.push(AppRoutes.activityLog),
-                    icon: Icon(Icons.arrow_forward, color: AppColors.primary, size: 16),
+                    icon: Icon(Icons.arrow_forward,
+                        color: AppColors.primary, size: 16),
                     label: Text(
                       'View All',
                       style: AppTextStyles.bodyM(context).copyWith(
@@ -1016,7 +1031,8 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
                       ),
                     ),
                     style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
                     ),
                   ),
                 ),
@@ -1038,17 +1054,19 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
                 ],
               ),
               child: Column(
-                children: activities.map((activity) => Column(
-                  children: [
-                    _buildActivityItem(context, activity),
-                    if (activity != activities.last)
-                      Divider(
-                        height: 1,
-                        color: AppColors.lightgray.withOpacity(0.3),
-                        indent: 72, // Align with text content
-                      ),
-                  ],
-                )).toList(),
+                children: activities
+                    .map((activity) => Column(
+                          children: [
+                            _buildActivityItem(context, activity),
+                            if (activity != activities.last)
+                              Divider(
+                                height: 1,
+                                color: AppColors.lightgray.withOpacity(0.3),
+                                indent: 72, // Align with text content
+                              ),
+                          ],
+                        ))
+                    .toList(),
               ),
             ),
           ],
@@ -1061,7 +1079,8 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
     final timeStr = _formatActivityTime(activity.eventTime);
 
     // For score activities, use numeric overall score from extra if available
-    final displayMessage = activity.source == ActivitySource.score && activity.extra['overall'] is num
+    final displayMessage = activity.source == ActivitySource.score &&
+            activity.extra['overall'] is num
         ? 'Overall ${(activity.extra['overall'] as num).round()}'
         : activity.message;
 
@@ -1109,7 +1128,8 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
                 ),
                 const SizedBox(height: 4),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                   decoration: BoxDecoration(
                     color: AppColors.gray.withOpacity(0.05),
                     borderRadius: BorderRadius.circular(8),
@@ -1221,7 +1241,8 @@ class _ProfileSkeleton extends StatelessWidget {
         child: Container(
           width: width,
           height: height,
-          decoration: BoxDecoration(color: shimmerBase, borderRadius: BorderRadius.circular(radius)),
+          decoration: BoxDecoration(
+              color: shimmerBase, borderRadius: BorderRadius.circular(radius)),
         ),
       );
     }
@@ -1268,7 +1289,9 @@ class _ProfileSkeleton extends StatelessWidget {
               bar(width: 120),
               const SizedBox(height: 24),
               Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-                bar(width: 60), bar(width: 60), bar(width: 60),
+                bar(width: 60),
+                bar(width: 60),
+                bar(width: 60),
               ]),
               const SizedBox(height: 24),
               // skeleton cards - now 4 cards instead of 6
@@ -1370,7 +1393,8 @@ class _PointsSection extends StatelessWidget {
                   children: [
                     Text(
                       'Current Balance',
-                      style: AppTextStyles.bodyS(context).copyWith(color: AppColors.gray),
+                      style: AppTextStyles.bodyS(context)
+                          .copyWith(color: AppColors.gray),
                     ),
                     const SizedBox(height: 2),
                     Text(
@@ -1384,7 +1408,8 @@ class _PointsSection extends StatelessWidget {
                 ),
               ),
               Tooltip(
-                message: 'Points are earned by completing sessions and achieving high accuracy.',
+                message:
+                    'Points are earned by completing sessions and achieving high accuracy.',
                 child: const Icon(Icons.info_outline, color: Colors.grey),
               ),
             ],
@@ -1399,7 +1424,8 @@ class _PointsSection extends StatelessWidget {
     );
   }
 
-  Widget _buildDailyCheckinSection(BuildContext context, int currentStreak, int highestStreak) {
+  Widget _buildDailyCheckinSection(
+      BuildContext context, int currentStreak, int highestStreak) {
     final timeUntilNext = vm.timeUntilNextStreak;
     final todayActive = vm.streakStatus?.todayActive ?? false;
 
@@ -1436,7 +1462,8 @@ class _PointsSection extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
                       color: todayActive
                           ? Colors.green.withOpacity(0.1)
@@ -1444,7 +1471,9 @@ class _PointsSection extends StatelessWidget {
                       borderRadius: BorderRadius.circular(16),
                     ),
                     child: Text(
-                      todayActive ? 'Completed Today!' : '$currentStreak day streak',
+                      todayActive
+                          ? 'Completed Today!'
+                          : '$currentStreak day streak',
                       style: AppTextStyles.bodyS(context).copyWith(
                         color: todayActive ? Colors.green : AppColors.primary,
                         fontWeight: FontWeight.w600,
@@ -1464,7 +1493,9 @@ class _PointsSection extends StatelessWidget {
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
-                  todayActive ? Icons.check_circle : Icons.local_fire_department,
+                  todayActive
+                      ? Icons.check_circle
+                      : Icons.local_fire_department,
                   color: todayActive ? Colors.green : AppColors.primary,
                   size: 24,
                 ),
@@ -1534,11 +1565,12 @@ class _PointsSection extends StatelessWidget {
                 isCompleted = todayActive;
               } else if (isYesterday && vm.streakStatus?.lastActivity != null) {
                 // Check if yesterday's activity date matches yesterday
-                final yesterday = DateTime.now().subtract(const Duration(days: 1));
+                final yesterday =
+                    DateTime.now().subtract(const Duration(days: 1));
                 final lastActivityDate = vm.streakStatus!.lastActivity!;
                 isCompleted = lastActivityDate.year == yesterday.year &&
-                             lastActivityDate.month == yesterday.month &&
-                             lastActivityDate.day == yesterday.day;
+                    lastActivityDate.month == yesterday.month &&
+                    lastActivityDate.day == yesterday.day;
               } else if (dayOffset <= currentStreak - 1 && currentStreak > 0) {
                 // For older days, assume they were part of the streak if current streak is long enough
                 // This is an approximation since we don't have daily data
@@ -1555,33 +1587,36 @@ class _PointsSection extends StatelessWidget {
           SizedBox(
             width: double.infinity,
             child: ElevatedButton.icon(
-              onPressed: vm.isLoading || todayActive ? null : () async {
-                await vm.dailyCheckin();
-                // Check if context is still valid before showing snackbar
-                if (!context.mounted) return;
-                if (vm.error == null) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Check-in completed! Keep up the streak!'),
-                      backgroundColor: Colors.green,
-                      duration: Duration(seconds: 3),
-                    ),
-                  );
-                } else {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(vm.error!),
-                      backgroundColor: Colors.red,
-                      duration: const Duration(seconds: 4),
-                      action: SnackBarAction(
-                        label: 'Dismiss',
-                        textColor: Colors.white,
-                        onPressed: () => vm.clearError(),
-                      ),
-                    ),
-                  );
-                }
-              },
+              onPressed: vm.isLoading || todayActive
+                  ? null
+                  : () async {
+                      await vm.dailyCheckin();
+                      // Check if context is still valid before showing snackbar
+                      if (!context.mounted) return;
+                      if (vm.error == null) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content:
+                                Text('Check-in completed! Keep up the streak!'),
+                            backgroundColor: Colors.green,
+                            duration: Duration(seconds: 3),
+                          ),
+                        );
+                      } else {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(vm.error!),
+                            backgroundColor: Colors.red,
+                            duration: const Duration(seconds: 4),
+                            action: SnackBarAction(
+                              label: 'Dismiss',
+                              textColor: Colors.white,
+                              onPressed: () => vm.clearError(),
+                            ),
+                          ),
+                        );
+                      }
+                    },
               icon: vm.isLoading
                   ? const SizedBox(
                       width: 20,
@@ -1592,7 +1627,9 @@ class _PointsSection extends StatelessWidget {
                       ),
                     )
                   : Icon(todayActive ? Icons.check_circle : Icons.add),
-              label: Text(vm.isLoading ? 'Checking in...' : (todayActive ? 'Already Checked In' : 'Check-in Today')),
+              label: Text(vm.isLoading
+                  ? 'Checking in...'
+                  : (todayActive ? 'Already Checked In' : 'Check-in Today')),
               style: ElevatedButton.styleFrom(
                 backgroundColor: todayActive ? Colors.green : AppColors.primary,
                 foregroundColor: AppColors.white,
@@ -1665,7 +1702,8 @@ class _PointsSection extends StatelessWidget {
     );
   }
 
-  Widget _buildStreakDay(BuildContext context, bool isCompleted, bool isToday, int dayOffset) {
+  Widget _buildStreakDay(
+      BuildContext context, bool isCompleted, bool isToday, int dayOffset) {
     final dayNames = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
     final dayIndex = (DateTime.now().weekday - 1 + (6 - dayOffset)) % 7;
 

@@ -143,8 +143,15 @@ class _SessionManagementScreenState extends State<SessionManagementScreen> {
     );
   }
 
-  void _editSession(BuildContext context, SessionModel session) {
-    context.push('/session-management/edit/${session.sessionId}');
+  void _editSession(BuildContext context, SessionModel session) async {
+    final result =
+        await context.push('/session-management/edit/${session.sessionId}');
+
+    // If the session was successfully updated, refresh the sessions list
+    if (result == true && mounted) {
+      final vm = context.read<SessionManagementViewModel>();
+      vm.refresh();
+    }
   }
 
   void _deleteSession(BuildContext context, SessionManagementViewModel vm,
