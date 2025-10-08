@@ -76,10 +76,13 @@ final goRouter = GoRouter(
         state.matchedLocation == AppRoutes.register ||
         state.matchedLocation == AppRoutes.forgotPassword ||
         state.matchedLocation == AppRoutes.resetPasswordCode ||
-        state.matchedLocation == AppRoutes.resetPasswordNew ||
-        state.matchedLocation == AppRoutes.resetPasswordSuccess ||
         state.matchedLocation == AppRoutes.verifyEmail ||
         state.matchedLocation == AppRoutes.checkMail;
+
+    // Allow password reset flow screens even when authenticated (special case for password reset flow)
+    final isPasswordResetFlow =
+        state.matchedLocation == AppRoutes.resetPasswordNew ||
+            state.matchedLocation == AppRoutes.resetPasswordSuccess;
 
     // Allow splash screen to always load
     if (state.matchedLocation == AppRoutes.splash) {
@@ -87,7 +90,8 @@ final goRouter = GoRouter(
     }
 
     // If user is logged in and trying to access auth screens, redirect to home
-    if (isLoggedIn && isGoingToAuth) {
+    // Exception: allow password reset flow screens
+    if (isLoggedIn && isGoingToAuth && !isPasswordResetFlow) {
       return AppRoutes.home;
     }
 
@@ -188,15 +192,14 @@ final goRouter = GoRouter(
 
     // Home with bottom tabs
     StatefulShellRoute.indexedStack(
-      builder: (context, state, navigationShell) =>
-          MultiProvider(
-            providers: [
-              ChangeNotifierProvider(create: (_) => ExploreTabViewModel()),
-            ],
-            child: ScaffoldWithNestedNavigation(
-              navigationShell: navigationShell,
-            ),
-          ),
+      builder: (context, state, navigationShell) => MultiProvider(
+        providers: [
+          ChangeNotifierProvider(create: (_) => ExploreTabViewModel()),
+        ],
+        child: ScaffoldWithNestedNavigation(
+          navigationShell: navigationShell,
+        ),
+      ),
       branches: [
         // Home
         StatefulShellBranch(
@@ -256,7 +259,9 @@ final goRouter = GoRouter(
               pageBuilder: (context, state) => NoTransitionPage(
                 child: ChangeNotifierProvider(
                   create: (context) {
-                    final exploreTabVm = Provider.of<ExploreTabViewModel>(context, listen: false);
+                    final exploreTabVm = Provider.of<ExploreTabViewModel>(
+                        context,
+                        listen: false);
                     return ExploreViewModel(exploreTabVm);
                   },
                   child: const ExploreTabScreen(),

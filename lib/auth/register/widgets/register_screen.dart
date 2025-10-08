@@ -62,141 +62,156 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final vm = context.watch<RegisterViewModel>();
 
     return Scaffold(
-      body: Padding(
-        padding: const EdgeInsets.fromLTRB(35, 100, 35, 0),
-        child: Form(
-          key: _formKey,
-          child: Column(
-          children: [
-            // Title
-            Text(
-              'Create Account', 
-              style: AppTextStyles.h5(context),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'Fill in your details to start your\n AgapAI learning journey.',
-              style: AppTextStyles.bodyM(context),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 50),
-
-            // Email
-            TextFormField(
-              decoration: const InputDecoration(labelText: 'Email'),
-              keyboardType: TextInputType.emailAddress,
-              validator: _validateEmail,
-              onChanged: vm.setEmail,
-            ),
-            const SizedBox(height: 20),
-            // Username
-            TextFormField(
-              decoration: const InputDecoration(labelText: 'Username'),
-              validator: _validateUsername,
-              onChanged: vm.setUsername,
-            ),
-            const SizedBox(height: 20),
-            // Password
-            TextFormField(
-              controller: _passwordCtl,
-              decoration: InputDecoration(
-                labelText: 'Password',
-                suffixIcon: IconButton(
-                  icon: Icon(_showPassword ? Icons.visibility_off : Icons.visibility),
-                  onPressed: () => setState(() => _showPassword = !_showPassword),
-                ),
-              ),
-              obscureText: !_showPassword,
-              validator: _validatePassword,
-              onChanged: vm.setPassword,
-            ),
-            const SizedBox(height: 20),
-            // Confirm Password
-            TextFormField(
-              controller: _confirmCtl,
-              decoration: InputDecoration(
-                labelText: 'Confirm Password',
-                suffixIcon: IconButton(
-                  icon: Icon(_showConfirm ? Icons.visibility_off : Icons.visibility),
-                  onPressed: () => setState(() => _showConfirm = !_showConfirm),
-                ),
-              ),
-              obscureText: !_showConfirm,
-              validator: _validateConfirm,
-              onChanged: vm.setConfirmPassword,
-            ),
-            const SizedBox(height: 40),
-
-            // Create account button
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: vm.isBusy
-                    ? null
-                    : () async {
-                        final valid = _formKey.currentState?.validate() ?? false;
-                        if (!valid) return;
-                        final ok = await vm.register();
-                        if (ok && context.mounted) {
-                          context.go(AppRoutes.verifyEmail, extra: vm.email);
-                        }
-                      },
-                child: vm.isBusy
-                    ? const SizedBox(height: 16, width: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Text('Sign Up'),
-              ),
-            ),
-
-            const SizedBox(height: 12),
-            // Test button: navigate to Check Mail screen
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(
-                onPressed: () => context.go(AppRoutes.checkMail),
-                style: TextButton.styleFrom(
-                  padding: EdgeInsets.zero,
-                  minimumSize: const Size(0, 0),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                child: Text(
-                  'Test: Check mail screen',
-                  style: AppTextStyles.labelL(context).copyWith(
-                    color: AppColors.primary,
-                    decoration: TextDecoration.underline,
-                  ),
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 40),
-
-            // Already have account
-            Wrap(
-              alignment: WrapAlignment.center,
-              crossAxisAlignment: WrapCrossAlignment.center,
+      resizeToAvoidBottomInset: false,
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(35, 50, 35, 35),
+          child: Form(
+            key: _formKey,
+            child: Column(
               children: [
-                Text('Have an account? ', style: AppTextStyles.bodyM(context)),
-                TextButton(
-                  onPressed: () => context.go(AppRoutes.login),
-                  style: TextButton.styleFrom(
-                    padding: EdgeInsets.zero,
-                    minimumSize: const Size(0, 0),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                // Title
+                Text(
+                  'Create Account',
+                  style: AppTextStyles.h5(context),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Fill in your details to start your\n AgapAI learning journey.',
+                  style: AppTextStyles.bodyM(context),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 50),
+
+                // Email
+                TextFormField(
+                  decoration: const InputDecoration(labelText: 'Email'),
+                  keyboardType: TextInputType.emailAddress,
+                  validator: _validateEmail,
+                  onChanged: vm.setEmail,
+                ),
+                const SizedBox(height: 20),
+                // Username
+                TextFormField(
+                  decoration: const InputDecoration(labelText: 'Username'),
+                  validator: _validateUsername,
+                  onChanged: vm.setUsername,
+                ),
+                const SizedBox(height: 20),
+                // Password
+                TextFormField(
+                  controller: _passwordCtl,
+                  decoration: InputDecoration(
+                    labelText: 'Password',
+                    suffixIcon: IconButton(
+                      icon: Icon(_showPassword
+                          ? Icons.visibility_off
+                          : Icons.visibility),
+                      onPressed: () =>
+                          setState(() => _showPassword = !_showPassword),
+                    ),
                   ),
-                  child: Text(
-                    'Login',
-                    style: AppTextStyles.labelL(context).copyWith(
-                      color: AppColors.primary,
-                      decoration: TextDecoration.underline,
+                  obscureText: !_showPassword,
+                  validator: _validatePassword,
+                  onChanged: vm.setPassword,
+                ),
+                const SizedBox(height: 20),
+                // Confirm Password
+                TextFormField(
+                  controller: _confirmCtl,
+                  decoration: InputDecoration(
+                    labelText: 'Confirm Password',
+                    suffixIcon: IconButton(
+                      icon: Icon(_showConfirm
+                          ? Icons.visibility_off
+                          : Icons.visibility),
+                      onPressed: () =>
+                          setState(() => _showConfirm = !_showConfirm),
+                    ),
+                  ),
+                  obscureText: !_showConfirm,
+                  validator: _validateConfirm,
+                  onChanged: vm.setConfirmPassword,
+                ),
+                const SizedBox(height: 40),
+
+                // Create account button
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: vm.isBusy
+                        ? null
+                        : () async {
+                            final valid =
+                                _formKey.currentState?.validate() ?? false;
+                            if (!valid) return;
+                            final ok = await vm.register();
+                            if (ok && context.mounted) {
+                              context.go(AppRoutes.verifyEmail,
+                                  extra: vm.email);
+                            }
+                          },
+                    child: vm.isBusy
+                        ? const SizedBox(
+                            height: 16,
+                            width: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Text('Sign Up'),
+                  ),
+                ),
+
+                const SizedBox(height: 12),
+                // Test button: navigate to Check Mail screen
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: () => context.go(AppRoutes.checkMail),
+                    style: TextButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      minimumSize: const Size(0, 0),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: Text(
+                      'Test: Check mail screen',
+                      style: AppTextStyles.labelL(context).copyWith(
+                        color: AppColors.primary,
+                        decoration: TextDecoration.underline,
+                      ),
                     ),
                   ),
                 ),
+
+                const SizedBox(height: 40),
+
+                // Already have account
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text('Have an account? ',
+                        style: AppTextStyles.bodyM(context)),
+                    TextButton(
+                      onPressed: () => context.go(AppRoutes.login),
+                      style: TextButton.styleFrom(
+                        padding: EdgeInsets.zero,
+                        minimumSize: const Size(0, 0),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      child: Text(
+                        'Login',
+                        style: AppTextStyles.labelL(context).copyWith(
+                          color: AppColors.primary,
+                          decoration: TextDecoration.underline,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ],
             ),
-          ],
+          ),
         ),
       ),
-    ),
-  );
+    );
   }
 }

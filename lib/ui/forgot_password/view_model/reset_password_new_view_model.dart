@@ -41,6 +41,8 @@ class ResetPasswordNewViewModel extends ChangeNotifier {
 
     try {
       await _authService.updatePassword(pass);
+      // Sign out the user after successful password update for security
+      await _authService.logOut();
       return true;
     } catch (e) {
       _setError(e.toString().replaceAll('Exception: ', ''));
