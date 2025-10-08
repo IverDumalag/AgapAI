@@ -39,6 +39,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final vm = context.watch<LoginViewModel>();
 
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -47,120 +48,129 @@ class _LoginScreenState extends State<LoginScreen> {
           onPressed: () => Navigator.pop(context),
         ),
       ),
-      body: Padding(
-        padding: const EdgeInsets.fromLTRB(35, 150, 35, 0),
-        child: Form(
-          key: _formKey,
-          child: Column(
-          children: [
-
-            // Login text
-            Text(
-              'Login',
-              style: AppTextStyles.h4(context).copyWith(
-                color: AppColors.primary,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'Welcome back! Let’s keep learning\ntogether.',
-              style: AppTextStyles.bodyM(context),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 50),
-
-            // Text fields
-            TextFormField(
-              decoration: const InputDecoration(labelText: 'Email'),
-              keyboardType: TextInputType.emailAddress,
-              autofillHints: const [AutofillHints.email],
-              validator: _validateEmail,
-              onChanged: vm.setEmail,
-            ),
-            const SizedBox(height: 20),
-            TextFormField(
-              decoration: InputDecoration(
-                labelText: 'Password',
-                suffixIcon: IconButton(
-                  icon: Icon(_showPassword ? Icons.visibility_off : Icons.visibility),
-                  onPressed: () => setState(() => _showPassword = !_showPassword),
-                ),
-              ),
-              obscureText: !_showPassword,
-              autofillHints: const [AutofillHints.password],
-              validator: _validatePassword,
-              onChanged: vm.setPassword,
-            ),
-
-            // Forgot password
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(
-                onPressed: () => context.go(AppRoutes.forgotPassword),
-                child: Text(
-                  'Forgot password?',
-                  style: AppTextStyles.labelM(context).copyWith(
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(35, 100, 35, 35),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              children: [
+                // Login text
+                Text(
+                  'Login',
+                  style: AppTextStyles.h4(context).copyWith(
                     color: AppColors.primary,
                   ),
                 ),
-              ),
-            ),
-            const SizedBox(height: 24),
-
-            // Login button
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-              onPressed: vm.isBusy
-                  ? null
-                  : () async {
-                      final valid = _formKey.currentState?.validate() ?? false;
-                      if (!valid) return;
-                      final success = await context.read<LoginViewModel>().logIn();
-                      if (success && context.mounted) {
-                        context.go(AppRoutes.home);
-                      } else {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Login failed')),
-                        );
-                      }
-                    },
-              child: vm.isBusy
-                  ? const SizedBox(height: 16, width: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Text('Login'),
-              ),
-            ),
-            const SizedBox(height: 50),
-
-            // Sign up
-            Wrap(
-              alignment: WrapAlignment.center,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
+                const SizedBox(height: 12),
                 Text(
-                  "Don't have an account? ",
+                  'Welcome back! Let’s keep learning\ntogether.',
                   style: AppTextStyles.bodyM(context),
+                  textAlign: TextAlign.center,
                 ),
-                TextButton(
-                  onPressed: () => context.push(AppRoutes.register),
-                  style: TextButton.styleFrom(
-                    padding: EdgeInsets.zero,
-                    minimumSize: const Size(0, 0),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                const SizedBox(height: 50),
+
+                // Text fields
+                TextFormField(
+                  decoration: const InputDecoration(labelText: 'Email'),
+                  keyboardType: TextInputType.emailAddress,
+                  autofillHints: const [AutofillHints.email],
+                  validator: _validateEmail,
+                  onChanged: vm.setEmail,
+                ),
+                const SizedBox(height: 20),
+                TextFormField(
+                  decoration: InputDecoration(
+                    labelText: 'Password',
+                    suffixIcon: IconButton(
+                      icon: Icon(_showPassword
+                          ? Icons.visibility_off
+                          : Icons.visibility),
+                      onPressed: () =>
+                          setState(() => _showPassword = !_showPassword),
+                    ),
                   ),
-                  child: Text(
-                    'Create new account',
-                    style: AppTextStyles.labelL(context).copyWith(
-                      color: AppColors.primary,
+                  obscureText: !_showPassword,
+                  autofillHints: const [AutofillHints.password],
+                  validator: _validatePassword,
+                  onChanged: vm.setPassword,
+                ),
+
+                // Forgot password
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: () => context.go(AppRoutes.forgotPassword),
+                    child: Text(
+                      'Forgot password?',
+                      style: AppTextStyles.labelM(context).copyWith(
+                        color: AppColors.primary,
+                      ),
                     ),
                   ),
                 ),
+                const SizedBox(height: 24),
+
+                // Login button
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: vm.isBusy
+                        ? null
+                        : () async {
+                            final valid =
+                                _formKey.currentState?.validate() ?? false;
+                            if (!valid) return;
+                            final success =
+                                await context.read<LoginViewModel>().logIn();
+                            if (success && context.mounted) {
+                              context.go(AppRoutes.home);
+                            } else {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text('Login failed')),
+                              );
+                            }
+                          },
+                    child: vm.isBusy
+                        ? const SizedBox(
+                            height: 16,
+                            width: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Text('Login'),
+                  ),
+                ),
+                const SizedBox(height: 50),
+
+                // Sign up
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      "Don't have an account? ",
+                      style: AppTextStyles.bodyM(context),
+                    ),
+                    TextButton(
+                      onPressed: () => context.push(AppRoutes.register),
+                      style: TextButton.styleFrom(
+                        padding: EdgeInsets.zero,
+                        minimumSize: const Size(0, 0),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      child: Text(
+                        'Create new account',
+                        style: AppTextStyles.labelL(context).copyWith(
+                          color: AppColors.primary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ],
             ),
-          ],
+          ),
         ),
       ),
-    ),
-  );
+    );
   }
 }

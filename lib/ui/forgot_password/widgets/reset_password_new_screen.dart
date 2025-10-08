@@ -44,113 +44,126 @@ class _ResetPasswordNewScreenState extends State<ResetPasswordNewScreen> {
   Widget build(BuildContext context) {
     final vm = context.watch<ResetPasswordNewViewModel>();
     return Scaffold(
-      body: Form(
-        key: _formKey,
-        child: Column(
-          children: [
-            SizedBox(height: 50),
-            // Back button
-            Align(
-              alignment: Alignment.centerLeft,
-              child: IconButton(
-                icon: const Icon(Icons.arrow_back_ios_new),
-                color: AppColors.primary,
-                onPressed: () => context.go(AppRoutes.resetPasswordCode),
-              ),
-            ),
-
-            Padding(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 35.0, vertical: 100.0),
-              child: Column(
-                children: [
-                  Text(
-                    'Create New Password',
-                    style: AppTextStyles.h4(context).copyWith(
+      resizeToAvoidBottomInset: false,
+      body: SafeArea(
+        child: SingleChildScrollView(
+          child: Form(
+            key: _formKey,
+            child: Column(
+              children: [
+                SizedBox(height: 50),
+                // Back button
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 16),
+                    child: IconButton(
+                      icon: const Icon(Icons.arrow_back_ios_new),
                       color: AppColors.primary,
+                      onPressed: () => context.go(AppRoutes.resetPasswordCode),
                     ),
-                    textAlign: TextAlign.center,
                   ),
-                  const SizedBox(height: 12),
-                  Text(
-                      'Set a strong password you\'ll remember to finish resetting your account.',
-                      style: AppTextStyles.bodyM(context),
-                      textAlign: TextAlign.center),
-                  const SizedBox(height: 40),
-                  TextFormField(
-                    controller: _passCtl,
-                    obscureText: !_show1,
-                    decoration: InputDecoration(
-                      labelText: 'New Password',
-                      suffixIcon: IconButton(
-                        icon: Icon(
-                            _show1 ? Icons.visibility_off : Icons.visibility),
-                        onPressed: () => setState(() => _show1 = !_show1),
+                ),
+
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 35.0, vertical: 100.0),
+                  child: Column(
+                    children: [
+                      Text(
+                        'Create New Password',
+                        style: AppTextStyles.h4(context).copyWith(
+                          color: AppColors.primary,
+                        ),
+                        textAlign: TextAlign.center,
                       ),
-                    ),
-                    validator: _validatePassword,
-                    autovalidateMode: AutovalidateMode.onUserInteraction,
-                  ),
-                  const SizedBox(height: 20),
-                  TextFormField(
-                    controller: _confirmCtl,
-                    obscureText: !_show2,
-                    decoration: InputDecoration(
-                      labelText: 'Confirm Password',
-                      suffixIcon: IconButton(
-                        icon: Icon(
-                            _show2 ? Icons.visibility_off : Icons.visibility),
-                        onPressed: () => setState(() => _show2 = !_show2),
+                      const SizedBox(height: 12),
+                      Text(
+                          'Set a strong password you\'ll remember to finish resetting your account.',
+                          style: AppTextStyles.bodyM(context),
+                          textAlign: TextAlign.center),
+                      const SizedBox(height: 40),
+                      TextFormField(
+                        controller: _passCtl,
+                        obscureText: !_show1,
+                        decoration: InputDecoration(
+                          labelText: 'New Password',
+                          suffixIcon: IconButton(
+                            icon: Icon(_show1
+                                ? Icons.visibility_off
+                                : Icons.visibility),
+                            onPressed: () => setState(() => _show1 = !_show1),
+                          ),
+                        ),
+                        validator: _validatePassword,
+                        autovalidateMode: AutovalidateMode.onUserInteraction,
                       ),
-                    ),
-                    validator: _validateConfirm,
-                    autovalidateMode: AutovalidateMode.onUserInteraction,
+                      const SizedBox(height: 20),
+                      TextFormField(
+                        controller: _confirmCtl,
+                        obscureText: !_show2,
+                        decoration: InputDecoration(
+                          labelText: 'Confirm Password',
+                          suffixIcon: IconButton(
+                            icon: Icon(_show2
+                                ? Icons.visibility_off
+                                : Icons.visibility),
+                            onPressed: () => setState(() => _show2 = !_show2),
+                          ),
+                        ),
+                        validator: _validateConfirm,
+                        autovalidateMode: AutovalidateMode.onUserInteraction,
+                      ),
+                      const SizedBox(height: 40),
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton(
+                          onPressed: vm.isBusy
+                              ? null
+                              : () async {
+                                  final valid =
+                                      _formKey.currentState?.validate() ??
+                                          false;
+                                  if (!valid) return;
+                                  final ok = await vm.submit(
+                                      _passCtl.text, _confirmCtl.text);
+                                  if (ok && context.mounted) {
+                                    context.go(AppRoutes.resetPasswordSuccess);
+                                  } else if (!ok &&
+                                      context.mounted &&
+                                      vm.error != null) {
+                                    // Show error snackbar when password update fails
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Row(
+                                          children: [
+                                            Icon(Icons.error,
+                                                color: Colors.white),
+                                            SizedBox(width: 8),
+                                            Expanded(child: Text(vm.error!)),
+                                          ],
+                                        ),
+                                        backgroundColor: Colors.red,
+                                        duration: Duration(seconds: 4),
+                                      ),
+                                    );
+                                  }
+                                },
+                          child: vm.isBusy
+                              ? const SizedBox(
+                                  height: 16,
+                                  width: 16,
+                                  child:
+                                      CircularProgressIndicator(strokeWidth: 2))
+                              : const Text('Save password'),
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 40),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: vm.isBusy
-                          ? null
-                          : () async {
-                              final valid =
-                                  _formKey.currentState?.validate() ?? false;
-                              if (!valid) return;
-                              final ok = await vm.submit(
-                                  _passCtl.text, _confirmCtl.text);
-                              if (ok && context.mounted) {
-                                context.go(AppRoutes.resetPasswordSuccess);
-                              } else if (!ok &&
-                                  context.mounted &&
-                                  vm.error != null) {
-                                // Show error snackbar when password update fails
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Row(
-                                      children: [
-                                        Icon(Icons.error, color: Colors.white),
-                                        SizedBox(width: 8),
-                                        Expanded(child: Text(vm.error!)),
-                                      ],
-                                    ),
-                                    backgroundColor: Colors.red,
-                                    duration: Duration(seconds: 4),
-                                  ),
-                                );
-                              }
-                            },
-                      child: vm.isBusy
-                          ? const SizedBox(
-                              height: 16,
-                              width: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2))
-                          : const Text('Save password'),
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

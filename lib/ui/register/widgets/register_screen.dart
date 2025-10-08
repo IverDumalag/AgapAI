@@ -9,6 +9,7 @@ import 'package:agapai/ui/register/view_model/register_view_model.dart';
 import 'package:agapai/ui/core/themes/text_styles.dart';
 import 'package:agapai/ui/core/themes/colors.dart';
 import 'package:agapai/ui/core/widgets/success_dialog.dart';
+import 'package:agapai/ui/core/utils/validation_utils.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -27,47 +28,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   // Inline legal modal removed; dedicated screens now handle full legal text.
 
-  String? _validateUsername(String? value) {
-    final v = value?.trim() ?? '';
-    if (v.isEmpty) return 'Username is required';
-    if (v.length < 3) return 'Username must be at least 3 characters';
-    return null;
-  }
-
-  String? _validateFirstName(String? value) {
-    final v = value?.trim() ?? '';
-    if (v.isEmpty) return 'First name is required';
-    if (v.length < 2) return 'First name must be at least 2 characters';
-    return null;
-  }
-
-  String? _validateLastName(String? value) {
-    final v = value?.trim() ?? '';
-    if (v.isEmpty) return 'Last name is required';
-    if (v.length < 2) return 'Last name must be at least 2 characters';
-    return null;
-  }
-
-  String? _validateEmail(String? value) {
-    final v = value?.trim() ?? '';
-    if (v.isEmpty) return 'Email is required';
-    final emailRegex = RegExp(r'^\S+@\S+\.[\w-]+$');
-    if (!emailRegex.hasMatch(v)) return 'Enter a valid email';
-    return null;
-  }
-
-  String? _validatePassword(String? value) {
-    final v = value ?? '';
-    if (v.isEmpty) return 'Password is required';
-    if (v.length < 6) return 'Password must be at least 6 characters';
-    return null;
-  }
-
   String? _validateConfirm(String? value) {
-    final v = value ?? '';
-    if (v.isEmpty) return 'Please confirm your password';
-    if (v != _passwordCtl.text) return 'Passwords do not match';
-    return null;
+    return ValidationUtils.validateConfirmPassword(value, _passwordCtl.text);
   }
 
   @override
@@ -130,11 +92,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                     decoration: const InputDecoration(
                                       labelText: 'First Name',
                                     ),
-                                    validator: _validateFirstName,
+                                    validator:
+                                        ValidationUtils.validateFirstName,
                                     onChanged: vm.setFirstName,
                                     inputFormatters: [
                                       FilteringTextInputFormatter.allow(
-                                          RegExp(r"[A-Za-z' -]")),
+                                          RegExp(r"[A-Za-z'-]")),
+                                      LengthLimitingTextInputFormatter(30),
                                     ],
                                   ),
                                 ),
@@ -145,7 +109,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                       labelText: 'Last Name',
                                       counterText: '',
                                     ),
-                                    validator: _validateLastName,
+                                    validator: ValidationUtils.validateLastName,
                                     onChanged: vm.setLastName,
                                     inputFormatters: [
                                       FilteringTextInputFormatter.allow(
@@ -163,11 +127,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 decoration: const InputDecoration(
                                   labelText: 'First Name',
                                 ),
-                                validator: _validateFirstName,
+                                validator: ValidationUtils.validateFirstName,
                                 onChanged: vm.setFirstName,
                                 inputFormatters: [
                                   FilteringTextInputFormatter.allow(
-                                      RegExp(r"[A-Za-z' -]")),
+                                      RegExp(r"[A-Za-z'-]")),
+                                  LengthLimitingTextInputFormatter(30),
                                 ],
                               ),
                               const SizedBox(height: 20),
@@ -175,11 +140,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 decoration: const InputDecoration(
                                   labelText: 'Last Name',
                                 ),
-                                validator: _validateLastName,
+                                validator: ValidationUtils.validateLastName,
                                 onChanged: vm.setLastName,
                                 inputFormatters: [
                                   FilteringTextInputFormatter.allow(
-                                      RegExp(r"[A-Za-z' -]")),
+                                      RegExp(r"[A-Za-z'-]")),
+                                  LengthLimitingTextInputFormatter(30),
                                 ],
                               ),
                             ],
@@ -191,7 +157,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       TextFormField(
                         decoration: const InputDecoration(labelText: 'Email'),
                         keyboardType: TextInputType.emailAddress,
-                        validator: _validateEmail,
+                        validator: ValidationUtils.validateEmail,
                         onChanged: vm.setEmail,
                       ),
                       const SizedBox(height: 20),
@@ -199,8 +165,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       TextFormField(
                         decoration:
                             const InputDecoration(labelText: 'Username'),
-                        validator: _validateUsername,
+                        validator: ValidationUtils.validateUsername,
                         onChanged: vm.setUsername,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.allow(
+                              RegExp(r"[A-Za-z0-9]")),
+                          LengthLimitingTextInputFormatter(30),
+                        ],
                       ),
                       const SizedBox(height: 20),
                       // Password
@@ -217,7 +188,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           ),
                         ),
                         obscureText: !_showPassword,
-                        validator: _validatePassword,
+                        validator: ValidationUtils.validatePassword,
                         onChanged: vm.setPassword,
                       ),
                       const SizedBox(height: 20),
