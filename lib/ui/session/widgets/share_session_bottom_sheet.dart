@@ -116,24 +116,26 @@ class ShareSessionBottomSheet extends StatelessWidget {
             height: 48,
             child: ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
-                backgroundColor: vm.isPublic
-                    ? AppColors.primary
-                    : AppColors.gray.withOpacity(0.3),
+                backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
               ),
-              icon: Icon(vm.isPublic ? Icons.link : Icons.lock),
+              icon: Icon(vm.isPublic ? Icons.link : Icons.public),
               label: Text(
-                vm.isPublic ? "Copy Share Link" : "Make Public to Share",
+                vm.isPublic ? "Copy Share Link" : "Make Public & Share",
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
-              onPressed: vm.isPublic
-                  ? () {
-                      vm.copyShareLink(context);
-                    }
-                  : null,
+              onPressed: () {
+                if (vm.isPublic) {
+                  // Already public, just copy the link
+                  vm.copyShareLink(context);
+                } else {
+                  // Make public first, then copy the link
+                  vm.makePublicAndShare(context);
+                }
+              },
             ),
           ),
 

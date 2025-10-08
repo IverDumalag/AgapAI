@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'dart:async';
 
 /// Global audio state provider that tracks the currently playing session across the app.
@@ -39,6 +40,19 @@ class GlobalAudioProvider extends ChangeNotifier {
   bool get hasCurrentSession => _currentSessionId != null && _currentSessionTitle != null;
   bool get shouldShowBar => hasCurrentSession || _keepBarVisible;
 
+  /// Safe notify that defers to the next frame if called during build
+  void _safeNotify() {
+    if (WidgetsBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+      // We're in the build phase, defer the notification
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        notifyListeners();
+      });
+    } else {
+      // Safe to notify immediately
+      notifyListeners();
+    }
+  }
+
   /// Update the current playing session
   void setCurrentSession({
     required String sessionId,
@@ -46,19 +60,19 @@ class GlobalAudioProvider extends ChangeNotifier {
   }) {
     _currentSessionId = sessionId;
     _currentSessionTitle = sessionTitle;
-    notifyListeners();
+    _safeNotify();
   }
 
   /// Update playing state
   void setPlayingState(bool playing) {
     _isPlaying = playing;
-    notifyListeners();
+    _safeNotify();
   }
 
   /// Update buffering state
   void setBufferingState(bool buffering) {
     _isBuffering = buffering;
-    notifyListeners();
+    _safeNotify();
   }
 
   /// Update progress and position
@@ -70,7 +84,7 @@ class GlobalAudioProvider extends ChangeNotifier {
     _progress = progress;
     _position = position;
     _duration = duration;
-    notifyListeners();
+    _safeNotify();
   }
 
   /// Clear current session (when playback stops)
@@ -88,7 +102,7 @@ class GlobalAudioProvider extends ChangeNotifier {
     _barVisibilityTimer?.cancel();
     // Remove the timer that would hide the bar
     
-    notifyListeners();
+    _safeNotify();
   }
 
   /// Set callbacks for controlling the active session
@@ -116,7 +130,7 @@ class GlobalAudioProvider extends ChangeNotifier {
     } else {
       // Fallback: just toggle the boolean if no callback is set
       _isPlaying = !_isPlaying;
-      notifyListeners();
+      _safeNotify();
     }
   }
 

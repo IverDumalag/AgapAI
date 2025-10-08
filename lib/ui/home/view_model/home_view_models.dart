@@ -62,6 +62,9 @@ class HomeTabViewModel extends ChangeNotifier {
       : _categoriesService = CategoriesService(),
         _sessionsService = SessionsService();
 
+  // Disposal flag to prevent notifyListeners after dispose
+  bool _disposed = false;
+
   // User profile data
   String _username = '';
   String _firstName = '';
@@ -84,9 +87,22 @@ class HomeTabViewModel extends ChangeNotifier {
   int get points => _points;
   bool get isLoading => _isLoading;
 
+  // Safe notifyListeners that checks if disposed
+  void _safeNotify() {
+    if (!_disposed) {
+      notifyListeners();
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+
   Future<void> loadUserProfile() async {
     _isLoading = true;
-    notifyListeners();
+    _safeNotify();
 
     try {
       final profileData = await _authService.getUserProfile();
@@ -108,7 +124,7 @@ class HomeTabViewModel extends ChangeNotifier {
       print('Error loading user profile: $e');
     } finally {
       _isLoading = false;
-      notifyListeners();
+      _safeNotify();
     }
   }
 
@@ -132,7 +148,7 @@ class HomeTabViewModel extends ChangeNotifier {
     _categoriesLoading = true;
     // Clear existing data to ensure skeletons show during loading
     _categories = [];
-    notifyListeners();
+    _safeNotify();
 
     try {
       final categoriesWithCount =
@@ -156,7 +172,7 @@ class HomeTabViewModel extends ChangeNotifier {
       _categories = [];
     } finally {
       _categoriesLoading = false;
-      notifyListeners();
+      _safeNotify();
     }
   }
 
@@ -171,7 +187,7 @@ class HomeTabViewModel extends ChangeNotifier {
   // Load recent sessions from database
   Future<void> loadRecentSessions() async {
     _recentSessionsLoading = true;
-    notifyListeners();
+    _safeNotify();
 
     try {
       final userSessions = await _sessionsService.getUserSessions();
@@ -199,7 +215,7 @@ class HomeTabViewModel extends ChangeNotifier {
       _recentSessions = [];
     } finally {
       _recentSessionsLoading = false;
-      notifyListeners();
+      _safeNotify();
     }
   }
 
@@ -214,6 +230,9 @@ class ExploreTabViewModel extends ChangeNotifier {
   final CategoriesService _categoriesService = CategoriesService();
   final SessionsService _sessionsService = SessionsService();
   final RecommendationService _recommendationService = RecommendationService();
+
+  // Disposal flag to prevent notifyListeners after dispose
+  bool _disposed = false;
 
   // Overall loading state for initial load - start as true to show skeletons initially
   bool _isInitializing = true;
@@ -244,13 +263,26 @@ class ExploreTabViewModel extends ChangeNotifier {
   List<RecentSessionItem> get searchResults => _searchResults;
   bool get searchLoading => _searchLoading;
 
+  // Safe notifyListeners that checks if disposed
+  void _safeNotify() {
+    if (!_disposed) {
+      notifyListeners();
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+
   // Load public sessions from database with intelligent recommendations
   Future<void> loadPublicSessions() async {
     _sessionsLoading = true;
     // Clear existing data to ensure skeletons show during loading
     _recommendedSessions = [];
     _trendingSessions = [];
-    notifyListeners();
+    _safeNotify();
 
     try {
       print('[ExploreTabViewModel] Loading public sessions...');
@@ -301,14 +333,14 @@ class ExploreTabViewModel extends ChangeNotifier {
       _trendingSessions = [];
     } finally {
       _sessionsLoading = false;
-      notifyListeners();
+      _safeNotify();
     }
   }
 
   // Initialize explore data
   Future<void> initializeExploreData() async {
     _isInitializing = true;
-    notifyListeners();
+    _safeNotify();
 
     try {
       await Future.wait([
@@ -317,14 +349,14 @@ class ExploreTabViewModel extends ChangeNotifier {
       ]);
     } finally {
       _isInitializing = false;
-      notifyListeners();
+      _safeNotify();
     }
   }
 
   // Load categories from database
   Future<void> loadCategories() async {
     _categoriesLoading = true;
-    notifyListeners();
+    _safeNotify();
 
     try {
       final categoriesWithCount =
@@ -347,7 +379,7 @@ class ExploreTabViewModel extends ChangeNotifier {
       _categories = [];
     } finally {
       _categoriesLoading = false;
-      notifyListeners();
+      _safeNotify();
     }
   }
 
@@ -368,13 +400,13 @@ class ExploreTabViewModel extends ChangeNotifier {
     if (_searchQuery.isEmpty) {
       _searchResults = [];
       _searchLoading = false;
-      notifyListeners();
+      _safeNotify();
       return;
     }
 
     _searchLoading = true;
     _searchResults = [];
-    notifyListeners();
+    _safeNotify();
 
     try {
       print('[ExploreTabViewModel] Searching for: $_searchQuery');
@@ -408,7 +440,7 @@ class ExploreTabViewModel extends ChangeNotifier {
       _searchResults = [];
     } finally {
       _searchLoading = false;
-      notifyListeners();
+      _safeNotify();
     }
   }
 
@@ -417,7 +449,7 @@ class ExploreTabViewModel extends ChangeNotifier {
     _searchQuery = '';
     _searchResults = [];
     _searchLoading = false;
-    notifyListeners();
+    _safeNotify();
   }
 }
 

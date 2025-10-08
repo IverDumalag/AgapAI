@@ -1,7 +1,9 @@
 import 'package:agapai/data/services/auth_service.dart';
 import 'package:agapai/data/services/points_services.dart';
+import 'package:agapai/services/pending_deep_link_service.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import 'package:flutter/foundation.dart';
 
 import 'package:agapai/routing/routes.dart';
 
@@ -68,24 +70,55 @@ export 'package:agapai/routing/routes.dart' show rootNavigatorKey;
 final goRouter = GoRouter(
   initialLocation: AppRoutes.splash,
   navigatorKey: rootNavigatorKey,
+  // Handle errors when GoRouter can't find a route (e.g., custom scheme deep links)
+  errorBuilder: (context, state) {
+    debugPrint('[Router] Error handling route: ${state.uri}');
+    // If it's a custom scheme (like agapai://), ignore and go to splash
+    // The DeepLinkHandler will handle the actual navigation
+    if (state.uri.scheme == 'agapai') {
+      debugPrint('[Router] Ignoring custom scheme, DeepLinkHandler will process it');
+      return const SplashScreen();
+    }
+    // For other errors, show error screen or redirect to home
+    debugPrint('[Router] Unknown route error, redirecting to splash');
+    return const SplashScreen();
+  },
+  // Disable automatic deep link handling - we handle it manually in DeepLinkHandler
+  // This prevents GoRouter from trying to navigate to "agapai://session/21" as a route
   redirect: (context, state) {
+    // Block any non-HTTP(S) schemes from being processed as routes
+    // BUT only if we're trying to navigate TO that scheme, not FROM it
+    final currentLocation = state.matchedLocation;
+    
+    // If the current matched location is already a valid route (starts with /), allow it
+    if (currentLocation.startsWith('/')) {
+      // This is a normal route, proceed with auth checks
+    } else if (state.uri.scheme != 'http' && state.uri.scheme != 'https' && state.uri.scheme != 'file' && state.uri.scheme != '') {
+      debugPrint('[Router] Blocking non-HTTP scheme: ${state.uri.scheme}, redirecting to splash');
+      // Return splash to prevent error, deep link handler will navigate properly
+      return AppRoutes.splash;
+    }
+    
     final authService = AuthService();
     final isLoggedIn = authService.isAuthenticated;
-    final isGoingToAuth = state.matchedLocation == AppRoutes.landing ||
-        state.matchedLocation == AppRoutes.login ||
-        state.matchedLocation == AppRoutes.register ||
-        state.matchedLocation == AppRoutes.forgotPassword ||
-        state.matchedLocation == AppRoutes.resetPasswordCode ||
-        state.matchedLocation == AppRoutes.verifyEmail ||
-        state.matchedLocation == AppRoutes.checkMail;
+    final isGoingToAuth = currentLocation == AppRoutes.landing ||
+        currentLocation == AppRoutes.login ||
+        currentLocation == AppRoutes.register ||
+        currentLocation == AppRoutes.forgotPassword ||
+        currentLocation == AppRoutes.resetPasswordCode ||
+        currentLocation == AppRoutes.verifyEmail ||
+        currentLocation == AppRoutes.checkMail;
+
+    // Check if navigating to a session detail (deep link)
+    final isSessionDeepLink = currentLocation.startsWith('/session/');
 
     // Allow password reset flow screens even when authenticated (special case for password reset flow)
     final isPasswordResetFlow =
-        state.matchedLocation == AppRoutes.resetPasswordNew ||
-            state.matchedLocation == AppRoutes.resetPasswordSuccess;
+        currentLocation == AppRoutes.resetPasswordNew ||
+            currentLocation == AppRoutes.resetPasswordSuccess;
 
     // Allow splash screen to always load
-    if (state.matchedLocation == AppRoutes.splash) {
+    if (currentLocation == AppRoutes.splash) {
       return null;
     }
 
@@ -96,7 +129,18 @@ final goRouter = GoRouter(
     }
 
     // If user is not logged in and trying to access protected screens, redirect to landing
+    // NO EXCEPTION: Session deep links now REQUIRE authentication
     if (!isLoggedIn && !isGoingToAuth) {
+      // If trying to access a session via deep link, save it for post-login redirect
+      if (isSessionDeepLink) {
+        debugPrint('[Router] User not authenticated - saving pending deep link: $currentLocation');
+        // Save the pending deep link (async, but don't wait)
+        PendingDeepLinkService.savePendingDeepLink(currentLocation).then((_) {
+          debugPrint('[Router] Pending deep link saved successfully');
+        });
+      } else {
+        debugPrint('[Router] Redirecting to landing - not logged in');
+      }
       return AppRoutes.landing;
     }
 

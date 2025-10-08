@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import 'package:agapai/routing/routes.dart';
 import 'package:agapai/ui/login/view_model/login_view_model.dart';
+import 'package:agapai/services/pending_deep_link_service.dart';
 
 import 'package:agapai/ui/core/themes/text_styles.dart';
 import 'package:agapai/ui/core/themes/colors.dart';
@@ -124,7 +125,18 @@ class _LoginScreenState extends State<LoginScreen> {
                             final success =
                                 await context.read<LoginViewModel>().logIn();
                             if (success && context.mounted) {
-                              context.go(AppRoutes.home);
+                              // Check for pending deep link after successful login
+                              final pendingLink = await PendingDeepLinkService.getPendingDeepLink();
+                              if (pendingLink != null && pendingLink.isNotEmpty) {
+                                print('[LoginScreen] Found pending deep link: $pendingLink');
+                                // Clear the pending deep link
+                                await PendingDeepLinkService.clearPendingDeepLink();
+                                // Navigate to the pending deep link
+                                context.go(pendingLink);
+                              } else {
+                                // No pending deep link, go to home
+                                context.go(AppRoutes.home);
+                              }
                             } else {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(content: Text('Login failed')),
