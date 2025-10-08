@@ -365,9 +365,9 @@ class _SessionsTabScreenState extends State<SessionsTabScreen> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Delete Session'),
+        title: const Text('Archive Session'),
         content: Text(
-            'Are you sure you want to delete "${session.item.title}"? You can undo this action before exiting the app.'),
+            'Are you sure you want to archive "${session.item.title}"? You can undo this action before exiting the app.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
@@ -381,7 +381,7 @@ class _SessionsTabScreenState extends State<SessionsTabScreen> {
               if (!success && context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    content: Text('Failed to delete session'),
+                    content: Text('Failed to archive session'),
                     backgroundColor: Colors.red,
                   ),
                 );
@@ -397,7 +397,7 @@ class _SessionsTabScreenState extends State<SessionsTabScreen> {
               }
             },
             style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('Delete'),
+            child: const Text('Archive'),
           ),
         ],
       ),

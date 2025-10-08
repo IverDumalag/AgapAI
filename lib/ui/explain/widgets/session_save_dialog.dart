@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:agapai/ui/core/themes/colors.dart';
 import 'package:agapai/ui/core/themes/text_styles.dart';
 import 'package:agapai/ui/explain/view_model/session_save_view_model.dart';
@@ -37,8 +38,6 @@ class _SessionSaveForm extends StatefulWidget {
 }
 
 class _SessionSaveFormState extends State<_SessionSaveForm> {
-  bool showMore = false;
-
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<SessionSaveViewModel>();
@@ -110,6 +109,9 @@ class _SessionSaveFormState extends State<_SessionSaveForm> {
                 TextField(
                   controller: vm.titleController,
                   style: AppTextStyles.bodyM(context),
+                  inputFormatters: [
+                    LengthLimitingTextInputFormatter(50),
+                  ],
                   decoration: InputDecoration(
                     labelText: 'Session Title',
                     hintText: 'Give this session a memorable name…',
@@ -119,25 +121,31 @@ class _SessionSaveFormState extends State<_SessionSaveForm> {
                     floatingLabelBehavior: FloatingLabelBehavior.always,
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: AppColors.gray.withOpacity(0.3)),
+                      borderSide:
+                          BorderSide(color: AppColors.gray.withOpacity(0.3)),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: AppColors.gray.withOpacity(0.3)),
+                      borderSide:
+                          BorderSide(color: AppColors.gray.withOpacity(0.3)),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: AppColors.primary, width: 1.5),
+                      borderSide:
+                          BorderSide(color: AppColors.primary, width: 1.5),
                     ),
                     errorBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: Colors.red.shade300, width: 1.5),
+                      borderSide:
+                          BorderSide(color: Colors.red.shade300, width: 1.5),
                     ),
                     focusedErrorBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: Colors.red.shade300, width: 1.5),
+                      borderSide:
+                          BorderSide(color: Colors.red.shade300, width: 1.5),
                     ),
                     errorText: vm.titleError,
+                    counterText: '${vm.titleController.text.length}/50',
                     prefixIcon: Icon(
                       Icons.edit_note,
                       color: vm.titleError != null
@@ -171,11 +179,13 @@ class _SessionSaveFormState extends State<_SessionSaveForm> {
                     floatingLabelBehavior: FloatingLabelBehavior.always,
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: AppColors.gray.withOpacity(0.3)),
+                      borderSide:
+                          BorderSide(color: AppColors.gray.withOpacity(0.3)),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: AppColors.gray.withOpacity(0.3)),
+                      borderSide:
+                          BorderSide(color: AppColors.gray.withOpacity(0.3)),
                     ),
                     prefixIcon: Icon(
                       Icons.category_outlined,
@@ -225,7 +235,8 @@ class _SessionSaveFormState extends State<_SessionSaveForm> {
                         ),
                         child: Icon(
                           vm.isPublic ? Icons.public : Icons.lock_outline,
-                          color: vm.isPublic ? AppColors.primary : AppColors.gray,
+                          color:
+                              vm.isPublic ? AppColors.primary : AppColors.gray,
                           size: 20,
                         ),
                       ),
@@ -263,44 +274,6 @@ class _SessionSaveFormState extends State<_SessionSaveForm> {
                     ],
                   ),
                 ),
-
-                if (!showMore)
-                  Center(
-                    child: TextButton.icon(
-                      onPressed: () => setState(() => showMore = true),
-                      icon: const Icon(Icons.expand_more),
-                      label: Text(
-                        'Add notes',
-                        style: AppTextStyles.labelM(context).copyWith(
-                          color: AppColors.primary,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                  ),
-
-                if (showMore)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 16.0),
-                    child: TextField(
-                      controller: vm.notesController,
-                      style: AppTextStyles.bodyM(context),
-                      decoration: InputDecoration(
-                        labelText: 'Notes & Reflections',
-                        hintText: 'Add any thoughts or key takeaways...',
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        prefixIcon: Icon(Icons.note_add, color: AppColors.primary),
-                        filled: true,
-                        fillColor: AppColors.surfaceVariant.withOpacity(0.3),
-                      ),
-                      maxLines: 3,
-                      minLines: 3,
-                      onChanged: vm.setNotes,
-                      textCapitalization: TextCapitalization.sentences,
-                    ),
-                  ),
 
                 const SizedBox(height: 28),
 

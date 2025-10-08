@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:agapai/ui/session_management/view_model/session_create_view_model.dart';
 import 'package:agapai/ui/core/themes/colors.dart';
@@ -157,11 +158,21 @@ class _SessionCreateScreenState extends State<SessionCreateScreen> {
           // Session Name
           TextFormField(
             initialValue: vm.sessionName,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: 'Session Name *',
               hintText: 'Enter session name',
-              border: OutlineInputBorder(),
+              border: const OutlineInputBorder(),
+              counterText: '${vm.sessionName.length}/50',
+              helperText: vm.sessionName.length > 50
+                  ? 'Exceeds 50 character limit'
+                  : null,
+              helperStyle: vm.sessionName.length > 50
+                  ? const TextStyle(color: Colors.red)
+                  : null,
             ),
+            inputFormatters: [
+              LengthLimitingTextInputFormatter(50),
+            ],
             onChanged: vm.setSessionName,
           ),
           const SizedBox(height: 16),

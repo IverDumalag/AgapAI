@@ -41,7 +41,8 @@ class AssessmentResult {
       prosody: (json['prosody'] as num).toDouble(),
       referenceTranscription: json['reference_transcription'] ?? '',
       speechScore: (json['speech_score'] as num).toDouble(),
-      userProsodyMetrics: UserProsodyMetrics.fromJson(json['user_prosody_metrics']),
+      userProsodyMetrics:
+          UserProsodyMetrics.fromJson(json['user_prosody_metrics']),
       userSpeakingRateWps: (json['user_speaking_rate_wps'] as num).toDouble(),
       userTranscription: json['user_transcription'] ?? '',
     );
@@ -84,13 +85,19 @@ class FluencyBreakdown {
       pausePenalty: (json['pause_penalty'] as num).toDouble(),
       rateComponent: (json['rate_component'] as num).toDouble(),
       rateScore: (json['rate_score'] as num).toDouble(),
-      rawFluencyBeforeClamp: (json['raw_fluency_before_clamp'] as num).toDouble(),
+      rawFluencyBeforeClamp:
+          (json['raw_fluency_before_clamp'] as num).toDouble(),
       refPauseCount: json['ref_pause_count'] as int,
-      refSilenceDurationsS: (json['ref_silence_durations_s'] as List).map((e) => (e as num).toDouble()).toList(),
-      referenceSpeakingRateWps: (json['reference_speaking_rate_wps'] as num).toDouble(),
+      refSilenceDurationsS: (json['ref_silence_durations_s'] as List)
+          .map((e) => (e as num).toDouble())
+          .toList(),
+      referenceSpeakingRateWps:
+          (json['reference_speaking_rate_wps'] as num).toDouble(),
       userFillerCount: json['user_filler_count'] as int,
       userPauseCount: json['user_pause_count'] as int,
-      userSilenceDurationsS: (json['user_silence_durations_s'] as List).map((e) => (e as num).toDouble()).toList(),
+      userSilenceDurationsS: (json['user_silence_durations_s'] as List)
+          .map((e) => (e as num).toDouble())
+          .toList(),
     );
   }
 }
@@ -125,11 +132,13 @@ class NlpAssessment {
       coherenceScore: (json['coherence_score'] as num).toDouble(),
       correctedText: json['corrected_text'] ?? '',
       explanation: json['explanation'] ?? '',
-      grammarErrors: (json['grammar_errors'] as List).map((e) => e.toString()).toList(),
+      grammarErrors:
+          (json['grammar_errors'] as List).map((e) => e.toString()).toList(),
       grammarScore: (json['grammar_score'] as num).toDouble(),
       nlpScore: (json['nlp_score'] as num).toDouble(),
       rawModelOutput: json['raw_model_output'] ?? '',
-      suggestions: (json['suggestions'] as List).map((e) => e.toString()).toList(),
+      suggestions:
+          (json['suggestions'] as List).map((e) => e.toString()).toList(),
       topicalityScore: (json['topicality_score'] as num).toDouble(),
       vocabScore: (json['vocab_score'] as num).toDouble(),
     );
@@ -160,7 +169,7 @@ class UserProsodyMetrics {
 }
 
 class AssessmentService {
-  static const String _baseUrl = 'https://agapai.nuconnect.net';
+  static const String _baseUrl = 'http://137.184.249.194:8080';
   static const String _assessEndpoint = '/assess';
 
   Future<AssessmentResult?> assessAudio({
@@ -173,29 +182,33 @@ class AssessmentService {
       debugPrint('[AssessmentService] Target URL: $_baseUrl$_assessEndpoint');
       debugPrint('[AssessmentService] Audio file path: ${audioFile.path}');
       debugPrint('[AssessmentService] Summary text: $summary');
-      
+
       // Validate audio file
       debugPrint('[AssessmentService] Validating audio file...');
       final audioExists = await audioFile.exists();
       debugPrint('[AssessmentService] Audio file exists: $audioExists');
-      
+
       if (!audioExists) {
-        debugPrint('[AssessmentService] ❌ ERROR: Audio file does not exist at path: ${audioFile.path}');
+        debugPrint(
+            '[AssessmentService] ❌ ERROR: Audio file does not exist at path: ${audioFile.path}');
         return null;
       }
-      
+
       final audioSize = await audioFile.length();
-      debugPrint('[AssessmentService] Audio file size: $audioSize bytes (${(audioSize / 1024).toStringAsFixed(2)} KB)');
-      
+      debugPrint(
+          '[AssessmentService] Audio file size: $audioSize bytes (${(audioSize / 1024).toStringAsFixed(2)} KB)');
+
       // Validate audio file format
       final fileName = audioFile.path.split('/').last;
       debugPrint('[AssessmentService] Audio file name: $fileName');
-      debugPrint('[AssessmentService] File extension check: ${fileName.toLowerCase().endsWith('.mp3') ? 'MP3 ✓' : 'NOT MP3 ⚠️'}');
-      
+      debugPrint(
+          '[AssessmentService] File extension check: ${fileName.toLowerCase().endsWith('.mp3') ? 'MP3 ✓' : 'NOT MP3 ⚠️'}');
+
       // Validate if it's a proper audio file
       final isValidAudio = await AudioConverter.isValidAudioFile(audioFile);
-      debugPrint('[AssessmentService] Audio file validation: ${isValidAudio ? 'VALID ✓' : 'INVALID ❌'}');
-      
+      debugPrint(
+          '[AssessmentService] Audio file validation: ${isValidAudio ? 'VALID ✓' : 'INVALID ❌'}');
+
       if (!isValidAudio) {
         debugPrint('[AssessmentService] ❌ ERROR: Invalid audio file detected');
         return null;
@@ -217,7 +230,7 @@ class AssessmentService {
       debugPrint('  - Filename: ${audioMultipartFile.filename}');
       debugPrint('  - Content type: ${audioMultipartFile.contentType}');
       debugPrint('  - File length: ${audioMultipartFile.length} bytes');
-      
+
       request.files.add(audioMultipartFile);
 
       // Add summary as topic
@@ -228,11 +241,13 @@ class AssessmentService {
       debugPrint('  - URL: $uri');
       debugPrint('  - Method: POST');
       debugPrint('  - Fields: ${request.fields}');
-      debugPrint('  - Files: ${request.files.map((f) => '${f.field} (${f.filename}, ${f.length} bytes)').toList()}');
+      debugPrint(
+          '  - Files: ${request.files.map((f) => '${f.field} (${f.filename}, ${f.length} bytes)').toList()}');
       debugPrint('[AssessmentService] Sending HTTP request...');
 
       final streamedResponse = await request.send();
-      debugPrint('[AssessmentService] Received streamed response, converting to response...');
+      debugPrint(
+          '[AssessmentService] Received streamed response, converting to response...');
       final response = await http.Response.fromStream(streamedResponse);
 
       debugPrint('[AssessmentService] HTTP Response received:');
@@ -241,45 +256,53 @@ class AssessmentService {
       debugPrint('  - Headers: ${response.headers}');
       debugPrint('  - Content length: ${response.contentLength}');
       debugPrint('  - Response body length: ${response.body.length}');
-      debugPrint('  - Response body preview: ${response.body.length > 200 ? "${response.body.substring(0, 200)}..." : response.body}');
+      debugPrint(
+          '  - Response body preview: ${response.body.length > 200 ? "${response.body.substring(0, 200)}..." : response.body}');
 
       if (response.statusCode == 200) {
         debugPrint('[AssessmentService] ✅ SUCCESS: Received 200 OK response');
         debugPrint('[AssessmentService] Parsing JSON response...');
-        
+
         try {
           final jsonData = jsonDecode(response.body);
           debugPrint('[AssessmentService] JSON parsed successfully');
-          debugPrint('[AssessmentService] JSON keys: ${jsonData.keys.toList()}');
-          
+          debugPrint(
+              '[AssessmentService] JSON keys: ${jsonData.keys.toList()}');
+
           final result = AssessmentResult.fromJson(jsonData);
-          debugPrint('[AssessmentService] ✅ AssessmentResult object created successfully');
+          debugPrint(
+              '[AssessmentService] ✅ AssessmentResult object created successfully');
           debugPrint('[AssessmentService] Result summary:');
           debugPrint('  - Accuracy: ${result.accuracy}');
           debugPrint('  - Fluency: ${result.fluency}');
           debugPrint('  - Overall Score: ${result.overallLearningScore}');
           debugPrint('  - User Transcription: "${result.userTranscription}"');
-          debugPrint('=== ASSESSMENT SERVICE: AUDIO ASSESSMENT END (SUCCESS) ===');
+          debugPrint(
+              '=== ASSESSMENT SERVICE: AUDIO ASSESSMENT END (SUCCESS) ===');
           return result;
         } catch (jsonError, jsonStackTrace) {
           debugPrint('[AssessmentService] ❌ JSON parsing error: $jsonError');
           debugPrint('[AssessmentService] JSON stack trace: $jsonStackTrace');
-          debugPrint('=== ASSESSMENT SERVICE: AUDIO ASSESSMENT END (JSON ERROR) ===');
+          debugPrint(
+              '=== ASSESSMENT SERVICE: AUDIO ASSESSMENT END (JSON ERROR) ===');
           return null;
         }
       } else {
-        debugPrint('[AssessmentService] ❌ HTTP ERROR: Assessment failed with status: ${response.statusCode}');
+        debugPrint(
+            '[AssessmentService] ❌ HTTP ERROR: Assessment failed with status: ${response.statusCode}');
         debugPrint('[AssessmentService] Error response body: ${response.body}');
         debugPrint('[AssessmentService] Possible causes:');
         debugPrint('  - Server is down or unreachable');
         debugPrint('  - Invalid audio format or corrupted file');
         debugPrint('  - Authentication issues');
         debugPrint('  - Server-side processing error');
-        debugPrint('=== ASSESSMENT SERVICE: AUDIO ASSESSMENT END (HTTP ERROR) ===');
+        debugPrint(
+            '=== ASSESSMENT SERVICE: AUDIO ASSESSMENT END (HTTP ERROR) ===');
         return null;
       }
     } catch (e, stackTrace) {
-      debugPrint('=== ASSESSMENT SERVICE: AUDIO ASSESSMENT END (EXCEPTION) ===');
+      debugPrint(
+          '=== ASSESSMENT SERVICE: AUDIO ASSESSMENT END (EXCEPTION) ===');
       debugPrint('[AssessmentService] ❌ CRITICAL ERROR during assessment:');
       debugPrint('[AssessmentService] Error type: ${e.runtimeType}');
       debugPrint('[AssessmentService] Error message: $e');

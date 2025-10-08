@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:agapai/ui/session_management/view_model/session_edit_view_model.dart';
 import 'package:agapai/ui/core/themes/colors.dart';
@@ -12,6 +13,11 @@ class SessionEditScreen extends StatefulWidget {
 }
 
 class _SessionEditScreenState extends State<SessionEditScreen> {
+  int _countWords(String text) {
+    if (text.trim().isEmpty) return 0;
+    return text.trim().split(RegExp(r'\s+')).length;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -105,11 +111,21 @@ class _SessionEditScreenState extends State<SessionEditScreen> {
           // Session Name
           TextFormField(
             initialValue: vm.sessionName,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: 'Session Name *',
               hintText: 'Enter session name',
-              border: OutlineInputBorder(),
+              border: const OutlineInputBorder(),
+              counterText: '${vm.sessionName.length}/50',
+              helperText: vm.sessionName.length > 50
+                  ? 'Exceeds 50 character limit'
+                  : null,
+              helperStyle: vm.sessionName.length > 50
+                  ? const TextStyle(color: Colors.red)
+                  : null,
             ),
+            inputFormatters: [
+              LengthLimitingTextInputFormatter(50),
+            ],
             onChanged: vm.setSessionName,
           ),
           const SizedBox(height: 16),
@@ -134,10 +150,17 @@ class _SessionEditScreenState extends State<SessionEditScreen> {
           // Summary Text
           TextFormField(
             initialValue: vm.summaryText,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: 'Summary Text *',
               hintText: 'Enter session summary',
-              border: OutlineInputBorder(),
+              border: const OutlineInputBorder(),
+              counterText: '${_countWords(vm.summaryText)}/1000 words',
+              helperText: _countWords(vm.summaryText) > 1000
+                  ? 'Exceeds 1000 word limit'
+                  : null,
+              helperStyle: _countWords(vm.summaryText) > 1000
+                  ? const TextStyle(color: Colors.red)
+                  : null,
             ),
             maxLines: 4,
             onChanged: vm.setSummaryText,

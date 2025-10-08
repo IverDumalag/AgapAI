@@ -194,6 +194,7 @@ class SessionCreateViewModel extends ChangeNotifier {
   /// Validation
   bool get canProceedFromStep0 =>
       _sessionName.trim().isNotEmpty &&
+      _sessionName.length <= 50 &&
       _summaryText.trim().isNotEmpty &&
       _categoryId != null;
 

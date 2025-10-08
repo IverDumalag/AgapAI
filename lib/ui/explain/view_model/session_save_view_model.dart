@@ -3,12 +3,10 @@ import 'package:intl/intl.dart';
 
 class SessionSaveViewModel extends ChangeNotifier {
   final TextEditingController titleController;
-  final TextEditingController notesController = TextEditingController();
 
   String? titleError;
   DateTime date;
   String? topic;
-  String? notes;
   bool isPublic;
 
   final List<String> topics = [
@@ -35,7 +33,13 @@ class SessionSaveViewModel extends ChangeNotifier {
   String get dateString => DateFormat('MMM dd, yyyy').format(date);
 
   void setTitle(String value) {
-    titleError = (value.trim().isEmpty) ? 'Please enter a title' : null;
+    if (value.trim().isEmpty) {
+      titleError = 'Please enter a title';
+    } else if (value.length > 50) {
+      titleError = 'Title must not exceed 50 characters';
+    } else {
+      titleError = null;
+    }
     notifyListeners();
   }
 
@@ -46,11 +50,6 @@ class SessionSaveViewModel extends ChangeNotifier {
 
   void setTopic(String? value) {
     topic = value;
-    notifyListeners();
-  }
-
-  void setNotes(String value) {
-    notes = value;
     notifyListeners();
   }
 
@@ -70,14 +69,13 @@ class SessionSaveViewModel extends ChangeNotifier {
       'title': titleController.text.trim(),
       'date': date.toIso8601String(),
       'topic': topic,
-      'notes': notes,
       'isPublic': isPublic,
       'createdAt': DateTime.now().toIso8601String(),
     };
-    
+
     // Simulate save operation
     await Future.delayed(const Duration(milliseconds: 500));
-    
+
     // Here you would actually save to database/API
     print('Saving session: $sessionData');
   }
@@ -85,7 +83,6 @@ class SessionSaveViewModel extends ChangeNotifier {
   @override
   void dispose() {
     titleController.dispose();
-    notesController.dispose();
     super.dispose();
   }
 }
