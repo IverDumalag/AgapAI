@@ -147,6 +147,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             if (!valid) return;
                             final ok = await vm.register();
                             if (ok && context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                      'Verification code sent to your email! Please check your email.'),
+                                  backgroundColor: Colors.green,
+                                ),
+                              );
                               context.go(AppRoutes.verifyEmail,
                                   extra: vm.email);
                             }

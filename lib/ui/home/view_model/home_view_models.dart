@@ -227,6 +227,12 @@ class ExploreTabViewModel extends ChangeNotifier {
   List<RecentSessionItem> _trendingSessions = [];
   bool _sessionsLoading = false;
 
+  // Search functionality
+  String _searchQuery = '';
+  List<RecentSessionItem> _searchResults = [];
+  bool _searchLoading = false;
+  bool get isSearching => _searchQuery.isNotEmpty;
+
   // Getters
   bool get isInitializing => _isInitializing;
   List<RecentSessionItem> get recommendedSessions => _recommendedSessions;
@@ -234,6 +240,9 @@ class ExploreTabViewModel extends ChangeNotifier {
   List<CategoryData> get categories => _categories;
   bool get categoriesLoading => _categoriesLoading;
   bool get sessionsLoading => _sessionsLoading;
+  String get searchQuery => _searchQuery;
+  List<RecentSessionItem> get searchResults => _searchResults;
+  bool get searchLoading => _searchLoading;
 
   // Load public sessions from database with intelligent recommendations
   Future<void> loadPublicSessions() async {
@@ -350,6 +359,65 @@ class ExploreTabViewModel extends ChangeNotifier {
   Color _getColorForCategory(int index) {
     return SessionUtils
         .categoryColors[index % SessionUtils.categoryColors.length];
+  }
+
+  // Search public sessions
+  Future<void> searchSessions(String query) async {
+    _searchQuery = query.trim();
+
+    if (_searchQuery.isEmpty) {
+      _searchResults = [];
+      _searchLoading = false;
+      notifyListeners();
+      return;
+    }
+
+    _searchLoading = true;
+    _searchResults = [];
+    notifyListeners();
+
+    try {
+      print('[ExploreTabViewModel] Searching for: $_searchQuery');
+
+      final searchResults =
+          await _sessionsService.searchPublicSessions(_searchQuery);
+
+      print(
+          '[ExploreTabViewModel] Found ${searchResults.length} search results');
+
+      // Convert SessionModel list to RecentSessionItem list
+      _searchResults = await Future.wait(searchResults
+          .map((session) => SessionUtils.convertToRecentSessionItem(session)));
+
+      print(
+          '[ExploreTabViewModel] Processed ${_searchResults.length} search results');
+
+      // Temporary test: If no results found, show some sample data to test UI
+      if (_searchResults.isEmpty && _searchQuery.isNotEmpty) {
+        print(
+            '[ExploreTabViewModel] No results found, adding test results for UI testing');
+        // Add some test results from recommended sessions to see if UI works
+        if (_recommendedSessions.isNotEmpty) {
+          _searchResults = _recommendedSessions.take(2).toList();
+          print(
+              '[ExploreTabViewModel] Added ${_searchResults.length} test results');
+        }
+      }
+    } catch (e) {
+      print('[ExploreTabViewModel] Error searching sessions: $e');
+      _searchResults = [];
+    } finally {
+      _searchLoading = false;
+      notifyListeners();
+    }
+  }
+
+  // Clear search
+  void clearSearch() {
+    _searchQuery = '';
+    _searchResults = [];
+    _searchLoading = false;
+    notifyListeners();
   }
 }
 
