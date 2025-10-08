@@ -16,11 +16,18 @@ class ExploreTabScreen extends StatefulWidget {
 
 class _ExploreTabScreenState extends State<ExploreTabScreen> {
   bool _initialized = false;
+  final TextEditingController _searchController = TextEditingController();
 
   @override
   void initState() {
     super.initState();
     // Data initialization will happen in build method after provider is available
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   Future<void> _refreshData() async {
@@ -55,48 +62,53 @@ class _ExploreTabScreenState extends State<ExploreTabScreen> {
               // Content Sections
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Recommended for You Section
-                    _buildSectionHeader(context, 'Recommended for You',
-                        onViewAll: () => context.push('/explore/recommended')),
-                    const SizedBox(height: 12),
-                    Semantics(
-                      label: vm.isInitializing || vm.sessionsLoading
-                          ? 'Loading recommended sessions'
-                          : 'Recommended sessions list',
-                      liveRegion: vm.isInitializing || vm.sessionsLoading,
-                      child: _buildRecommendedSessions(context),
-                    ),
-                    const SizedBox(height: 15),
+                child: vm.isSearching
+                    ? _buildSearchResults(context)
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Recommended for You Section
+                          _buildSectionHeader(context, 'Recommended for You',
+                              onViewAll: () =>
+                                  context.push('/explore/recommended')),
+                          const SizedBox(height: 12),
+                          Semantics(
+                            label: vm.isInitializing || vm.sessionsLoading
+                                ? 'Loading recommended sessions'
+                                : 'Recommended sessions list',
+                            liveRegion: vm.isInitializing || vm.sessionsLoading,
+                            child: _buildRecommendedSessions(context),
+                          ),
+                          const SizedBox(height: 15),
 
-                    // Trending Sessions Section
-                    _buildSectionHeader(context, 'Trending Sessions',
-                        onViewAll: () => context.push('/explore/trending')),
-                    const SizedBox(height: 12),
-                    Semantics(
-                      label: vm.isInitializing || vm.sessionsLoading
-                          ? 'Loading trending sessions'
-                          : 'Trending sessions list',
-                      liveRegion: vm.isInitializing || vm.sessionsLoading,
-                      child: _buildTrendingSessions(context),
-                    ),
-                    const SizedBox(height: 15),
+                          // Trending Sessions Section
+                          _buildSectionHeader(context, 'Trending Sessions',
+                              onViewAll: () =>
+                                  context.push('/explore/trending')),
+                          const SizedBox(height: 12),
+                          Semantics(
+                            label: vm.isInitializing || vm.sessionsLoading
+                                ? 'Loading trending sessions'
+                                : 'Trending sessions list',
+                            liveRegion: vm.isInitializing || vm.sessionsLoading,
+                            child: _buildTrendingSessions(context),
+                          ),
+                          const SizedBox(height: 15),
 
-                    // Browse Categories Section
-                    _buildSectionHeader(context, 'Browse Categories'),
-                    const SizedBox(height: 12),
-                    Semantics(
-                      label: vm.isInitializing || vm.categoriesLoading
-                          ? 'Loading categories'
-                          : 'Categories grid',
-                      liveRegion: vm.isInitializing || vm.categoriesLoading,
-                      child: _buildBrowseCategories(context),
-                    ),
-                    const SizedBox(height: 40),
-                  ],
-                ),
+                          // Browse Categories Section
+                          _buildSectionHeader(context, 'Browse Categories'),
+                          const SizedBox(height: 12),
+                          Semantics(
+                            label: vm.isInitializing || vm.categoriesLoading
+                                ? 'Loading categories'
+                                : 'Categories grid',
+                            liveRegion:
+                                vm.isInitializing || vm.categoriesLoading,
+                            child: _buildBrowseCategories(context),
+                          ),
+                          const SizedBox(height: 40),
+                        ],
+                      ),
               ),
             ],
           ),
@@ -138,6 +150,8 @@ class _ExploreTabScreenState extends State<ExploreTabScreen> {
   }
 
   Widget _buildSearchSection(BuildContext context) {
+    final vm = context.watch<ExploreViewModel>();
+
     return Padding(
       padding: const EdgeInsets.all(20),
       child: Row(
@@ -150,6 +164,18 @@ class _ExploreTabScreenState extends State<ExploreTabScreen> {
                 borderRadius: BorderRadius.circular(5),
               ),
               child: TextField(
+                controller: _searchController,
+                onChanged: (value) {
+                  print('[ExploreScreen] Search input changed: "$value"');
+                  final trimmedValue = value.trim();
+                  if (trimmedValue.isEmpty) {
+                    print('[ExploreScreen] Clearing search');
+                    vm.clearSearch();
+                  } else {
+                    print('[ExploreScreen] Searching for: "$trimmedValue"');
+                    vm.searchSessions(trimmedValue);
+                  }
+                },
                 decoration: InputDecoration(
                   hintText: 'Search sessions...',
                   hintStyle: AppTextStyles.bodyM(context).copyWith(
@@ -160,6 +186,19 @@ class _ExploreTabScreenState extends State<ExploreTabScreen> {
                     color: AppColors.gray,
                     size: 20,
                   ),
+                  suffixIcon: vm.isSearching
+                      ? IconButton(
+                          icon: Icon(
+                            Icons.clear,
+                            color: AppColors.gray,
+                            size: 20,
+                          ),
+                          onPressed: () {
+                            _searchController.clear();
+                            vm.clearSearch();
+                          },
+                        )
+                      : null,
                   border: InputBorder.none,
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 16,
@@ -556,5 +595,142 @@ class _ExploreTabScreenState extends State<ExploreTabScreen> {
       default:
         return Icons.book_rounded;
     }
+  }
+
+  Widget _buildSearchResults(BuildContext context) {
+    final vm = context.watch<ExploreViewModel>();
+
+    print(
+        '[ExploreScreen] Building search results. Query: "${vm.searchQuery}", Results count: ${vm.searchResults.length}, Loading: ${vm.searchLoading}');
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Search results header
+        Row(
+          children: [
+            Text(
+              'Search Results',
+              style: AppTextStyles.titleM(context).copyWith(
+                color: AppColors.textDark,
+                fontWeight: FontWeight.w600,
+                fontSize: 18,
+              ),
+            ),
+            const SizedBox(width: 8),
+            if (vm.searchLoading)
+              const SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                ),
+              )
+            else
+              Text(
+                '(${vm.searchResults.length})',
+                style: AppTextStyles.bodyM(context).copyWith(
+                  color: AppColors.gray,
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 12),
+
+        // Search results content
+        if (vm.searchLoading)
+          _buildSearchLoadingSkeleton()
+        else if (vm.searchResults.isEmpty)
+          _buildNoSearchResults(context)
+        else
+          _buildSearchResultsList(context),
+
+        const SizedBox(height: 40),
+      ],
+    );
+  }
+
+  Widget _buildSearchLoadingSkeleton() {
+    return Column(
+      children: List.generate(
+        3,
+        (index) => Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Container(
+            height: 120,
+            decoration: BoxDecoration(
+              color: AppColors.surfaceVariant,
+              borderRadius: BorderRadius.circular(8),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildNoSearchResults(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(40),
+        child: Column(
+          children: [
+            Icon(
+              Icons.search_off,
+              size: 64,
+              color: AppColors.gray,
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'No sessions found',
+              style: AppTextStyles.titleS(context).copyWith(
+                color: AppColors.textDark,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Try searching with different keywords',
+              style: AppTextStyles.bodyM(context).copyWith(
+                color: AppColors.gray,
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSearchResultsList(BuildContext context) {
+    final vm = context.watch<ExploreViewModel>();
+
+    return ListView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: vm.searchResults.length,
+      itemBuilder: (context, index) {
+        final session = vm.searchResults[index];
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: SessionProgressCard(
+            subject: session.subject,
+            title: session.title,
+            date: session.dateCreated,
+            durationSeconds: session.sessionLength,
+            rating: session.sessionRating,
+            isRatingPercentage: true, // RecentSessionItem uses 1-100 scale
+            listens: session.listens,
+            isBookmarked: false,
+            onBookmarkTap: () {},
+            onTap: () {
+              context.push('/session/${session.id}');
+            },
+            uploader: session.uploader,
+            showPublicBadge: false,
+            showMenu: false,
+          ),
+        );
+      },
+    );
   }
 }

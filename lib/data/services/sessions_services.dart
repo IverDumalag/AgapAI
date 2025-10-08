@@ -89,6 +89,80 @@ class SessionsService {
     }
   }
 
+  /// Search public sessions by title or description
+  Future<List<SessionModel>> searchPublicSessions(String query,
+      {int limit = 20}) async {
+    try {
+      if (query.trim().isEmpty) {
+        return [];
+      }
+
+      print('SessionsService: Searching for query: "$query"');
+
+      // First try database-level search with correct column names
+      try {
+        final dbResponse = await _client
+            .from('sessions')
+            .select('*')
+            .eq('public', true)
+            .or('session_name.ilike.%$query%,summary_text.ilike.%$query%')
+            .order('num_of_listens', ascending: false)
+            .limit(limit);
+
+        final dbResults = dbResponse
+            .map<SessionModel>((json) => SessionModel.fromJson(json))
+            .toList();
+
+        print(
+            'SessionsService: Database search returned ${dbResults.length} results');
+
+        if (dbResults.isNotEmpty) {
+          return dbResults;
+        }
+      } catch (e) {
+        print(
+            'SessionsService: Database search failed: $e, falling back to local search');
+      }
+
+      // Fallback: Use local filtering for more reliable search
+      final response = await _client
+          .from('sessions')
+          .select('*')
+          .eq('public', true)
+          .order('num_of_listens', ascending: false);
+
+      print(
+          'SessionsService: Retrieved ${response.length} public sessions for local filtering');
+
+      // Filter results locally for more reliable search
+      final allSessions = response
+          .map<SessionModel>((json) => SessionModel.fromJson(json))
+          .toList();
+
+      final filteredSessions = allSessions
+          .where((session) {
+            final queryLower = query.toLowerCase();
+            final titleMatch =
+                session.sessionName.toLowerCase().contains(queryLower);
+            final descMatch =
+                session.summaryText.toLowerCase().contains(queryLower);
+            return titleMatch || descMatch;
+          })
+          .take(limit)
+          .toList();
+
+      print(
+          'SessionsService: Local search returned ${filteredSessions.length} filtered results');
+      return filteredSessions;
+    } on PostgrestException catch (e) {
+      print('SessionsService: Error searching public sessions: ${e.message}');
+      return [];
+    } catch (e) {
+      print('SessionsService: General error searching public sessions: $e');
+      return [];
+    }
+  }
+
   /// Get sessions by category
   Future<List<SessionModel>> getSessionsByCategory(int categoryId,
       {int limit = 50}) async {
