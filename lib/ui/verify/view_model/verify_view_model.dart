@@ -78,6 +78,17 @@ class VerifyViewModel extends ChangeNotifier {
         } else {
           print('No username found in metadata');
         }
+
+        // Sign out the user to prevent automatic login after verification
+        // User should go to login screen to manually log in
+        try {
+          await _auth.logOut();
+          print('User signed out after successful verification');
+        } catch (signOutError) {
+          print('Sign out after verification failed: $signOutError');
+          // Don't fail the verification if sign out fails
+        }
+
         return true;
       } else {
         _error = 'Verification failed';
