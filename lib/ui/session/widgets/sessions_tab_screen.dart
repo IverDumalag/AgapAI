@@ -139,6 +139,7 @@ class _SessionsTabScreenState extends State<SessionsTabScreen> {
                                     onDelete: () =>
                                         _deleteSession(context, vm, s),
                                     isPublic: s.isPublic,
+                                    showMenu: true,
                                   );
                                 },
                               ),

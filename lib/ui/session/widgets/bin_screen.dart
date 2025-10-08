@@ -5,6 +5,7 @@ import 'package:agapai/ui/core/themes/text_styles.dart';
 import 'package:agapai/ui/core/themes/colors.dart';
 import 'package:agapai/ui/session/view_model/session_view_model.dart';
 import 'package:agapai/domain/models/session_archive_model.dart';
+import 'package:agapai/ui/session/widgets/session_progress_card.dart';
 
 class BinScreen extends StatefulWidget {
   const BinScreen({Key? key}) : super(key: key);
@@ -186,6 +187,7 @@ class _BinScreenState extends State<BinScreen> {
     return Consumer<SessionsTabViewModel>(
       builder: (context, vm, child) {
         return Scaffold(
+          backgroundColor: Colors.white,
           appBar: AppBar(
             backgroundColor: Colors.white,
             title: Column(
@@ -338,6 +340,12 @@ class _BinScreenState extends State<BinScreen> {
         final archive = archivedSessions[index];
         final isSelected = _selectedItems.contains(archive.originalSessionId);
 
+        // Calculate overall score if available, otherwise use a default
+        final overallScore = archive.overallScore ?? 0.0;
+
+        // Calculate duration in seconds
+        final durationSeconds = archive.duration?.inSeconds ?? 0;
+
         return GestureDetector(
           onLongPress: () {
             HapticFeedback.mediumImpact();
@@ -347,11 +355,10 @@ class _BinScreenState extends State<BinScreen> {
               ? () => _toggleSelection(archive.originalSessionId)
               : null,
           child: Container(
-            padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: isSelected
                   ? AppColors.primary.withOpacity(0.1)
-                  : Colors.white,
+                  : const Color.fromARGB(255, 250, 250, 255),
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
                 color: isSelected
@@ -359,88 +366,134 @@ class _BinScreenState extends State<BinScreen> {
                     : AppColors.gray.withOpacity(0.2),
                 width: isSelected ? 2 : 1,
               ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.05),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ],
             ),
-            child: Row(
-              children: [
-                if (_isSelectionMode)
-                  Container(
-                    margin: const EdgeInsets.only(right: 12),
-                    child: Icon(
-                      isSelected
-                          ? Icons.check_circle
-                          : Icons.radio_button_unchecked,
-                      color: isSelected ? AppColors.primary : AppColors.gray,
-                    ),
-                  ),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        archive.sessionName,
-                        style: AppTextStyles.titleS(context).copyWith(
-                          color: AppColors.textDark,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.archive_outlined,
-                            size: 16,
-                            color: AppColors.gray,
+            child: _isSelectionMode
+                ? Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Row(
+                      children: [
+                        Container(
+                          margin: const EdgeInsets.only(right: 12),
+                          child: Icon(
+                            isSelected
+                                ? Icons.check_circle
+                                : Icons.radio_button_unchecked,
+                            color:
+                                isSelected ? AppColors.primary : AppColors.gray,
                           ),
-                          const SizedBox(width: 6),
-                          Text(
-                            'Archived ${_formatArchiveDate(archive.archivedAt)}',
-                            style: AppTextStyles.bodyS(context).copyWith(
-                              color: AppColors.gray,
+                        ),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                archive.sessionName,
+                                style: AppTextStyles.titleS(context).copyWith(
+                                  color: AppColors.textDark,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Row(
+                                children: [
+                                  Icon(
+                                    Icons.archive_outlined,
+                                    size: 16,
+                                    color: AppColors.gray,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    'Archived ${_formatArchiveDate(archive.archivedAt)}',
+                                    style:
+                                        AppTextStyles.bodyS(context).copyWith(
+                                      color: AppColors.gray,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                : Stack(
+                    children: [
+                      SessionProgressCard(
+                        subject:
+                            archive.summaryText, // Use summary text as subject
+                        title: archive.sessionName,
+                        date: archive.sessionDateCreated,
+                        durationSeconds: durationSeconds,
+                        rating: overallScore,
+                        isRatingPercentage: true,
+                        donutSize: 60,
+                        listens: archive.numOfListens,
+                        isBookmarked: false,
+                        onBookmarkTap: () {},
+                        onTap: null, // Disable tap for archived sessions
+                        uploader:
+                            'Archived Session', // Could be improved with actual user data
+                        onEdit: null,
+                        onDelete: null,
+                        isPublic: archive.isPublic,
+                        showMenu: false,
+                        showPublicBadge: false,
+                      ),
+                      // Custom restore button overlay
+                      Positioned(
+                        top: 0,
+                        bottom: 0,
+                        right: 16,
+                        child: Center(
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: AppColors.primary,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: TextButton(
+                              onPressed: () async {
+                                final success = await vm.restoreArchivedSession(
+                                    archive.originalSessionId);
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(success
+                                          ? '${archive.sessionName} restored'
+                                          : 'Failed to restore ${archive.sessionName}'),
+                                      backgroundColor:
+                                          success ? Colors.green : Colors.red,
+                                    ),
+                                  );
+
+                                  if (success) {
+                                    await _loadArchivedSessions(); // Refresh the list
+                                    if (_archivedSessions.isEmpty) {
+                                      Navigator.of(context)
+                                          .pop(); // Go back if no more items
+                                    }
+                                  }
+                                }
+                              },
+                              style: TextButton.styleFrom(
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 12, vertical: 4),
+                                minimumSize: Size.zero,
+                              ),
+                              child: const Text(
+                                'Restore',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
                             ),
                           ),
-                        ],
+                        ),
                       ),
                     ],
                   ),
-                ),
-                if (!_isSelectionMode) ...[
-                  const SizedBox(width: 12),
-                  TextButton(
-                    onPressed: () async {
-                      final success = await vm
-                          .restoreArchivedSession(archive.originalSessionId);
-                      if (mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(success
-                                ? '${archive.sessionName} restored'
-                                : 'Failed to restore ${archive.sessionName}'),
-                            backgroundColor:
-                                success ? Colors.green : Colors.red,
-                          ),
-                        );
-
-                        if (success) {
-                          await _loadArchivedSessions(); // Refresh the list
-                          if (_archivedSessions.isEmpty) {
-                            Navigator.of(context)
-                                .pop(); // Go back if no more items
-                          }
-                        }
-                      }
-                    },
-                    child: const Text('Restore'),
-                  ),
-                ],
-              ],
-            ),
           ),
         );
       },
