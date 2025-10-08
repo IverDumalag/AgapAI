@@ -31,7 +31,7 @@ class _HomeTabScreenState extends State<HomeTabScreen> {
   Widget build(BuildContext context) {
     final vm = context.watch<HomeTabViewModel>();
     final notificationVm = context.watch<NotificationViewModel>();
-    
+
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
@@ -162,7 +162,14 @@ class _HomeTabScreenState extends State<HomeTabScreen> {
                 ],
               ),
               const SizedBox(height: 16),
-              RecentSessions(items: vm.recentSessions),
+
+              // Recent Sessions Content with Loading State
+              vm.recentSessionsLoading
+                  ? const SizedBox(
+                      height: 100,
+                      child: Center(child: CircularProgressIndicator()),
+                    )
+                  : RecentSessions(items: vm.recentSessions),
             ],
           ),
         ),

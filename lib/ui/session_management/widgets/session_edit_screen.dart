@@ -42,7 +42,7 @@ class _SessionEditScreenState extends State<SessionEditScreen> {
             leading: IconButton(
               icon: const Icon(Icons.arrow_back_ios_new),
               color: AppColors.primary,
-              onPressed: () => Navigator.of(context).maybePop(),
+              onPressed: () => Navigator.of(context).pop(false),
             ),
           ),
           body: _buildBody(vm),
@@ -205,7 +205,7 @@ class _SessionEditScreenState extends State<SessionEditScreen> {
           backgroundColor: Colors.green,
         ),
       );
-      Navigator.of(context).pop();
+      Navigator.of(context).pop(true); // Return true to indicate success
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(

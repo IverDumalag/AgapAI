@@ -22,7 +22,6 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
   late TextEditingController _usernameController;
   bool _isLoading = false;
   String? _errorMessage;
-  bool _avatarLoadedSuccessfully = false;
 
   @override
   void initState() {
@@ -33,8 +32,6 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
         TextEditingController(text: widget.viewModel.lastName);
     _usernameController =
         TextEditingController(text: widget.viewModel.username);
-    _avatarLoadedSuccessfully = widget.viewModel.avatarUrl != null &&
-        widget.viewModel.avatarUrl!.isNotEmpty;
   }
 
   @override
@@ -157,25 +154,11 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
                                     loadingBuilder:
                                         (context, child, loadingProgress) {
                                       if (loadingProgress == null) {
-                                        WidgetsBinding.instance
-                                            .addPostFrameCallback((_) {
-                                          if (mounted)
-                                            setState(() =>
-                                                _avatarLoadedSuccessfully =
-                                                    true);
-                                        });
                                         return child;
                                       }
                                       return child;
                                     },
                                     errorBuilder: (context, error, stackTrace) {
-                                      WidgetsBinding.instance
-                                          .addPostFrameCallback((_) {
-                                        if (mounted)
-                                          setState(() =>
-                                              _avatarLoadedSuccessfully =
-                                                  false);
-                                      });
                                       return _buildDefaultAvatarDialog(
                                         _firstNameController.text.trim(),
                                         _lastNameController.text.trim(),
@@ -211,30 +194,6 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
                             ),
                           ),
                         ),
-                        // NEW: Remove avatar  only when existing and loaded
-                        if (hasAvatar && _avatarLoadedSuccessfully)
-                          Positioned(
-                            top: -6,
-                            right: 28,
-                            child: Tooltip(
-                              message: 'Remove photo',
-                              child: GestureDetector(
-                                onTap: _removeAvatar,
-                                child: Container(
-                                  width: 28,
-                                  height: 28,
-                                  decoration: BoxDecoration(
-                                    color: Colors.red.shade400,
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                        color: AppColors.white, width: 2),
-                                  ),
-                                  child: const Icon(Icons.close,
-                                      color: AppColors.white, size: 14),
-                                ),
-                              ),
-                            ),
-                          ),
                       ],
                     ),
                   ),
@@ -358,31 +317,8 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
     setState(() => _isLoading = true);
     try {
       final success = await widget.viewModel.updateAvatar();
-      if (success && mounted) {
-        setState(() => _avatarLoadedSuccessfully =
-            false); // will re-evaluate on load builder
-      } else if (mounted) {
+      if (!success && mounted) {
         _showError(widget.viewModel.error ?? 'Failed to update avatar');
-      }
-    } catch (e) {
-      _showError('Error: ${e.toString()}');
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
-
-  Future<void> _removeAvatar() async {
-    _clearError();
-    setState(() => _isLoading = true);
-    try {
-      final success = await widget.viewModel.removeAvatar();
-      if (success && mounted) {
-        setState(() => _avatarLoadedSuccessfully = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Profile photo removed')),
-        );
-      } else if (mounted) {
-        _showError(widget.viewModel.error ?? 'Failed to remove avatar');
       }
     } catch (e) {
       _showError('Error: ${e.toString()}');

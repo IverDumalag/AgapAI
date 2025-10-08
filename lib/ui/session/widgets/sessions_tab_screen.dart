@@ -348,8 +348,15 @@ class _SessionsTabScreenState extends State<SessionsTabScreen> {
     );
   }
 
-  void _editSession(BuildContext context, SessionDisplay session) {
-    context.push('/session-management/edit/${session.item.id}');
+  void _editSession(BuildContext context, SessionDisplay session) async {
+    final result =
+        await context.push('/session-management/edit/${session.item.id}');
+
+    // If the session was successfully updated, refresh the sessions list
+    if (result == true && mounted) {
+      final vm = context.read<SessionsTabViewModel>();
+      vm.loadSessions();
+    }
   }
 
   void _deleteSession(
