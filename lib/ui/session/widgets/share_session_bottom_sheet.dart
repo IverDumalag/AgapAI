@@ -7,9 +7,124 @@ import 'package:agapai/ui/session/view_model/selected_session_view_model.dart';
 class ShareSessionBottomSheet extends StatelessWidget {
   const ShareSessionBottomSheet({super.key});
 
+  Future<void> _showMakePublicConfirmation(
+    BuildContext context,
+    SelectedSessionViewModel vm,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext dialogContext) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          title: Row(
+            children: [
+              Icon(Icons.public, color: AppColors.primary),
+              const SizedBox(width: 12),
+              const Text('Make Session Public?'),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Making this session public will:',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 12),
+              _buildConfirmationPoint(
+                Icons.visibility,
+                'Allow anyone to view this session',
+              ),
+              const SizedBox(height: 8),
+              _buildConfirmationPoint(
+                Icons.link,
+                'Enable sharing via link',
+              ),
+              const SizedBox(height: 8),
+              _buildConfirmationPoint(
+                Icons.search,
+                'Make it discoverable in explore',
+              ),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.info_outline,
+                      color: AppColors.primary,
+                      size: 20,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'You can make it private again later',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: AppColors.textDark,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(
+                'Cancel',
+                style: TextStyle(color: AppColors.gray),
+              ),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              child: const Text('Make Public'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed == true) {
+      await vm.setPublic(true);
+    }
+  }
+
+  Widget _buildConfirmationPoint(IconData icon, String text) {
+    return Row(
+      children: [
+        Icon(icon, size: 18, color: AppColors.primary),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            text,
+            style: const TextStyle(fontSize: 14),
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<SelectedSessionViewModel>();
+    final isOwner = vm.isOwner;
     return AnimatedContainer(
       duration: const Duration(milliseconds: 300),
       padding: EdgeInsets.fromLTRB(
@@ -32,7 +147,7 @@ class ShareSessionBottomSheet extends StatelessWidget {
           ),
           const SizedBox(height: 18),
 
-          // Header with Toggle
+          // Header with Toggle (only for owners)
           Row(
             children: [
               Container(
@@ -56,13 +171,52 @@ class ShareSessionBottomSheet extends StatelessWidget {
                 ),
               ),
               const Spacer(),
-              Switch.adaptive(
-                value: vm.isPublic,
-                activeColor: AppColors.primary,
-                onChanged: (val) {
-                  vm.setPublic(val);
-                },
-              ),
+              // Only show toggle if user owns the session
+              if (isOwner)
+                Switch.adaptive(
+                  value: vm.isPublic,
+                  activeColor: AppColors.primary,
+                  onChanged: (val) async {
+                    if (!vm.isPublic && val) {
+                      // Changing to public, show confirmation
+                      await _showMakePublicConfirmation(context, vm);
+                    } else {
+                      // Changing to private, no confirmation needed
+                      await vm.setPublic(val);
+                    }
+                  },
+                ),
+              // Show lock icon if not owner
+              if (!isOwner)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.gray.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        vm.isPublic ? Icons.public : Icons.lock,
+                        size: 16,
+                        color: AppColors.gray,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        vm.isPublic ? 'Public' : 'Private',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppColors.gray,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
             ],
           ),
 
@@ -94,13 +248,15 @@ class ShareSessionBottomSheet extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    vm.isPublic
-                        ? "This session is public. Anyone with the link can view it."
-                        : "This session is private. Only you can view it.",
+                    isOwner
+                        ? (vm.isPublic
+                            ? "This session is public. Anyone with the link can view it."
+                            : "This session is private. Only you can view it.")
+                        : (vm.isPublic
+                            ? "This is a public session. You can share the link."
+                            : "This is a private session. You cannot share it."),
                     style: AppTextStyles.bodyS(context).copyWith(
-                      color: vm.isPublic
-                          ? AppColors.textDark
-                          : AppColors.gray,
+                      color: vm.isPublic ? AppColors.textDark : AppColors.gray,
                     ),
                   ),
                 ),
@@ -116,26 +272,40 @@ class ShareSessionBottomSheet extends StatelessWidget {
             height: 48,
             child: ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
+                backgroundColor: vm.isPublic
+                    ? AppColors.primary
+                    : AppColors.gray.withOpacity(0.3),
+                foregroundColor: vm.isPublic ? Colors.white : AppColors.gray,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
               ),
-              icon: Icon(vm.isPublic ? Icons.link : Icons.public),
+              icon: Icon(
+                vm.isPublic
+                    ? Icons.link
+                    : (isOwner ? Icons.public : Icons.lock),
+              ),
               label: Text(
-                vm.isPublic ? "Copy Share Link" : "Make Public & Share",
+                vm.isPublic
+                    ? "Copy Share Link"
+                    : (isOwner ? "Make Public & Share" : "Session is Private"),
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
-              onPressed: () {
-                if (vm.isPublic) {
-                  // Already public, just copy the link
-                  vm.copyShareLink(context);
-                } else {
-                  // Make public first, then copy the link
-                  vm.makePublicAndShare(context);
-                }
-              },
+              onPressed: vm.isPublic
+                  ? () {
+                      // Already public, just copy the link
+                      vm.copyShareLink(context);
+                    }
+                  : (isOwner
+                      ? () async {
+                          // Owner can make public first
+                          await _showMakePublicConfirmation(context, vm);
+                          // If made public, copy link
+                          if (vm.isPublic) {
+                            vm.copyShareLink(context);
+                          }
+                        }
+                      : null), // Non-owners can't share private sessions
             ),
           ),
 
@@ -143,7 +313,9 @@ class ShareSessionBottomSheet extends StatelessWidget {
 
           // Info Text
           Text(
-            "Toggle session visibility to control sharing. Public sessions generate shareable links.",
+            isOwner
+                ? "Toggle session visibility to control sharing. Public sessions generate shareable links."
+                : "Only the session owner can change visibility settings.",
             style: AppTextStyles.bodyS(context).copyWith(
               color: AppColors.gray,
               fontSize: 12,

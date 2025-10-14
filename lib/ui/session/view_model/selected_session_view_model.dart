@@ -32,7 +32,8 @@ class SelectedSessionViewModel extends ChangeNotifier {
   final ShareLinkService _shareLinkService = ShareLinkService();
 
   SelectedSessionViewModel(this.sessionId) {
-    print('[SelectedSessionViewModel] Creating ViewModel for session: $sessionId');
+    print(
+        '[SelectedSessionViewModel] Creating ViewModel for session: $sessionId');
     // Clear any previous session from global audio provider
     _clearPreviousAudioSession();
     // Defer heavy loading (TTS/audio) until after first frame to avoid semantics rebuild timing issues.
@@ -48,9 +49,10 @@ class SelectedSessionViewModel extends ChangeNotifier {
     try {
       final globalProvider = GlobalAudioProvider();
       // Only clear if this is a different session
-      if (globalProvider.currentSessionId != null && 
+      if (globalProvider.currentSessionId != null &&
           globalProvider.currentSessionId != sessionId) {
-        print('[SelectedSessionViewModel] Clearing previous session: ${globalProvider.currentSessionId}');
+        print(
+            '[SelectedSessionViewModel] Clearing previous session: ${globalProvider.currentSessionId}');
         globalProvider.clearCurrentSession();
       }
     } catch (e) {
@@ -154,7 +156,8 @@ class SelectedSessionViewModel extends ChangeNotifier {
       }
 
       // Load session data from Supabase
-      print('[SelectedSessionViewModel] Fetching session from Supabase: $sessionIdInt');
+      print(
+          '[SelectedSessionViewModel] Fetching session from Supabase: $sessionIdInt');
       _session = await _sessionsService.getSessionById(sessionIdInt);
 
       if (_session == null) {
@@ -165,7 +168,8 @@ class SelectedSessionViewModel extends ChangeNotifier {
         return;
       }
 
-      print('[SelectedSessionViewModel] Session loaded: ${_session!.sessionName}');
+      print(
+          '[SelectedSessionViewModel] Session loaded: ${_session!.sessionName}');
 
       // Load category data
       _category =
@@ -185,7 +189,7 @@ class SelectedSessionViewModel extends ChangeNotifier {
       print('[SelectedSessionViewModel] Initializing TTS and audio player');
       await _initTts();
       await _prepareAudio();
-      
+
       print('[SelectedSessionViewModel] Session fully loaded and ready');
     } catch (e) {
       print('[SelectedSessionViewModel] Error loading session: $e');
@@ -199,16 +203,16 @@ class SelectedSessionViewModel extends ChangeNotifier {
   void copyShareLink(BuildContext context) {
     // Generate share message using ShareLinkService
     final shareMessage = _shareLinkService.getShareMessage(sessionId, title);
-    
+
     // Close any open dialogs
     Navigator.of(context).pop();
-    
+
     // Use Share.share() to open the system share sheet
     Share.share(
       shareMessage,
       subject: 'AgapAI Session: $title',
     );
-    
+
     // Show confirmation
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -243,7 +247,7 @@ class SelectedSessionViewModel extends ChangeNotifier {
       }
 
       print('[SelectedSessionViewModel] Making session public: $sessionIdInt');
-      
+
       final updatedSession = await _sessionsService.updateSession(
         sessionIdInt,
         isPublic: true,
@@ -263,7 +267,7 @@ class SelectedSessionViewModel extends ChangeNotifier {
       }
     } catch (e) {
       print('[SelectedSessionViewModel] Error making session public: $e');
-      
+
       // Show error to user
       Navigator.of(context).pop();
       ScaffoldMessenger.of(context).showSnackBar(
@@ -310,18 +314,19 @@ class SelectedSessionViewModel extends ChangeNotifier {
 
   Future<void> _prepareAudio() async {
     if (_disposed) {
-      print('[SelectedSessionViewModel] Skipping audio preparation - already disposed');
+      print(
+          '[SelectedSessionViewModel] Skipping audio preparation - already disposed');
       return;
     }
 
     try {
       print('[SelectedSessionViewModel] Preparing audio player');
-      
+
       // Cancel any existing subscriptions first
       await _posSub?.cancel();
       await _durSub?.cancel();
       await _stateSub?.cancel();
-      
+
       // Stop any existing playback
       try {
         await _player.stop();
@@ -421,17 +426,18 @@ class SelectedSessionViewModel extends ChangeNotifier {
 
       // Load the audio
       if (_disposed) {
-        print('[SelectedSessionViewModel] Skipping audio load - disposed during setup');
+        print(
+            '[SelectedSessionViewModel] Skipping audio load - disposed during setup');
         return;
       }
-      
+
       final dur = await _player.setUrl(urlToLoad);
-      
+
       if (_disposed) {
         print('[SelectedSessionViewModel] Disposed after audio load');
         return;
       }
-      
+
       _audioDuration = dur ?? Duration.zero;
       _audioPrepared = true;
       print('[SelectedSessionViewModel] Audio prepared successfully');
@@ -487,6 +493,17 @@ class SelectedSessionViewModel extends ChangeNotifier {
           _audioPosition = Duration.zero;
         }
         await _player.play();
+
+        // Increment listen count for the session (for all sessions)
+        if (_session != null) {
+          try {
+            await _sessionsService.incrementPlayCount(_session!.sessionId);
+            print(
+                'Incremented listen count for session ${_session!.sessionId}');
+          } catch (e) {
+            print('Error incrementing listen count: $e');
+          }
+        }
 
         // Record listen for points if this is not the user's own session
         if (_session != null) {
@@ -548,8 +565,9 @@ class SelectedSessionViewModel extends ChangeNotifier {
           throw Exception('Invalid session ID');
         }
 
-        print('[SelectedSessionViewModel] Setting session public status to: $value');
-        
+        print(
+            '[SelectedSessionViewModel] Setting session public status to: $value');
+
         // Update in database
         final updatedSession = await _sessionsService.updateSession(
           sessionIdInt,
@@ -559,16 +577,18 @@ class SelectedSessionViewModel extends ChangeNotifier {
         if (updatedSession != null) {
           // Update local state
           _session = updatedSession;
-          print('[SelectedSessionViewModel] Session visibility updated successfully');
+          print(
+              '[SelectedSessionViewModel] Session visibility updated successfully');
         } else {
           throw Exception('Failed to update session visibility');
         }
       } catch (e) {
-        print('[SelectedSessionViewModel] Error updating session visibility: $e');
+        print(
+            '[SelectedSessionViewModel] Error updating session visibility: $e');
         // Revert to previous state on error
         // Don't update _session, keep it as is
       }
-      
+
       notifyListeners();
     }
   }
@@ -587,22 +607,22 @@ class SelectedSessionViewModel extends ChangeNotifier {
   void dispose() {
     print('[SelectedSessionViewModel] Disposing session: $sessionId');
     _disposed = true;
-    
+
     // Cancel update timer
     _updateTimer?.cancel();
-    
+
     // Stop TTS
     try {
       _tts.stop();
     } catch (e) {
       print('[SelectedSessionViewModel] Error stopping TTS: $e');
     }
-    
+
     // Cancel all audio subscriptions
     _posSub?.cancel();
     _durSub?.cancel();
     _stateSub?.cancel();
-    
+
     // Stop and dispose audio player
     try {
       _player.stop();
@@ -610,7 +630,7 @@ class SelectedSessionViewModel extends ChangeNotifier {
     } catch (e) {
       print('[SelectedSessionViewModel] Error disposing player: $e');
     }
-    
+
     // Clear current session from global provider when this session is disposed
     if (_session != null) {
       try {
@@ -624,7 +644,7 @@ class SelectedSessionViewModel extends ChangeNotifier {
         print('[SelectedSessionViewModel] Error clearing global session: $e');
       }
     }
-    
+
     super.dispose();
   }
 

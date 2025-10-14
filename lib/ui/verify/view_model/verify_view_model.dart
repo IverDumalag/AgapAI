@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:agapai/data/services/auth_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -72,21 +72,16 @@ class VerifyViewModel extends ChangeNotifier {
             print('Profile created successfully during verification');
           } catch (profileError) {
             print('Profile creation failed: $profileError');
-            // Don't fail the verification if profile creation fails,
-            // but log it for debugging
           }
         } else {
           print('No username found in metadata');
         }
 
-        // Sign out the user to prevent automatic login after verification
-        // User should go to login screen to manually log in
         try {
           await _auth.logOut();
           print('User signed out after successful verification');
         } catch (signOutError) {
           print('Sign out after verification failed: $signOutError');
-          // Don't fail the verification if sign out fails
         }
 
         return true;
@@ -116,13 +111,12 @@ class VerifyViewModel extends ChangeNotifier {
 
     try {
       _setBusy(true);
-      setError(false); // Clear any existing errors
+      setError(false);
       _resendSuccess = false;
       await _auth.resendOTP(email);
       _resendSuccess = true;
-      _startResendTimer(); // Restart the timer after successful resend
+      _startResendTimer();
 
-      // Auto-hide success message after 4 seconds
       Timer(const Duration(seconds: 4), () {
         if (_resendSuccess) {
           _resendSuccess = false;

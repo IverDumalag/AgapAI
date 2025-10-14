@@ -1,7 +1,5 @@
 import 'package:flutter/foundation.dart';
 import 'package:agapai/data/services/sessions_services.dart';
-import 'package:agapai/data/services/session_history_services.dart';
-import 'package:agapai/data/services/session_history_score_services.dart';
 import 'package:agapai/data/services/categories_services.dart';
 import 'package:agapai/domain/models/sessions_model.dart';
 import 'package:agapai/domain/models/category_model.dart';
@@ -9,8 +7,6 @@ import 'package:agapai/domain/models/pending_deletion_model.dart';
 
 class SessionManagementViewModel extends ChangeNotifier {
   final SessionsService _sessionsService = SessionsService();
-  final SessionHistoryService _historyService = SessionHistoryService();
-  final SessionHistoryScoreService _scoreService = SessionHistoryScoreService();
   final CategoriesService _categoriesService = CategoriesService();
 
   List<SessionModel> _sessions = [];
@@ -35,11 +31,19 @@ class SessionManagementViewModel extends ChangeNotifier {
     notifyListeners();
 
     try {
-      _sessions = await _sessionsService.getUserSessions();
-      await loadCategories();
-      await loadPendingDeletions();
+      // OPTIMIZATION: Load sessions, categories, and pending deletions in parallel
+      final results = await Future.wait([
+        _sessionsService.getUserSessions(),
+        _categoriesService.getAllCategories(),
+        _sessionsService.pendingDeletionService.getPendingDeletions(),
+      ]);
+
+      _sessions = results[0] as List<SessionModel>;
+      _categories = results[1] as List<CategoryModel>;
+      _pendingDeletions = results[2] as List<PendingDeletionModel>;
     } catch (e) {
       _error = 'Failed to load sessions: $e';
+      print('Error loading sessions: $e');
     } finally {
       _isLoading = false;
       notifyListeners();
