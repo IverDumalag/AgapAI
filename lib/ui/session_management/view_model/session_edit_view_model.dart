@@ -72,10 +72,7 @@ class SessionEditViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setSummaryText(String value) {
-    _summaryText = value;
-    notifyListeners();
-  }
+  // setSummaryText removed - summary is read-only
 
   void setCategoryId(int? value) {
     _categoryId = value;
@@ -87,6 +84,11 @@ class SessionEditViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Check if the value is being changed to public
+  bool isChangingToPublic(bool newValue) {
+    return !_isPublic && newValue;
+  }
+
   /// Validation helpers
   int _countWords(String text) {
     if (text.trim().isEmpty) return 0;
@@ -96,12 +98,12 @@ class SessionEditViewModel extends ChangeNotifier {
   bool get isSessionNameValid =>
       _sessionName.trim().isNotEmpty && _sessionName.length <= 50;
 
+  // Summary text validation kept for display/reference only - field is read-only
   bool get isSummaryTextValid =>
       _summaryText.trim().isNotEmpty && _countWords(_summaryText) <= 1000;
 
-  /// Validation
-  bool get canUpdate =>
-      isSessionNameValid && isSummaryTextValid && _categoryId != null;
+  /// Validation - summary text excluded since it's read-only
+  bool get canUpdate => isSessionNameValid && _categoryId != null;
 
   /// Update session
   Future<bool> updateSession() async {
@@ -111,10 +113,6 @@ class SessionEditViewModel extends ChangeNotifier {
         _error = 'Session name is required';
       } else if (_sessionName.length > 50) {
         _error = 'Session name must not exceed 50 characters';
-      } else if (_summaryText.trim().isEmpty) {
-        _error = 'Summary text is required';
-      } else if (_countWords(_summaryText) > 1000) {
-        _error = 'Summary text must not exceed 1000 words';
       } else if (_categoryId == null) {
         _error = 'Please select a category';
       } else {

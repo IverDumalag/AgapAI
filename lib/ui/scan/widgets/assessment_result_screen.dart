@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:agapai/services/assessment_service.dart';
 import 'package:agapai/services/database_service.dart';
+import 'package:agapai/services/retake_session_service.dart';
 import 'package:agapai/ui/core/themes/text_styles.dart';
 import 'package:agapai/ui/core/themes/colors.dart';
 
@@ -560,20 +561,54 @@ class _AssessmentResultScreenState extends State<AssessmentResultScreen> {
     try {
       debugPrint('[AssessmentResultScreen] Saving results to database...');
       final databaseService = DatabaseService();
+      final retakeService = RetakeSessionService();
 
-      // Get category ID from category name
-      int? categoryId = await databaseService.getCategoryIdByName(categoryName);
+      Map<String, dynamic>? result;
 
-      final result = await databaseService.saveSessionResults(
-        sessionName:
-            sessionTitle.isNotEmpty ? sessionTitle : widget.sessionName,
-        summaryText: widget.summary,
-        audioFile: widget.audioFile,
-        imageFile: widget.imageFile,
-        assessmentResult: _assessmentResult!,
-        categoryId: categoryId ?? 1,
-        isPublic: _makePublic,
-      );
+      // Check if this is a retake session
+      if (retakeService.hasRetakeSession) {
+        debugPrint('[AssessmentResultScreen] Detected RETAKE session');
+        debugPrint(
+            '[AssessmentResultScreen] Session ID to update: ${retakeService.sessionId}');
+
+        // Parse session ID
+        final sessionIdInt = int.tryParse(retakeService.sessionId ?? '');
+        if (sessionIdInt == null) {
+          throw Exception('Invalid session ID for retake');
+        }
+
+        // Update existing session instead of creating new one
+        result = await databaseService.updateRetakeSession(
+          sessionId: sessionIdInt,
+          audioFile: widget.audioFile,
+          imageFile: widget.imageFile,
+          assessmentResult: _assessmentResult!,
+        );
+
+        // Clear retake session data after successful update
+        if (result != null) {
+          retakeService.clearRetakeSession();
+          debugPrint('[AssessmentResultScreen] Retake session data cleared');
+        }
+      } else {
+        debugPrint('[AssessmentResultScreen] Creating NEW session');
+
+        // Get category ID from category name
+        int? categoryId =
+            await databaseService.getCategoryIdByName(categoryName);
+
+        // Create new session (original behavior)
+        result = await databaseService.saveSessionResults(
+          sessionName:
+              sessionTitle.isNotEmpty ? sessionTitle : widget.sessionName,
+          summaryText: widget.summary,
+          audioFile: widget.audioFile,
+          imageFile: widget.imageFile,
+          assessmentResult: _assessmentResult!,
+          categoryId: categoryId ?? 1,
+          isPublic: _makePublic,
+        );
+      }
 
       if (result != null) {
         setState(() {

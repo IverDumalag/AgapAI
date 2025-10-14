@@ -147,23 +147,25 @@ class _SessionEditScreenState extends State<SessionEditScreen> {
           ),
           const SizedBox(height: 16),
 
-          // Summary Text
+          // Summary Text (Read-only)
           TextFormField(
             initialValue: vm.summaryText,
             decoration: InputDecoration(
-              labelText: 'Summary Text *',
-              hintText: 'Enter session summary',
+              labelText: 'Summary Text (Read-only)',
+              hintText: 'Session summary cannot be edited',
               border: const OutlineInputBorder(),
-              counterText: '${_countWords(vm.summaryText)}/1000 words',
-              helperText: _countWords(vm.summaryText) > 1000
-                  ? 'Exceeds 1000 word limit'
-                  : null,
-              helperStyle: _countWords(vm.summaryText) > 1000
-                  ? const TextStyle(color: Colors.red)
-                  : null,
+              counterText: '${_countWords(vm.summaryText)} words',
+              filled: true,
+              fillColor: AppColors.gray.withOpacity(0.05),
+              suffixIcon: Icon(
+                Icons.lock_outline,
+                color: AppColors.gray,
+                size: 20,
+              ),
             ),
             maxLines: 4,
-            onChanged: vm.setSummaryText,
+            enabled: false,
+            style: TextStyle(color: AppColors.textDark),
           ),
           const SizedBox(height: 16),
 
@@ -401,5 +403,120 @@ class _SessionEditScreenState extends State<SessionEditScreen> {
         ),
       );
     }
+  }
+
+  Future<void> _showMakePublicConfirmation(
+    BuildContext context,
+    SessionEditViewModel vm,
+    bool value,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext dialogContext) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          title: Row(
+            children: [
+              Icon(Icons.public, color: AppColors.primary),
+              const SizedBox(width: 12),
+              const Text('Make Session Public?'),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Making this session public will:',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 12),
+              _buildConfirmationPoint(
+                Icons.visibility,
+                'Allow anyone to view this session',
+              ),
+              const SizedBox(height: 8),
+              _buildConfirmationPoint(
+                Icons.link,
+                'Enable sharing via link',
+              ),
+              const SizedBox(height: 8),
+              _buildConfirmationPoint(
+                Icons.search,
+                'Make it discoverable in explore',
+              ),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.info_outline,
+                      color: AppColors.primary,
+                      size: 20,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'You can make it private again later',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: AppColors.textDark,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(
+                'Cancel',
+                style: TextStyle(color: AppColors.gray),
+              ),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              child: const Text('Make Public'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed == true) {
+      vm.setIsPublic(value);
+    }
+  }
+
+  Widget _buildConfirmationPoint(IconData icon, String text) {
+    return Row(
+      children: [
+        Icon(icon, size: 18, color: AppColors.primary),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            text,
+            style: const TextStyle(fontSize: 14),
+          ),
+        ),
+      ],
+    );
   }
 }

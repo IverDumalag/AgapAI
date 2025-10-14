@@ -76,17 +76,30 @@ class LeaderboardViewModel extends ChangeNotifier {
 
       switch (_selectedPeriod) {
         case LeaderboardPeriod.weekly:
-          data = await _pointsService.getWeeklyLeaderboard();
           rankPeriod = 'weekly';
           break;
         case LeaderboardPeriod.monthly:
-          data = await _pointsService.getMonthlyLeaderboard();
           rankPeriod = 'monthly';
           break;
         case LeaderboardPeriod.allTime:
-          data = await _pointsService.getAllTimeLeaderboard();
           rankPeriod = 'all-time';
           break;
+      }
+
+      // OPTIMIZATION: Load leaderboard data and user rank in parallel
+      final results = await Future.wait([
+        _selectedPeriod == LeaderboardPeriod.weekly
+            ? _pointsService.getWeeklyLeaderboard()
+            : _selectedPeriod == LeaderboardPeriod.monthly
+                ? _pointsService.getMonthlyLeaderboard()
+                : _pointsService.getAllTimeLeaderboard(),
+        if (_currentUserId != null)
+          _pointsService.getUserRank(_currentUserId!, rankPeriod),
+      ]);
+
+      data = results[0] as List<Map<String, dynamic>>;
+      if (_currentUserId != null && results.length > 1) {
+        _userRank = results[1] as int;
       }
 
       // Add ranks to the data before converting
@@ -97,12 +110,6 @@ class LeaderboardViewModel extends ChangeNotifier {
       // Convert to LeaderboardUser objects
       _leaderboardData =
           data.map((item) => LeaderboardUser.fromMap(item)).toList();
-
-      // Get current user's rank if logged in
-      if (_currentUserId != null) {
-        _userRank =
-            await _pointsService.getUserRank(_currentUserId!, rankPeriod);
-      }
     } catch (e) {
       // Reset data on error but keep the period selection
       _leaderboardData = [];
@@ -234,5 +241,4 @@ class LeaderboardViewModel extends ChangeNotifier {
   void clearError() {
     _setError(null);
   }
-
 }

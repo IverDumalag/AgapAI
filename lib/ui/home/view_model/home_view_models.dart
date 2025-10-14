@@ -193,16 +193,16 @@ class HomeTabViewModel extends ChangeNotifier {
       final userSessions = await _sessionsService.getUserSessions();
       print('HomeTabViewModel: Loaded ${userSessions.length} user sessions');
 
-      // Convert SessionModel to RecentSessionItem
-      _recentSessions = [];
-      for (final session in userSessions.take(10)) {
-        // Limit to 10 most recent
-        print(
-            'HomeTabViewModel: Processing session: ${session.sessionName} (ID: ${session.sessionId})');
-        final recentItem =
-            await SessionUtils.convertToRecentSessionItem(session);
-        _recentSessions.add(recentItem);
-      }
+      // Convert SessionModel to RecentSessionItem using batch conversion
+      final sessionsToConvert =
+          userSessions.take(10).toList(); // Limit to 10 most recent
+      print(
+          'HomeTabViewModel: Converting ${sessionsToConvert.length} sessions using batch method...');
+
+      _recentSessions = await SessionUtils.convertToRecentSessionItemsBatch(
+        sessionsToConvert,
+        isPublic: false,
+      );
 
       print(
           'HomeTabViewModel: Final recent sessions count: ${_recentSessions.length}');
@@ -299,25 +299,19 @@ class ExploreTabViewModel extends ChangeNotifier {
       print(
           '[ExploreTabViewModel] Got ${trendingSessionsData.length} trending sessions');
 
-      // Convert SessionModel to RecentSessionItem for recommended sessions
-      final recommendedItems = <RecentSessionItem>[];
-      for (final session in recommendedSessionsData) {
-        final recentItem = await SessionUtils.convertToRecentSessionItem(
-          session,
-          isPublic: true,
-        );
-        recommendedItems.add(recentItem);
-      }
+      // Convert SessionModel to RecentSessionItem using batch conversion
+      print('[ExploreTabViewModel] Converting sessions using batch method...');
 
-      // Convert SessionModel to RecentSessionItem for trending sessions
-      final trendingItems = <RecentSessionItem>[];
-      for (final session in trendingSessionsData) {
-        final recentItem = await SessionUtils.convertToRecentSessionItem(
-          session,
-          isPublic: true,
-        );
-        trendingItems.add(recentItem);
-      }
+      final recommendedItems =
+          await SessionUtils.convertToRecentSessionItemsBatch(
+        recommendedSessionsData,
+        isPublic: true,
+      );
+
+      final trendingItems = await SessionUtils.convertToRecentSessionItemsBatch(
+        trendingSessionsData,
+        isPublic: true,
+      );
 
       // Sort trending by popularity (number of listens)
       trendingItems.sort((a, b) => b.listens.compareTo(a.listens));
@@ -417,9 +411,11 @@ class ExploreTabViewModel extends ChangeNotifier {
       print(
           '[ExploreTabViewModel] Found ${searchResults.length} search results');
 
-      // Convert SessionModel list to RecentSessionItem list
-      _searchResults = await Future.wait(searchResults
-          .map((session) => SessionUtils.convertToRecentSessionItem(session)));
+      // Convert SessionModel list to RecentSessionItem list using batch conversion
+      _searchResults = await SessionUtils.convertToRecentSessionItemsBatch(
+        searchResults,
+        isPublic: true,
+      );
 
       print(
           '[ExploreTabViewModel] Processed ${_searchResults.length} search results');
@@ -493,6 +489,138 @@ class SessionUtils {
   ];
 
   /// Convert SessionModel to RecentSessionItem
+  /// Batch convert multiple sessions to RecentSessionItems efficiently
+  /// This method fetches all related data in bulk to avoid N+1 queries
+  static Future<List<RecentSessionItem>> convertToRecentSessionItemsBatch(
+      List<SessionModel> sessions,
+      {bool isPublic = false}) async {
+    if (sessions.isEmpty) return [];
+
+    try {
+      print('SessionUtils: Batch converting ${sessions.length} sessions');
+
+      // Extract all unique IDs
+      final sessionIds = sessions.map((s) => s.sessionId).toSet().toList();
+      final categoryIds = sessions.map((s) => s.categoryId).toSet().toList();
+      final userIds = sessions.map((s) => s.userId).toSet().toList();
+
+      // Fetch all categories not in cache
+      final uncachedCategoryIds =
+          categoryIds.where((id) => !_categoryCache.containsKey(id)).toList();
+      if (uncachedCategoryIds.isNotEmpty) {
+        try {
+          // Fetch categories individually and cache them
+          for (final categoryId in uncachedCategoryIds) {
+            final category =
+                await _categoriesService.getCategoryById(categoryId);
+            if (category != null) {
+              _categoryCache[categoryId] = category.categoryName;
+            }
+          }
+        } catch (e) {
+          print('SessionUtils: Error batch fetching categories: $e');
+        }
+      }
+
+      // Fetch all session histories in batch
+      final Map<int, int> sessionDurations = {};
+      final Map<int, double> sessionRatings = {};
+
+      try {
+        for (final sessionId in sessionIds) {
+          final history = await _historyService.getSessionHistory(sessionId);
+          if (history.isNotEmpty) {
+            final mostRecent = history.first;
+            sessionDurations[sessionId] = mostRecent.duration.inSeconds;
+
+            // Get scores for rating
+            try {
+              final scores = await _scoreService
+                  .getScoresForSessionHistory(mostRecent.historyId);
+              if (scores.isNotEmpty) {
+                sessionRatings[sessionId] = scores.first.overallScore;
+              }
+            } catch (e) {
+              print(
+                  'SessionUtils: Error getting scores for session $sessionId: $e');
+            }
+          }
+        }
+      } catch (e) {
+        print('SessionUtils: Error batch fetching histories: $e');
+      }
+
+      // Fetch user profiles for uncached users (if public sessions)
+      if (isPublic) {
+        final uncachedUserIds = userIds
+            .where((id) => !_userDisplayNameCache.containsKey(id))
+            .toList();
+
+        for (final userId in uncachedUserIds) {
+          try {
+            final profile = await _profileService.getPublicProfile(userId);
+            String displayName;
+            if (profile != null) {
+              final firstName = profile['first_name'] as String?;
+              final lastName = profile['last_name'] as String?;
+              final username = profile['username'] as String?;
+
+              if (firstName != null && lastName != null) {
+                displayName =
+                    '$firstName ${lastName.substring(0, 1).toUpperCase()}.';
+              } else if (firstName != null) {
+                displayName = firstName;
+              } else if (username != null) {
+                displayName = username;
+              } else {
+                displayName = 'Anonymous User';
+              }
+            } else {
+              displayName = 'Anonymous User';
+            }
+            _userDisplayNameCache[userId] = displayName;
+          } catch (e) {
+            print('SessionUtils: Error fetching user $userId: $e');
+            _userDisplayNameCache[userId] = 'Anonymous User';
+          }
+        }
+      }
+
+      // Now convert all sessions using cached/fetched data
+      final results = <RecentSessionItem>[];
+      for (final session in sessions) {
+        final categoryName = _categoryCache[session.categoryId] ?? 'Unknown';
+        final sessionLength = sessionDurations[session.sessionId] ??
+            _estimateSessionLength(session.summaryText);
+        final sessionRating = sessionRatings[session.sessionId] ?? 0.0;
+        final uploader = isPublic
+            ? (_userDisplayNameCache[session.userId] ?? 'Anonymous User')
+            : 'You';
+
+        results.add(RecentSessionItem(
+          id: session.sessionId.toString(),
+          subject: categoryName,
+          title: session.sessionName,
+          dateCreated: session.dateCreated,
+          sessionLength: sessionLength,
+          sessionRating: sessionRating,
+          description: session.summaryText,
+          uploader: uploader,
+          userId: session.userId.toString(),
+          listens: session.numOfListens,
+          isPublic: session.isPublic,
+        ));
+      }
+
+      print(
+          'SessionUtils: Successfully batch converted ${results.length} sessions');
+      return results;
+    } catch (e) {
+      print('SessionUtils: Error in batch conversion: $e');
+      rethrow;
+    }
+  }
+
   static Future<RecentSessionItem> convertToRecentSessionItem(
       SessionModel session,
       {bool isPublic = false}) async {

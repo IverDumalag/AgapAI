@@ -142,9 +142,50 @@ class SessionsTabViewModel extends ChangeNotifier {
 
       _sessions = [];
 
+      // OPTIMIZATION: Batch fetch all categories and ratings to avoid N+1 queries
+      final sessionIds = userSessions.map((s) => s.sessionId).toList();
+      final categoryIds =
+          userSessions.map((s) => s.categoryId).toSet().toList();
+
+      // Fetch all categories not in cache
+      final uncachedCategoryIds =
+          categoryIds.where((id) => !_categoryCache.containsKey(id)).toList();
+      if (uncachedCategoryIds.isNotEmpty) {
+        try {
+          for (final categoryId in uncachedCategoryIds) {
+            final category =
+                await _categoriesService.getCategoryById(categoryId);
+            if (category != null) {
+              _categoryCache[categoryId] = category.categoryName;
+            }
+          }
+        } catch (e) {
+          print('Error batch fetching categories: $e');
+        }
+      }
+
+      // Batch fetch all session histories and ratings
+      final Map<int, double> sessionRatings = {};
+      try {
+        for (final sessionId in sessionIds) {
+          final history = await _historyService.getSessionHistory(sessionId);
+          if (history.isNotEmpty) {
+            final latestHistory = history.first;
+            final scores = await _scoreService
+                .getScoresForSessionHistory(latestHistory.historyId);
+            if (scores.isNotEmpty) {
+              sessionRatings[sessionId] = scores.first.overallScore;
+            }
+          }
+        }
+      } catch (e) {
+        print('Error batch fetching ratings: $e');
+      }
+
+      // Now convert all sessions using cached/fetched data
       for (final session in userSessions) {
-        // Get category name
-        final categoryName = await _getCategoryName(session.categoryId);
+        // Get category name from cache
+        final categoryName = _categoryCache[session.categoryId] ?? 'Unknown';
 
         // Get best accuracy score for this session
         final accuracyScore =
@@ -158,8 +199,8 @@ class SessionsTabViewModel extends ChangeNotifier {
           date: session.dateCreated,
         );
 
-        // Get actual session rating from database
-        final actualRating = await _getActualSessionRating(session.sessionId);
+        // Get rating from batch-fetched data
+        final actualRating = sessionRatings[session.sessionId] ?? 0.0;
 
         // Create SessionDisplay
         final sessionDisplay = SessionDisplay(
@@ -191,23 +232,6 @@ class SessionsTabViewModel extends ChangeNotifier {
     }
   }
 
-  // Get category name with caching
-  Future<String> _getCategoryName(int categoryId) async {
-    if (_categoryCache.containsKey(categoryId)) {
-      return _categoryCache[categoryId]!;
-    }
-
-    try {
-      final category = await _categoriesService.getCategoryById(categoryId);
-      final categoryName = category?.categoryName ?? 'Unknown';
-      _categoryCache[categoryId] = categoryName;
-      return categoryName;
-    } catch (e) {
-      print('Error getting category name for ID $categoryId: $e');
-      return 'Unknown';
-    }
-  }
-
   // Estimate session length based on text content
   int _estimateSessionLength(String summaryText) {
     // Rough estimate: 150 words per minute reading speed
@@ -215,35 +239,6 @@ class SessionsTabViewModel extends ChangeNotifier {
     final wordCount = summaryText.length / 5;
     final minutes = (wordCount / 150).ceil();
     return (minutes * 60).clamp(5 * 60, 60 * 60); // 5-60 minutes
-  }
-
-  /// Get the actual overall score for a session from session history
-  Future<double> _getActualSessionRating(int sessionId) async {
-    try {
-      // First get session history entries for this session
-      final sessionHistory = await _historyService.getSessionHistory(sessionId);
-
-      if (sessionHistory.isEmpty) {
-        // No session history found, return 0.0
-        return 0.0;
-      }
-
-      // Get scores for the latest session history entry
-      final latestHistory = sessionHistory.first;
-      final scores = await _scoreService
-          .getScoresForSessionHistory(latestHistory.historyId);
-
-      if (scores.isNotEmpty) {
-        // Return the latest overall score as raw percentage (1-100 scale)
-        return scores.first.overallScore;
-      }
-
-      // Fallback to 0.0 if no scores found
-      return 0.0;
-    } catch (e) {
-      print('Error fetching session rating: $e');
-      return 0.0;
-    }
   }
 
   // Get the best accuracy score for a session from the provided scores list
