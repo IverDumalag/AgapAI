@@ -7,6 +7,7 @@ import 'package:agapai/ui/home/widgets/recent_sessions.dart';
 import 'package:agapai/ui/home/widgets/profile_header.dart';
 import 'package:go_router/go_router.dart';
 import 'package:agapai/ui/notifications/view_model/notification_view_model.dart';
+import 'package:agapai/ui/core/widgets/skeleton_loaders.dart';
 
 class HomeTabScreen extends StatefulWidget {
   const HomeTabScreen({super.key});
@@ -164,11 +165,8 @@ class _HomeTabScreenState extends State<HomeTabScreen> {
               const SizedBox(height: 16),
 
               // Recent Sessions Content with Loading State
-              vm.recentSessionsLoading
-                  ? const SizedBox(
-                      height: 100,
-                      child: Center(child: CircularProgressIndicator()),
-                    )
+              (vm.recentSessionsLoading || (vm.recentSessions.isEmpty && vm.isLoading))
+                  ? _buildRecentSessionsSkeleton()
                   : RecentSessions(items: vm.recentSessions),
             ],
           ),
@@ -181,10 +179,7 @@ class _HomeTabScreenState extends State<HomeTabScreen> {
     final vm = context.watch<HomeTabViewModel>();
 
     if (vm.categoriesLoading) {
-      return const SizedBox(
-        height: 100,
-        child: Center(child: CircularProgressIndicator()),
-      );
+      return _buildCategoriesGridSkeleton();
     }
 
     if (vm.categories.isEmpty) {
@@ -246,6 +241,160 @@ class _HomeTabScreenState extends State<HomeTabScreen> {
             ),
           );
         },
+      ),
+    );
+  }
+
+  Widget _buildCategoriesGridSkeleton() {
+    return Semantics(
+      label: 'Loading categories',
+      excludeSemantics: true,
+      child: SizedBox(
+        height: 100,
+        child: ListView.builder(
+          scrollDirection: Axis.horizontal,
+          itemCount: 5,
+          itemBuilder: (context, index) {
+            return Padding(
+              padding: EdgeInsets.only(right: index == 4 ? 0 : 16),
+              child: Column(
+                children: [
+                  SkeletonLoader(
+                    width: 56,
+                    height: 56,
+                    borderRadius: BorderRadius.circular(10),
+                    semanticLabel: 'Loading category icon',
+                  ),
+                  const SizedBox(height: 8),
+                  SkeletonLoader(
+                    width: 70,
+                    height: 12,
+                    borderRadius: BorderRadius.circular(4),
+                    semanticLabel: 'Loading category name',
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRecentSessionsSkeleton() {
+    return Semantics(
+      label: 'Loading recent sessions',
+      excludeSemantics: true,
+      child: Column(
+        children: List.generate(3, (index) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Container(
+              decoration: BoxDecoration(
+                color: const Color.fromARGB(255, 250, 250, 255),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: AppColors.gray.withOpacity(0.1),
+                  width: 1,
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    // Donut chart skeleton
+                    SkeletonLoader(
+                      width: 60,
+                      height: 60,
+                      borderRadius: BorderRadius.circular(30),
+                      semanticLabel: 'Loading chart',
+                    ),
+                    const SizedBox(width: 16),
+
+                    // Content skeleton
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          // Title
+                          SkeletonLoader(
+                            width: double.infinity,
+                            height: 16,
+                            borderRadius: BorderRadius.circular(4),
+                            semanticLabel: 'Loading title',
+                          ),
+                          const SizedBox(height: 4),
+
+                          // Uploader row
+                          Row(
+                            children: [
+                              SkeletonLoader(
+                                width: 18,
+                                height: 18,
+                                borderRadius: BorderRadius.circular(9),
+                                semanticLabel: 'Loading avatar',
+                              ),
+                              const SizedBox(width: 8),
+                              SkeletonLoader(
+                                width: 100,
+                                height: 12,
+                                borderRadius: BorderRadius.circular(4),
+                                semanticLabel: 'Loading uploader',
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+
+                          // Listens and duration row
+                          Row(
+                            children: [
+                              SkeletonLoader(
+                                width: 14,
+                                height: 14,
+                                borderRadius: BorderRadius.circular(2),
+                                semanticLabel: 'Loading icon',
+                              ),
+                              const SizedBox(width: 4),
+                              SkeletonLoader(
+                                width: 15,
+                                height: 12,
+                                borderRadius: BorderRadius.circular(4),
+                                semanticLabel: 'Loading listens',
+                              ),
+                              const SizedBox(width: 16),
+                              SkeletonLoader(
+                                width: 14,
+                                height: 14,
+                                borderRadius: BorderRadius.circular(2),
+                                semanticLabel: 'Loading icon',
+                              ),
+                              const SizedBox(width: 4),
+                              SkeletonLoader(
+                                width: 30,
+                                height: 12,
+                                borderRadius: BorderRadius.circular(4),
+                                semanticLabel: 'Loading duration',
+                              ),
+                              const SizedBox(width: 16),
+                              SkeletonLoader(
+                                width: 50,
+                                height: 16,
+                                borderRadius: BorderRadius.circular(8),
+                                semanticLabel: 'Loading badge',
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }),
       ),
     );
   }

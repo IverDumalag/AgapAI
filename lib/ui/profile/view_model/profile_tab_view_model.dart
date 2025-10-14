@@ -108,7 +108,19 @@ class ProfileTabViewModel extends ChangeNotifier {
       'November',
       'December'
     ];
-    return 'Joined ${months[joinDate.month - 1]} ${joinDate.year}';
+    // Get actual join date from auth user metadata
+    final user = Supabase.instance.client.auth.currentUser;
+    DateTime actualJoinDate = joinDate;
+    
+    if (user?.createdAt != null) {
+      try {
+        actualJoinDate = DateTime.parse(user!.createdAt);
+      } catch (e) {
+        actualJoinDate = joinDate;
+      }
+    }
+    
+    return '${months[actualJoinDate.month - 1]} ${actualJoinDate.year}';
   }
 
   /// Load user profile from Supabase

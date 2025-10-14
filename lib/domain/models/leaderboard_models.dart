@@ -31,23 +31,67 @@ extension LeaderboardPeriodExtension on LeaderboardPeriod {
   }
 }
 
+// Rank change enum
+enum RankChange {
+  up,
+  down,
+  same,
+  new_entry,
+}
+
 // Leaderboard user class
 class LeaderboardUser {
   final String userId;
   final String name;
   final String username;
+  final String? firstName;
+  final String? lastName;
   final int points;
   final int rank;
   final String? avatarUrl;
+  final int? previousRank;
 
   LeaderboardUser({
     required this.userId,
     required this.name,
     required this.username,
+    this.firstName,
+    this.lastName,
     required this.points,
     required this.rank,
     this.avatarUrl,
+    this.previousRank,
   });
+  
+  // Get full name (firstName + lastName) or fallback to username
+  String get fullName {
+    if (firstName != null && lastName != null && firstName!.isNotEmpty && lastName!.isNotEmpty) {
+      return '$firstName $lastName'.trim();
+    } else if (firstName != null && firstName!.isNotEmpty) {
+      return firstName!;
+    } else if (name.isNotEmpty && name != username) {
+      return name;
+    }
+    return username;
+  }
+  
+  // Calculate rank change
+  RankChange get rankChange {
+    if (previousRank == null) {
+      return RankChange.new_entry;
+    } else if (rank < previousRank!) {
+      return RankChange.up;
+    } else if (rank > previousRank!) {
+      return RankChange.down;
+    }
+    return RankChange.same;
+  }
+  
+  // Get rank difference (positive = moved up)
+  int? get rankDifference {
+    if (previousRank == null) return null;
+    return previousRank! - rank;
+  }
 
   // Get user initials for avatar
   String get initials {
@@ -67,11 +111,14 @@ class LeaderboardUser {
   factory LeaderboardUser.fromMap(Map<String, dynamic> map) {
     return LeaderboardUser(
       userId: map['user_id'] as String,
-      name: map['username'] as String? ?? '', // Using username as name for now
+      name: map['name'] as String? ?? map['username'] as String? ?? '',
       username: map['username'] as String? ?? '',
+      firstName: map['first_name'] as String?,
+      lastName: map['last_name'] as String?,
       points: (map['total_points'] as num?)?.toInt() ?? 0,
       rank: (map['rank'] as num?)?.toInt() ?? 0,
       avatarUrl: map['avatar_url'] as String?,
+      previousRank: (map['previous_rank'] as num?)?.toInt(),
     );
   }
 
