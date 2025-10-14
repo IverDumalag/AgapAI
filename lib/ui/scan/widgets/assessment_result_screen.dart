@@ -263,7 +263,7 @@ class _AssessmentResultScreenState extends State<AssessmentResultScreen> {
 
                     // Category Dropdown
                     DropdownButtonFormField<String>(
-                      initialValue:
+                      value:
                           selectedTopic.isEmpty ? null : selectedTopic,
                       items: categories
                           .map((category) => DropdownMenuItem(

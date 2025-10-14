@@ -6,6 +6,7 @@ import 'package:agapai/ui/core/themes/colors.dart';
 import 'package:agapai/ui/session/widgets/session_progress_card.dart';
 import 'package:agapai/ui/session/widgets/bin_screen.dart';
 import 'package:go_router/go_router.dart';
+import 'package:agapai/ui/core/widgets/skeleton_loaders.dart';
 
 class SessionsTabScreen extends StatefulWidget {
   const SessionsTabScreen({super.key});
@@ -72,78 +73,82 @@ class _SessionsTabScreenState extends State<SessionsTabScreen> {
                     child: GestureDetector(
                       behavior: HitTestBehavior.translucent,
                       onTap: () => FocusScope.of(context).unfocus(),
-                      child: sessions.isEmpty
-                          ? Center(
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  // Add the image
-                                  Image.asset(
-                                    'assets/images/icon_no_data.png',
-                                    height: 100,
-                                    width: 100,
-                                    fit: BoxFit.contain,
+                      child: vm.sessionsLoading && sessions.isEmpty
+                          ? _buildLoadingSkeleton()
+                          : sessions.isEmpty
+                              ? Center(
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      // Add the image
+                                      Image.asset(
+                                        'assets/images/icon_no_data.png',
+                                        height: 100,
+                                        width: 100,
+                                        fit: BoxFit.contain,
+                                      ),
+                                      const SizedBox(height: 16),
+                                      // Title
+                                      Text(
+                                        'No sessions found',
+                                        style: AppTextStyles.titleM(context)
+                                            .copyWith(
+                                          color: AppColors.textDark,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      // Subtitle
+                                      Text(
+                                        'Try adjusting your filters or terms.',
+                                        style: AppTextStyles.bodyM(context)
+                                            .copyWith(
+                                          color: AppColors.gray,
+                                        ),
+                                        textAlign: TextAlign.center,
+                                      ),
+                                    ],
                                   ),
-                                  const SizedBox(height: 16),
-                                  // Title
-                                  Text(
-                                    'No sessions found',
-                                    style:
-                                        AppTextStyles.titleM(context).copyWith(
-                                      color: AppColors.textDark,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 8),
-                                  // Subtitle
-                                  Text(
-                                    'Try adjusting your filters or terms.',
-                                    style:
-                                        AppTextStyles.bodyM(context).copyWith(
-                                      color: AppColors.gray,
-                                    ),
-                                    textAlign: TextAlign.center,
-                                  ),
-                                ],
-                              ),
-                            )
-                          : RefreshIndicator(
-                              onRefresh: vm.refresh,
-                              color: AppColors.primary,
-                              child: ListView.separated(
-                                padding: EdgeInsets.only(bottom: 35),
-                                keyboardDismissBehavior:
-                                    ScrollViewKeyboardDismissBehavior.onDrag,
-                                itemCount: sessions.length,
-                                separatorBuilder: (_, __) =>
-                                    const SizedBox(height: 16),
-                                itemBuilder: (_, i) {
-                                  final s = sessions[i];
-                                  return SessionProgressCard(
-                                    subject: s.item.subtitle,
-                                    title: s.item.title,
-                                    date: s.item.date,
-                                    durationSeconds: s.sessionLength,
-                                    rating: s.sessionRating,
-                                    isRatingPercentage: s.isRatingPercentage,
-                                    donutSize: 60,
-                                    listens: s.listens,
-                                    isBookmarked: i % 3 == 0,
-                                    onBookmarkTap: () {
-                                      // TODO: Handle bookmark toggle
+                                )
+                              : RefreshIndicator(
+                                  onRefresh: vm.refresh,
+                                  color: AppColors.primary,
+                                  child: ListView.separated(
+                                    padding: EdgeInsets.only(bottom: 35),
+                                    keyboardDismissBehavior:
+                                        ScrollViewKeyboardDismissBehavior
+                                            .onDrag,
+                                    itemCount: sessions.length,
+                                    separatorBuilder: (_, __) =>
+                                        const SizedBox(height: 16),
+                                    itemBuilder: (_, i) {
+                                      final s = sessions[i];
+                                      return SessionProgressCard(
+                                        subject: s.item.subtitle,
+                                        title: s.item.title,
+                                        date: s.item.date,
+                                        durationSeconds: s.sessionLength,
+                                        rating: s.sessionRating,
+                                        isRatingPercentage:
+                                            s.isRatingPercentage,
+                                        donutSize: 60,
+                                        listens: s.listens,
+                                        isBookmarked: i % 3 == 0,
+                                        onBookmarkTap: () {
+                                          // TODO: Handle bookmark toggle
+                                        },
+                                        onTap: () =>
+                                            context.push('/session/${s.item.id}'),
+                                        uploader: s.uploader,
+                                        onEdit: () => _editSession(context, s),
+                                        onDelete: () =>
+                                            _deleteSession(context, vm, s),
+                                        isPublic: s.isPublic,
+                                        showMenu: true,
+                                      );
                                     },
-                                    onTap: () =>
-                                        context.push('/session/${s.item.id}'),
-                                    uploader: s.uploader,
-                                    onEdit: () => _editSession(context, s),
-                                    onDelete: () =>
-                                        _deleteSession(context, vm, s),
-                                    isPublic: s.isPublic,
-                                    showMenu: true,
-                                  );
-                                },
-                              ),
-                            ),
+                                  ),
+                                ),
                     ),
                   ),
                 ],
@@ -461,6 +466,126 @@ class _SessionsTabScreenState extends State<SessionsTabScreen> {
         builder: (context) => ChangeNotifierProvider.value(
           value: vm,
           child: const BinScreen(),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLoadingSkeleton() {
+    return Semantics(
+      label: 'Loading sessions',
+      excludeSemantics: true,
+      child: ListView.separated(
+        padding: const EdgeInsets.only(bottom: 35),
+        itemCount: 5,
+        separatorBuilder: (_, __) => const SizedBox(height: 16),
+        itemBuilder: (_, index) => _buildSessionCardSkeleton(),
+      ),
+    );
+  }
+
+  Widget _buildSessionCardSkeleton() {
+    return Container(
+      decoration: BoxDecoration(
+        color: const Color.fromARGB(255, 250, 250, 255),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: AppColors.gray.withOpacity(0.1),
+          width: 1,
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            // Donut chart skeleton
+            SkeletonLoader(
+              width: 60,
+              height: 60,
+              borderRadius: BorderRadius.circular(30),
+              semanticLabel: 'Loading chart',
+            ),
+            const SizedBox(width: 16),
+
+            // Content skeleton
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Title
+                  SkeletonLoader(
+                    width: double.infinity,
+                    height: 16,
+                    borderRadius: BorderRadius.circular(4),
+                    semanticLabel: 'Loading title',
+                  ),
+                  const SizedBox(height: 4),
+
+                  // Uploader row
+                  Row(
+                    children: [
+                      SkeletonLoader(
+                        width: 18,
+                        height: 18,
+                        borderRadius: BorderRadius.circular(9),
+                        semanticLabel: 'Loading avatar',
+                      ),
+                      const SizedBox(width: 8),
+                      SkeletonLoader(
+                        width: 100,
+                        height: 12,
+                        borderRadius: BorderRadius.circular(4),
+                        semanticLabel: 'Loading uploader',
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+
+                  // Listens and duration row
+                  Row(
+                    children: [
+                      SkeletonLoader(
+                        width: 14,
+                        height: 14,
+                        borderRadius: BorderRadius.circular(2),
+                        semanticLabel: 'Loading icon',
+                      ),
+                      const SizedBox(width: 4),
+                      SkeletonLoader(
+                        width: 15,
+                        height: 12,
+                        borderRadius: BorderRadius.circular(4),
+                        semanticLabel: 'Loading listens',
+                      ),
+                      const SizedBox(width: 16),
+                      SkeletonLoader(
+                        width: 14,
+                        height: 14,
+                        borderRadius: BorderRadius.circular(2),
+                        semanticLabel: 'Loading icon',
+                      ),
+                      const SizedBox(width: 4),
+                      SkeletonLoader(
+                        width: 30,
+                        height: 12,
+                        borderRadius: BorderRadius.circular(4),
+                        semanticLabel: 'Loading duration',
+                      ),
+                      const SizedBox(width: 16),
+                      SkeletonLoader(
+                        width: 50,
+                        height: 16,
+                        borderRadius: BorderRadius.circular(8),
+                        semanticLabel: 'Loading badge',
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );

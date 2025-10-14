@@ -198,7 +198,7 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
                     children: [
                       const SizedBox(height: 28),
                       _buildProfileSection(context, profileVm),
-                      const SizedBox(height: 32),
+                      const SizedBox(height: 24),
 
                       // Quick Overview Stats
                       RepaintBoundary(
@@ -207,13 +207,16 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
                           child: _buildMainStats(context, profileVm),
                         ),
                       ),
-                      const SizedBox(height: 32),
+                      const SizedBox(height: 28),
 
                       // Points & Streaks - Prominent gamification section
                       RepaintBoundary(
                         child: Semantics(
                           excludeSemantics: true,
-                          child: _PointsSection(vm: profileVm),
+                          child: _PointsSection(
+                            vm: profileVm,
+                            onShowInfo: () => _showPointsInfoDialog(context),
+                          ),
                         ),
                       ),
                       const SizedBox(height: 32),
@@ -238,6 +241,7 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
                     ],
                   ),
                 ),
+                const SizedBox(height: 12),
                 // Full-width charts section
                 RepaintBoundary(
                   child: Semantics(
@@ -245,7 +249,7 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
                     child: _buildStatisticsCharts(context, profileVm),
                   ),
                 ),
-                const SizedBox(height: 100),
+                const SizedBox(height: 80),
               ],
             ),
           ),
@@ -257,113 +261,179 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
   Widget _buildProfileSection(BuildContext context, ProfileTabViewModel vm) {
     final hasAvatar = (vm.avatarUrl != null && vm.avatarUrl!.isNotEmpty);
 
-    return Column(
-      children: [
-        Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Semantics(
-              label: 'Edit profile avatar',
-              button: true,
-              child: GestureDetector(
-                onTap: () => _showEditProfileDialog(context, vm),
-                child: hasAvatar
-                    ? Container(
-                        width: 120,
-                        height: 120,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                              color: AppColors.primary.withValues(alpha: 0.2),
-                              width: 2),
-                        ),
-                        child: ClipOval(
-                          child: Image.network(
-                            vm.avatarUrl!,
-                            width: 120,
-                            height: 120,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) =>
-                                _buildDefaultAvatar(vm.firstName, vm.lastName),
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 20),
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.gray.withOpacity(0.15)),
+      ),
+      child: Column(
+        children: [
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Semantics(
+                label: 'Edit profile avatar',
+                button: true,
+                child: GestureDetector(
+                  onTap: () => _showEditProfileDialog(context, vm),
+                  child: hasAvatar
+                      ? Container(
+                          width: 110,
+                          height: 110,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
                           ),
-                        ),
-                      )
-                    : _buildDefaultAvatar(vm.firstName, vm.lastName),
-              ),
-            ),
-            // Edit pencil (maintained)
-            Positioned(
-              bottom: 0,
-              right: 0,
-              child: GestureDetector(
-                onTap: () => _showEditProfileDialog(context, vm),
-                child: Container(
-                  width: 40, // 48x48 total tap target with padding
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: AppColors.primary,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: AppColors.white, width: 3),
-                  ),
-                  child:
-                      const Icon(Icons.edit, color: AppColors.white, size: 20),
+                          child: ClipOval(
+                            child: Image.network(
+                              vm.avatarUrl!,
+                              width: 110,
+                              height: 110,
+                              fit: BoxFit.cover,
+                              errorBuilder: (context, error, stackTrace) =>
+                                  _buildDefaultAvatar(vm.firstName, vm.lastName),
+                            ),
+                          ),
+                        )
+                      : _buildDefaultAvatar(vm.firstName, vm.lastName),
                 ),
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        Text(
-          vm.fullName,
-          style: AppTextStyles.h5(context).copyWith(
-            color: AppColors.textDark,
-            fontWeight: FontWeight.w600,
+              // Edit pencil
+              Positioned(
+                bottom: 0,
+                right: 0,
+                child: GestureDetector(
+                  onTap: () => _showEditProfileDialog(context, vm),
+                  child: Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: AppColors.primary,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: AppColors.white, width: 3),
+                    ),
+                    child: const Icon(Icons.edit,
+                        color: AppColors.white, size: 18),
+                  ),
+                ),
+              ),
+            ],
           ),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: 6),
-        Text(
-          vm.joinDateFormatted,
-          style: AppTextStyles.bodyM(context).copyWith(color: AppColors.gray),
-          textAlign: TextAlign.center,
-        ),
-      ],
+          const SizedBox(height: 16),
+          Text(
+            vm.fullName,
+            style: AppTextStyles.h5(context).copyWith(
+              color: AppColors.textDark,
+              fontWeight: FontWeight.w700,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 6),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                Icons.calendar_today_outlined,
+                size: 14,
+                color: AppColors.gray,
+              ),
+              const SizedBox(width: 6),
+              Text('Joined ${vm.joinDateFormatted}',
+                style:
+                    AppTextStyles.bodyM(context).copyWith(color: AppColors.gray),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
   Widget _buildMainStats(BuildContext context, ProfileTabViewModel vm) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-      children: [
-        _buildStatItem(context, vm.totalSessions.toString(), 'Sessions',
-            semantic: 'Total sessions'),
-        _buildStatItem(context, vm.totalPlays.toString(), 'Listens',
-            semantic: 'Total listens'),
-        _buildStatItem(context, '${vm.avgAccuracy}%', 'Avg. Accuracy',
-            semantic: 'Average accuracy'),
-      ],
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.gray.withOpacity(0.15)),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        children: [
+          _buildStatItem(
+            context,
+            vm.totalSessions.toString(),
+            'Sessions',
+            Icons.play_circle_outline,
+            Colors.blue.shade600,
+            semantic: 'Total sessions',
+          ),
+          Container(
+            width: 1,
+            height: 48,
+            color: AppColors.gray.withOpacity(0.2),
+          ),
+          _buildStatItem(
+            context,
+            vm.totalPlays.toString(),
+            'Listens',
+            Icons.headphones_outlined,
+            Colors.purple.shade600,
+            semantic: 'Total listens',
+          ),
+          Container(
+            width: 1,
+            height: 48,
+            color: AppColors.gray.withOpacity(0.2),
+          ),
+          _buildStatItem(
+            context,
+            '${vm.avgAccuracy}%',
+            'Avg. Accuracy',
+            Icons.trending_up,
+            Colors.green.shade600,
+            semantic: 'Average accuracy',
+          ),
+        ],
+      ),
     );
   }
 
   Widget _buildStatItem(BuildContext context, String value, String label,
-      {String? semantic}) {
+      IconData icon, Color iconColor, {String? semantic}) {
     return Semantics(
       label: semantic ?? label,
       child: Column(
         children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: iconColor.withOpacity(0.1),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, color: iconColor, size: 20),
+          ),
+          const SizedBox(height: 8),
           Text(
             value,
             style: AppTextStyles.h4(context).copyWith(
               color: AppColors.textDark,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w700,
+              fontSize: 24,
             ),
           ),
           const SizedBox(height: 4),
-          Text(label,
-              style:
-                  AppTextStyles.bodyM(context).copyWith(color: AppColors.gray)),
+          Text(
+            label,
+            style: AppTextStyles.bodyS(context).copyWith(
+              color: AppColors.gray,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
         ],
       ),
     );
@@ -373,30 +443,91 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Your Statistics',
-          style: AppTextStyles.titleL(context).copyWith(
-            color: AppColors.textDark,
-            fontWeight: FontWeight.w600,
-          ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              'Your Statistics',
+              style: AppTextStyles.titleL(context).copyWith(
+                color: AppColors.textDark,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: AppColors.gray.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: AppColors.gray.withOpacity(0.2),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.analytics_outlined,
+                    size: 14,
+                    color: AppColors.gray,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    'Last 7 days',
+                    style: AppTextStyles.bodyS(context).copyWith(
+                      color: AppColors.gray,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 16),
         GridView.count(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           crossAxisCount: 2,
-          crossAxisSpacing: 16,
-          mainAxisSpacing: 16,
-          childAspectRatio: 1.2,
+          crossAxisSpacing: 12,
+          mainAxisSpacing: 12,
+          childAspectRatio: 1.3,
           children: [
-            _buildStatCard(context, Icons.calendar_today, 'Recent Activity',
-                '${vm.recentSessions} sessions', 'this week'),
-            _buildStatCard(context, Icons.bar_chart, 'Favorite Category',
-                vm.mostActiveCategory, '${vm.categorySessionCount} sessions'),
-            _buildStatCard(context, Icons.emoji_events, 'Best Overall Score',
-                '${vm.bestAccuracyScore}%', vm.bestAccuracySubject),
-            _buildStatCard(context, Icons.play_arrow, 'Top Listened Session',
-                vm.topPlayedSession, '${vm.topSessionPlays} listens'),
+            _buildStatCard(
+              context,
+              Icons.calendar_today_outlined,
+              'Recent Activity',
+              '${vm.recentSessions}',
+              'sessions this week',
+              iconColor: Colors.blue.shade600,
+              valueColor: Colors.blue.shade700,
+            ),
+            _buildStatCard(
+              context,
+              Icons.category_outlined,
+              'Top Category',
+              vm.mostActiveCategory,
+              '${vm.categorySessionCount} sessions',
+              iconColor: Colors.purple.shade600,
+              valueColor: Colors.purple.shade700,
+              isTextValue: true,
+            ),
+            _buildStatCard(
+              context,
+              Icons.emoji_events_outlined,
+              'Best Score',
+              '${vm.bestAccuracyScore}%',
+              vm.bestAccuracySubject,
+              iconColor: Colors.amber.shade700,
+              valueColor: Colors.amber.shade800,
+            ),
+            _buildStatCard(
+              context,
+              Icons.headphones_outlined,
+              'Most Played',
+              '${vm.topSessionPlays}',
+              '${vm.topPlayedSession.length > 20 ? vm.topPlayedSession.substring(0, 20) + '...' : vm.topPlayedSession}',
+              iconColor: Colors.green.shade600,
+              valueColor: Colors.green.shade700,
+            ),
           ],
         ),
       ],
@@ -404,27 +535,63 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
   }
 
   Widget _buildStatisticsCharts(BuildContext context, ProfileTabViewModel vm) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const SizedBox(height: 32),
-        // Performance Trends Charts - full width
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: Text(
-            'Performance Trends',
-            style: AppTextStyles.titleL(context).copyWith(
-              color: AppColors.textDark,
-              fontWeight: FontWeight.w600,
+    return Container(
+      color: AppColors.gray.withOpacity(0.02),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SizedBox(height: 32),
+          // Performance Trends Charts - full width with background
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Performance Trends',
+                  style: AppTextStyles.titleL(context).copyWith(
+                    color: AppColors.textDark,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: AppColors.primary.withOpacity(0.2),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.insights,
+                        size: 14,
+                        color: AppColors.primary,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Last 12 weeks',
+                        style: AppTextStyles.bodyS(context).copyWith(
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
-        ),
-        const SizedBox(height: 16),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: _buildPerformanceTrendsCharts(context, vm),
-        ),
-      ],
+          const SizedBox(height: 20),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: _buildPerformanceTrendsCharts(context, vm),
+          ),
+          const SizedBox(height: 32),
+        ],
+      ),
     );
   }
 
@@ -433,47 +600,105 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
     IconData icon,
     String title,
     String value,
-    String subtitle,
-  ) {
+    String subtitle, {
+    required Color iconColor,
+    required Color valueColor,
+    bool isTextValue = false,
+  }) {
     return Semantics(
       container: true,
       label: '$title: $value, $subtitle',
       child: Container(
-        padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: AppColors.surfaceVariant,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon, color: AppColors.primary, size: 24),
-            const SizedBox(height: 8),
-            Text(
-              title,
-              style:
-                  AppTextStyles.bodyS(context).copyWith(color: AppColors.gray),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              value,
-              style: AppTextStyles.titleM(context).copyWith(
-                color: AppColors.textDark,
-                fontWeight: FontWeight.w600,
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            Text(
-              subtitle,
-              style:
-                  AppTextStyles.bodyS(context).copyWith(color: AppColors.gray),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: AppColors.gray.withOpacity(0.15),
+            width: 1,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.04),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
             ),
           ],
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Header with icon and title
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: iconColor.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Icon(
+                      icon,
+                      color: iconColor,
+                      size: 18,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: AppTextStyles.bodyS(context).copyWith(
+                        color: AppColors.gray,
+                        fontWeight: FontWeight.w500,
+                        fontSize: 11,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+              const Spacer(),
+              // Value - Large and prominent
+              Text(
+                value,
+                style: isTextValue && value.length > 8
+                    ? AppTextStyles.titleM(context).copyWith(
+                        color: valueColor,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 16,
+                      )
+                    : AppTextStyles.h4(context).copyWith(
+                        color: valueColor,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 20,
+                        height: 1.1,
+                      ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 4),
+              // Subtitle with subtle background
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: AppColors.gray.withOpacity(0.06),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Text(
+                  subtitle,
+                  style: AppTextStyles.bodyS(context).copyWith(
+                    color: AppColors.gray.withOpacity(0.8),
+                    fontSize: 10,
+                    fontWeight: FontWeight.w500,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -485,15 +710,31 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
     final displayInitial = initial.isNotEmpty ? initial.toUpperCase() : '?';
 
     return Container(
-      width: 120,
-      height: 120,
-      decoration:
-          const BoxDecoration(color: AppColors.primary, shape: BoxShape.circle),
+      width: 110,
+      height: 110,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [AppColors.primary, AppColors.primary.withOpacity(0.8)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        shape: BoxShape.circle,
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primary.withOpacity(0.3),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
       child: Center(
         child: Text(
           displayInitial,
-          style: AppTextStyles.h3(context)
-              .copyWith(color: AppColors.white, fontWeight: FontWeight.w600),
+          style: AppTextStyles.h3(context).copyWith(
+            color: AppColors.white,
+            fontWeight: FontWeight.w700,
+            fontSize: 40,
+          ),
         ),
       ),
     );
@@ -505,61 +746,270 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
         builder: (context) => EditProfileDialog(viewModel: vm));
   }
 
+  void _showPointsInfoDialog(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: Colors.amber.withOpacity(0.1),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.stars,
+                color: Colors.amber,
+                size: 24,
+              ),
+            ),
+            const SizedBox(width: 12),
+            const Text('About Points'),
+          ],
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'How to Earn Points',
+                style: AppTextStyles.titleM(context).copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textDark,
+                ),
+              ),
+              const SizedBox(height: 12),
+              _buildPointInfoItem(
+                context,
+                Icons.play_circle_outline,
+                'Complete Sessions',
+                'Earn points every time you complete a learning session',
+                Colors.blue,
+              ),
+              const SizedBox(height: 8),
+              _buildPointInfoItem(
+                context,
+                Icons.emoji_events,
+                'High Accuracy',
+                'Get bonus points for achieving high accuracy scores',
+                Colors.green,
+              ),
+              const SizedBox(height: 8),
+              _buildPointInfoItem(
+                context,
+                Icons.local_fire_department,
+                'Daily Check-ins',
+                'Maintain your streak with daily check-ins for extra rewards',
+                AppColors.primary,
+              ),
+              const SizedBox(height: 8),
+              _buildPointInfoItem(
+                context,
+                Icons.headphones,
+                'Listen to Audio',
+                'Practice makes perfect - earn points for each audio playback',
+                Colors.purple,
+              ),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      Colors.amber.withOpacity(0.1),
+                      Colors.amber.withOpacity(0.05),
+                    ],
+                  ),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: Colors.amber.withOpacity(0.3),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.lightbulb_outline,
+                      color: Colors.amber,
+                      size: 20,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Points reflect your learning progress and dedication!',
+                        style: AppTextStyles.bodyS(context).copyWith(
+                          color: AppColors.textDark,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(
+              'Got it!',
+              style: TextStyle(
+                color: AppColors.primary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPointInfoItem(
+    BuildContext context,
+    IconData icon,
+    String title,
+    String description,
+    Color color,
+  ) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            color: color.withOpacity(0.1),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Icon(
+            icon,
+            color: color,
+            size: 18,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: AppTextStyles.bodyM(context).copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textDark,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                description,
+                style: AppTextStyles.bodyS(context).copyWith(
+                  color: AppColors.gray,
+                  height: 1.3,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildEmptyChartPlaceholder(
       BuildContext context, String title, String message) {
     return Container(
-      height: 355, // Consistent height with other chart containers
-      padding: const EdgeInsets.all(20),
+      height: 340,
+      padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
         color: AppColors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.gray.withOpacity(0.1)),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.gray.withOpacity(0.15), width: 1.5),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.03),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Container(
-            width: 64,
-            height: 64,
+            width: 80,
+            height: 80,
             decoration: BoxDecoration(
-              color: AppColors.primary.withOpacity(0.1),
+              gradient: LinearGradient(
+                colors: [
+                  AppColors.primary.withOpacity(0.15),
+                  AppColors.primary.withOpacity(0.05),
+                ],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
               shape: BoxShape.circle,
             ),
             child: Icon(
-              Icons.trending_up,
-              size: 32,
+              Icons.show_chart_rounded,
+              size: 40,
               color: AppColors.primary,
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 20),
           Text(
             title,
-            style: AppTextStyles.bodyL(context).copyWith(
-              fontWeight: FontWeight.w600,
+            style: AppTextStyles.titleM(context).copyWith(
+              fontWeight: FontWeight.w700,
               color: AppColors.textDark,
             ),
           ),
           const SizedBox(height: 8),
-          Text(
-            message,
-            style: AppTextStyles.bodyS(context).copyWith(
-              color: AppColors.gray,
-            ),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(
-              color: AppColors.primary.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(20),
-            ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Text(
-              'Start a session to see trends',
-              style: AppTextStyles.bodyS(context).copyWith(
-                color: AppColors.primary,
-                fontWeight: FontWeight.w500,
+              message,
+              style: AppTextStyles.bodyM(context).copyWith(
+                color: AppColors.gray,
+                height: 1.4,
               ),
+              textAlign: TextAlign.center,
+            ),
+          ),
+          const SizedBox(height: 20),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  AppColors.primary.withOpacity(0.1),
+                  AppColors.primary.withOpacity(0.05),
+                ],
+              ),
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(
+                color: AppColors.primary.withOpacity(0.2),
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.lightbulb_outline,
+                  size: 16,
+                  color: AppColors.primary,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  'Complete sessions to unlock insights',
+                  style: AppTextStyles.bodyS(context).copyWith(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -590,48 +1040,86 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
         : 0.0;
     final isTrendingUp = hasTrend && recentAvg > earlierAvg * 1.1;
     final isTrendingDown = hasTrend && recentAvg < earlierAvg * 0.9;
+    
+    // Calculate total sessions
+    final totalSessions = weeklySessions.reduce((a, b) => a + b);
 
     return Container(
-      height: 350, // Reduced to prevent overflow
-      padding: const EdgeInsets.all(16),
+      height: 360,
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: AppColors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.gray.withOpacity(0.1)),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.gray.withOpacity(0.15), width: 1.5),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.03),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Weekly Sessions',
-                style: AppTextStyles.bodyL(context).copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textDark,
-                ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Weekly Activity',
+                    style: AppTextStyles.titleM(context).copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textDark,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '$totalSessions total sessions',
+                    style: AppTextStyles.bodyS(context).copyWith(
+                      color: AppColors.gray,
+                    ),
+                  ),
+                ],
               ),
-              if (hasTrend && (isTrendingUp || isTrendingDown)) ...[
-                const SizedBox(width: 8),
-                Icon(
-                  isTrendingUp ? Icons.trending_up : Icons.trending_down,
-                  size: 16,
-                  color: isTrendingUp ? Colors.green : Colors.red,
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  isTrendingUp ? 'Up' : 'Down',
-                  style: AppTextStyles.bodyS(context).copyWith(
-                    color: isTrendingUp ? Colors.green : Colors.red,
-                    fontWeight: FontWeight.w500,
+              if (hasTrend && (isTrendingUp || isTrendingDown))
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: isTrendingUp
+                        ? Colors.green.withOpacity(0.1)
+                        : Colors.red.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: isTrendingUp
+                          ? Colors.green.withOpacity(0.3)
+                          : Colors.red.withOpacity(0.3),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        isTrendingUp ? Icons.trending_up : Icons.trending_down,
+                        size: 16,
+                        color: isTrendingUp ? Colors.green : Colors.red,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        isTrendingUp ? 'Trending Up' : 'Trending Down',
+                        style: AppTextStyles.bodyS(context).copyWith(
+                          color: isTrendingUp ? Colors.green : Colors.red,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ],
             ],
           ),
-          const SizedBox(height: 16),
-          SizedBox(
-            height: 270, // Reduced to prevent overflow
+          const SizedBox(height: 20),
+          Expanded(
             child: LineChart(
               LineChartData(
                 gridData: FlGridData(
@@ -701,27 +1189,28 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
                           index.toDouble(), weeklySessions[index].toDouble()),
                     ),
                     isCurved: true,
+                    curveSmoothness: 0.35,
                     color: AppColors.primary,
-                    barWidth: 4,
+                    barWidth: 3.5,
                     isStrokeCapRound: true,
                     dotData: FlDotData(
                       show: true,
                       getDotPainter: (spot, percent, barData, index) {
                         return FlDotCirclePainter(
-                          radius: 4,
+                          radius: 5,
                           color: AppColors.primary,
-                          strokeWidth: 2,
+                          strokeWidth: 3,
                           strokeColor: AppColors.white,
                         );
                       },
                     ),
                     belowBarData: BarAreaData(
                       show: true,
-                      color: AppColors.primary.withOpacity(0.08),
                       gradient: LinearGradient(
                         colors: [
-                          AppColors.primary.withOpacity(0.15),
-                          AppColors.primary.withOpacity(0.02),
+                          AppColors.primary.withOpacity(0.2),
+                          AppColors.primary.withOpacity(0.05),
+                          AppColors.primary.withOpacity(0.0),
                         ],
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
@@ -749,28 +1238,93 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
     final padding = range * 0.1;
     final minY = (minAccuracy - padding).clamp(0.0, 100.0);
     final maxY = (maxAccuracy + padding).clamp(0.0, 100.0);
+    
+    // Calculate average accuracy
+    final avgAccuracy = accuracyHistory.reduce((a, b) => a + b) / accuracyHistory.length;
+    
+    // Determine performance level
+    final performanceLevel = avgAccuracy >= 80
+        ? 'Excellent'
+        : avgAccuracy >= 60
+            ? 'Good'
+            : 'Needs Practice';
+    final performanceColor = avgAccuracy >= 80
+        ? Colors.green
+        : avgAccuracy >= 60
+            ? Colors.orange
+            : Colors.red;
 
     return Container(
-      height: 350, // Reduced to prevent overflow
-      padding: const EdgeInsets.all(16),
+      height: 360,
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: AppColors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.gray.withOpacity(0.1)),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.gray.withOpacity(0.15), width: 1.5),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.03),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Accuracy Trend (%)',
-            style: AppTextStyles.bodyL(context).copyWith(
-              fontWeight: FontWeight.w600,
-              color: AppColors.gray,
-            ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Accuracy Performance',
+                    style: AppTextStyles.titleM(context).copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textDark,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${avgAccuracy.toStringAsFixed(1)}% average',
+                    style: AppTextStyles.bodyS(context).copyWith(
+                      color: AppColors.gray,
+                    ),
+                  ),
+                ],
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: performanceColor.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: performanceColor.withOpacity(0.3),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.emoji_events,
+                      size: 16,
+                      color: performanceColor,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      performanceLevel,
+                      style: AppTextStyles.bodyS(context).copyWith(
+                        color: performanceColor,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 16),
-          SizedBox(
-            height: 270, // Reduced to prevent overflow
+          const SizedBox(height: 20),
+          Expanded(
             child: LineChart(
               LineChartData(
                 gridData: FlGridData(
@@ -840,13 +1394,32 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
                           FlSpot(index.toDouble(), accuracyHistory[index]),
                     ),
                     isCurved: true,
-                    color: Colors.green,
-                    barWidth: 3,
+                    curveSmoothness: 0.35,
+                    color: Colors.green.shade600,
+                    barWidth: 3.5,
                     isStrokeCapRound: true,
-                    dotData: FlDotData(show: false),
+                    dotData: FlDotData(
+                      show: true,
+                      getDotPainter: (spot, percent, barData, index) {
+                        return FlDotCirclePainter(
+                          radius: 5,
+                          color: Colors.green.shade600,
+                          strokeWidth: 3,
+                          strokeColor: AppColors.white,
+                        );
+                      },
+                    ),
                     belowBarData: BarAreaData(
                       show: true,
-                      color: Colors.green.withOpacity(0.1),
+                      gradient: LinearGradient(
+                        colors: [
+                          Colors.green.withOpacity(0.2),
+                          Colors.green.withOpacity(0.05),
+                          Colors.green.withOpacity(0.0),
+                        ],
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                      ),
                     ),
                   ),
                 ],
@@ -1338,8 +1911,13 @@ class _ProfileSkeleton extends StatelessWidget {
 // Points section
 // =======================
 class _PointsSection extends StatelessWidget {
-  const _PointsSection({required this.vm});
+  const _PointsSection({
+    required this.vm,
+    required this.onShowInfo,
+  });
+  
   final ProfileTabViewModel vm;
+  final VoidCallback onShowInfo;
 
   @override
   Widget build(BuildContext context) {
@@ -1407,10 +1985,12 @@ class _PointsSection extends StatelessWidget {
                   ],
                 ),
               ),
-              Tooltip(
-                message:
-                    'Points are earned by completing sessions and achieving high accuracy.',
-                child: const Icon(Icons.info_outline, color: Colors.grey),
+              IconButton(
+                icon: const Icon(Icons.info_outline, color: Colors.grey, size: 20),
+                onPressed: onShowInfo,
+                tooltip: 'Learn about points',
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
               ),
             ],
           ),
@@ -1635,7 +2215,7 @@ class _PointsSection extends StatelessWidget {
                 foregroundColor: AppColors.white,
                 minimumSize: const Size.fromHeight(48),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(10),
                 ),
                 elevation: todayActive ? 0 : 2,
               ),
