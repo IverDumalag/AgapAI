@@ -132,7 +132,7 @@ class _SessionEditScreenState extends State<SessionEditScreen> {
 
           // Category
           DropdownButtonFormField<int>(
-            initialValue: vm.categoryId,
+            value: vm.categoryId,
             decoration: const InputDecoration(
               labelText: 'Category *',
               border: OutlineInputBorder(),
@@ -181,14 +181,8 @@ class _SessionEditScreenState extends State<SessionEditScreen> {
               const Spacer(),
               Switch(
                 value: vm.isPublic,
-                onChanged: (value) {
-                  if (vm.isChangingToPublic(value)) {
-                    _showMakePublicConfirmation(context, vm, value);
-                  } else {
-                    vm.setIsPublic(value);
-                  }
-                },
-                activeThumbColor: AppColors.primary,
+                onChanged: (value) => _handlePublicToggle(context, vm, value),
+                thumbColor: WidgetStateProperty.all(AppColors.primary),
               ),
             ],
           ),
@@ -221,6 +215,170 @@ class _SessionEditScreenState extends State<SessionEditScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Future<void> _handlePublicToggle(
+    BuildContext context,
+    SessionEditViewModel vm,
+    bool value,
+  ) async {
+    // If turning ON (making public), show confirmation
+    if (value && !vm.isPublic) {
+      final confirmed = await _showPublicConsentDialog(context);
+      if (confirmed == true) {
+        vm.setIsPublic(true);
+      }
+    } else {
+      // If turning OFF, no confirmation needed
+      vm.setIsPublic(value);
+    }
+  }
+
+  Future<bool?> _showPublicConsentDialog(BuildContext context) {
+    return showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: AppColors.primary.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Icon(
+                Icons.public,
+                color: AppColors.primary,
+                size: 24,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                'Make Session Public?',
+                style: AppTextStyles.titleM(context).copyWith(
+                  color: AppColors.textDark,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'By making this session public:',
+              style: AppTextStyles.bodyM(context).copyWith(
+                color: AppColors.textDark,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 12),
+            _buildConsentPoint(
+              context,
+              Icons.visibility,
+              'Anyone with the link can view this session',
+            ),
+            const SizedBox(height: 8),
+            _buildConsentPoint(
+              context,
+              Icons.share,
+              'The session can be shared and accessed publicly',
+            ),
+            const SizedBox(height: 8),
+            _buildConsentPoint(
+              context,
+              Icons.search,
+              'The session may appear in public listings',
+            ),
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.orange.shade50,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: Colors.orange.shade200,
+                  width: 1,
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.info_outline,
+                    color: Colors.orange.shade700,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'You can make it private again at any time',
+                      style: AppTextStyles.bodyS(context).copyWith(
+                        color: Colors.orange.shade700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(
+              'Cancel',
+              style: AppTextStyles.bodyM(context).copyWith(
+                color: AppColors.gray,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(
+                horizontal: 24,
+                vertical: 12,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+            child: const Text('Make Public'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildConsentPoint(BuildContext context, IconData icon, String text) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(
+          icon,
+          size: 18,
+          color: AppColors.primary,
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            text,
+            style: AppTextStyles.bodyM(context).copyWith(
+              color: AppColors.gray,
+            ),
+          ),
+        ),
+      ],
     );
   }
 

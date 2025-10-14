@@ -58,7 +58,7 @@ class PointsService {
       // First try to get profiles (this might be limited by RLS)
       final profilesResponse = await _supabase
           .from('profiles')
-          .select('user_id, username, avatar_url, total_points')
+          .select('user_id, username, first_name, last_name, avatar_url, total_points')
           .not('total_points', 'is', null)
           .gt('total_points', 0);
 
@@ -73,6 +73,8 @@ class PointsService {
             'user_id': profile['user_id'],
             'username': profile['username'] ??
                 'User ${profile['user_id'].toString().substring(0, 8)}...',
+            'first_name': profile['first_name'],
+            'last_name': profile['last_name'],
             'avatar_url': profile['avatar_url'],
             'total_points': (profile['total_points'] as num?)?.toInt() ?? 0,
             'rank': 0, // Will be calculated in the view model
@@ -125,12 +127,14 @@ class PointsService {
     try {
       final accessibleProfiles = await _supabase
           .from('profiles')
-          .select('user_id, username, avatar_url')
+          .select('user_id, username, first_name, last_name, avatar_url')
           .inFilter('user_id', userIds);
 
       for (final profile in accessibleProfiles as List) {
         userDataMap[profile['user_id']] = {
           'username': profile['username'],
+          'first_name': profile['first_name'],
+          'last_name': profile['last_name'],
           'avatar_url': profile['avatar_url'],
         };
       }
@@ -185,6 +189,8 @@ class PointsService {
       result.add({
         'user_id': userId,
         'username': userData['username'],
+        'first_name': userData['first_name'],
+        'last_name': userData['last_name'],
         'avatar_url': userData['avatar_url'],
         'total_points': points,
         'rank': 0, // Will be calculated in the view model

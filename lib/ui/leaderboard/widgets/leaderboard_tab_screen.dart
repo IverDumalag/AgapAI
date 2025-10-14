@@ -4,6 +4,7 @@ import 'package:agapai/ui/core/themes/text_styles.dart';
 import 'package:agapai/ui/core/themes/colors.dart';
 import 'package:agapai/ui/leaderboard/view_model/leaderboard_view_model.dart';
 import 'package:agapai/domain/models/leaderboard_models.dart';
+import 'package:agapai/ui/core/widgets/skeleton_loaders.dart';
 
 class LeaderboardTabScreen extends StatelessWidget {
   const LeaderboardTabScreen({super.key});
@@ -44,9 +45,7 @@ class LeaderboardTabScreen extends StatelessWidget {
             ),
           ),
           body: viewModel.isLoading
-              ? const Center(
-                  child: CircularProgressIndicator(),
-                )
+              ? _buildLeaderboardSkeleton(context)
               : viewModel.errorMessage != null
                   ? Center(
                       child: Column(
@@ -142,6 +141,191 @@ class LeaderboardTabScreen extends StatelessWidget {
                         ),
         );
       },
+    );
+  }
+
+  Widget _buildLeaderboardSkeleton(BuildContext context) {
+    return Column(
+      children: [
+        // Period Selector Skeleton
+        Container(
+          padding: const EdgeInsets.all(16.0),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.05),
+                blurRadius: 4,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Row(
+            children: List.generate(3, (index) {
+              return Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(
+                    right: index < 2 ? 12 : 0,
+                  ),
+                  child: SkeletonLoader(
+                    width: double.infinity,
+                    height: 40,
+                    borderRadius: BorderRadius.circular(20),
+                    semanticLabel: 'Loading period tab',
+                  ),
+                ),
+              );
+            }),
+          ),
+        ),
+
+        // Podium Skeleton
+        Container(
+          color: Colors.white,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            child: Column(
+              children: [
+                // Top 3 avatars and names
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: List.generate(3, (index) {
+                    final sizes = [40.0, 50.0, 40.0];
+                    return Column(
+                      children: [
+                        SkeletonLoader(
+                          width: sizes[index],
+                          height: sizes[index],
+                          borderRadius: BorderRadius.circular(sizes[index] / 2),
+                          semanticLabel: 'Loading avatar',
+                        ),
+                        const SizedBox(height: 8),
+                        SkeletonLoader(
+                          width: 80,
+                          height: 14,
+                          borderRadius: BorderRadius.circular(4),
+                          semanticLabel: 'Loading name',
+                        ),
+                        const SizedBox(height: 4),
+                        SkeletonLoader(
+                          width: 50,
+                          height: 12,
+                          borderRadius: BorderRadius.circular(4),
+                          semanticLabel: 'Loading points',
+                        ),
+                        const SizedBox(height: 8),
+                      ],
+                    );
+                  }),
+                ),
+                // Podium blocks
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    SkeletonLoader(
+                      width: 80,
+                      height: 80,
+                      borderRadius: const BorderRadius.only(
+                        topLeft: Radius.circular(8),
+                        topRight: Radius.circular(8),
+                      ),
+                      semanticLabel: 'Loading podium',
+                    ),
+                    SkeletonLoader(
+                      width: 80,
+                      height: 100,
+                      borderRadius: const BorderRadius.only(
+                        topLeft: Radius.circular(8),
+                        topRight: Radius.circular(8),
+                      ),
+                      semanticLabel: 'Loading podium',
+                    ),
+                    SkeletonLoader(
+                      width: 80,
+                      height: 60,
+                      borderRadius: const BorderRadius.only(
+                        topLeft: Radius.circular(8),
+                        topRight: Radius.circular(8),
+                      ),
+                      semanticLabel: 'Loading podium',
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+
+        // Users List Skeleton
+        Expanded(
+          child: Container(
+            color: Colors.white,
+            child: Semantics(
+              label: 'Loading leaderboard users',
+              excludeSemantics: true,
+              child: ListView.builder(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                itemCount: 7,
+                itemBuilder: (context, index) {
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    decoration: BoxDecoration(
+                      color: index % 2 == 0
+                          ? AppColors.gray.withOpacity(0.03)
+                          : AppColors.gray.withOpacity(0.01),
+                      borderRadius: BorderRadius.circular(10),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.03),
+                          blurRadius: 2,
+                          offset: const Offset(0, 1),
+                        ),
+                      ],
+                    ),
+                    child: Row(
+                      children: [
+                        SkeletonLoader(
+                          width: 32,
+                          height: 16,
+                          borderRadius: BorderRadius.circular(4),
+                          semanticLabel: 'Loading rank',
+                        ),
+                        const SizedBox(width: 16),
+                        SkeletonLoader(
+                          width: 36,
+                          height: 36,
+                          borderRadius: BorderRadius.circular(18),
+                          semanticLabel: 'Loading avatar',
+                        ),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: SkeletonLoader(
+                            width: double.infinity,
+                            height: 16,
+                            borderRadius: BorderRadius.circular(4),
+                            semanticLabel: 'Loading name',
+                          ),
+                        ),
+                        const SizedBox(width: 16),
+                        SkeletonLoader(
+                          width: 50,
+                          height: 16,
+                          borderRadius: BorderRadius.circular(4),
+                          semanticLabel: 'Loading points',
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -290,18 +474,34 @@ class _PodiumSection extends StatelessWidget {
                   const SizedBox(height: 8),
                   SizedBox(
                     width: 80,
-                    child: Text(
-                      user.name,
-                      style: AppTextStyles.labelS(context).copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textDark,
-                      ),
-                      textAlign: TextAlign.center,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                    child: Column(
+                      children: [
+                        Text(
+                          user.fullName,
+                          style: AppTextStyles.labelS(context).copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textDark,
+                            fontSize: 12,
+                          ),
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '@${user.username}',
+                          style: AppTextStyles.labelS(context).copyWith(
+                            color: AppColors.gray,
+                            fontSize: 10,
+                          ),
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 4),
                   Text(
                     '${user.points}pts',
                     style: AppTextStyles.labelS(context).copyWith(
@@ -342,19 +542,26 @@ class _UserAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final hasAvatar = user.avatarUrl != null && user.avatarUrl!.isNotEmpty;
+    
     return CircleAvatar(
       radius: size / 2,
       backgroundColor: AppColors.primary.withOpacity(0.1),
-      backgroundImage: user.avatarUrl != null && user.avatarUrl!.isNotEmpty
+      backgroundImage: hasAvatar
           ? NetworkImage(user.avatarUrl!)
           : null,
-      child: user.avatarUrl == null || user.avatarUrl!.isEmpty
+      onBackgroundImageError: hasAvatar
+          ? (exception, stackTrace) {
+              // Error loading image, will fall back to initials
+            }
+          : null,
+      child: !hasAvatar
           ? Text(
               user.initials,
               style: AppTextStyles.labelM(context).copyWith(
                 color: AppColors.primary,
                 fontWeight: FontWeight.w700,
-                fontSize: size * 0.3,
+                fontSize: size * 0.35,
               ),
             )
           : null,
@@ -436,69 +643,298 @@ class _UsersList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      itemCount: users.length,
-      itemBuilder: (context, index) {
-        final user = users[index];
-        final rank = startingRank + index;
+    return Consumer<LeaderboardViewModel>(
+      builder: (context, viewModel, child) {
+        final currentUserId = viewModel.currentUserId;
+        
+        return ListView.builder(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          itemCount: users.length,
+          itemBuilder: (context, index) {
+            final user = users[index];
+            final rank = startingRank + index;
+            final isCurrentUser = currentUserId != null && user.userId == currentUserId;
 
-        final bool isEven = index % 2 == 0;
-        final Color backgroundColor = isEven
-            ? AppColors.gray.withOpacity(0.03)
-            : AppColors.gray.withOpacity(0.01);
-
-        return Container(
-          margin: const EdgeInsets.only(bottom: 8),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          decoration: BoxDecoration(
-            color: backgroundColor,
-            borderRadius: BorderRadius.circular(10),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.03),
-                blurRadius: 2,
-                offset: const Offset(0, 1),
-              ),
-            ],
-          ),
-          child: Row(
-            children: [
-              SizedBox(
-                width: 32,
-                child: Text(
-                  '$rank',
-                  style: AppTextStyles.labelM(context).copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textDark,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-              ),
-              const SizedBox(width: 16),
-              _UserAvatar(user: user, size: 36),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Text(
-                  user.name,
-                  style: AppTextStyles.bodyM(context).copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textDark,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              Text(
-                '${user.points}pts',
-                style: AppTextStyles.labelM(context).copyWith(
-                  color: AppColors.primary,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
+            return _buildUserCard(context, user, rank, isCurrentUser);
+          },
         );
       },
+    );
+  }
+
+  Widget _buildUserCard(BuildContext context, LeaderboardUser user, int rank, bool isCurrentUser) {
+    final bool isTopTen = rank <= 10;
+    
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        gradient: isCurrentUser
+            ? LinearGradient(
+                colors: [
+                  AppColors.primary.withOpacity(0.12),
+                  AppColors.primary.withOpacity(0.04),
+                ],
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+              )
+            : null,
+        color: isCurrentUser
+            ? null
+            : (rank % 2 == 0
+                ? AppColors.gray.withOpacity(0.03)
+                : Colors.white),
+        borderRadius: BorderRadius.circular(12),
+        border: isCurrentUser
+            ? Border.all(
+                color: AppColors.primary.withOpacity(0.4),
+                width: 2,
+              )
+            : null,
+        boxShadow: [
+          BoxShadow(
+            color: isCurrentUser
+                ? AppColors.primary.withOpacity(0.15)
+                : Colors.black.withOpacity(0.04),
+            blurRadius: isCurrentUser ? 8 : 4,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+        child: Row(
+          children: [
+            // Rank column with status indicator below
+            _buildRankWithStatus(context, rank, user, isTopTen),
+            const SizedBox(width: 14),
+            
+            // Avatar
+            _buildAvatar(user, isCurrentUser, isTopTen),
+            const SizedBox(width: 14),
+            
+            // Name and username
+            Expanded(
+              child: _buildUserInfo(context, user, isCurrentUser),
+            ),
+            const SizedBox(width: 12),
+            
+            // Points badge
+            _buildPointsBadge(context, user, isCurrentUser, isTopTen, rank),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRankWithStatus(BuildContext context, int rank, LeaderboardUser user, bool isTopTen) {
+    final rankColor = _getRankColor(rank);
+    
+    return SizedBox(
+      width: 48,
+      child: Column(
+        children: [
+          Text(
+            '#$rank',
+            style: AppTextStyles.labelM(context).copyWith(
+              fontWeight: FontWeight.w700,
+              color: rankColor,
+              fontSize: isTopTen ? 16 : 14,
+            ),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 4),
+          // Rank change indicator below the rank
+          if (user.rankChange != RankChange.same && user.rankChange != RankChange.new_entry)
+            _RankChangeIndicator(
+              rankChange: user.rankChange,
+              difference: user.rankDifference,
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAvatar(LeaderboardUser user, bool isCurrentUser, bool isTopTen) {
+    return Container(
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: isCurrentUser
+              ? AppColors.primary
+              : (isTopTen ? _getRankColor(user.rank).withOpacity(0.3) : Colors.transparent),
+          width: isCurrentUser ? 2.5 : 2,
+        ),
+      ),
+      child: _UserAvatar(user: user, size: 48),
+    );
+  }
+
+  Widget _buildUserInfo(BuildContext context, LeaderboardUser user, bool isCurrentUser) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Flexible(
+              child: Text(
+                user.fullName,
+                style: AppTextStyles.bodyM(context).copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textDark,
+                  fontSize: 15,
+                ),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            if (isCurrentUser) ...[
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: AppColors.primary,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  'YOU',
+                  style: AppTextStyles.labelS(context).copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 10,
+                    letterSpacing: 0.5,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: 3),
+        Text(
+          '@${user.username}',
+          style: AppTextStyles.bodyS(context).copyWith(
+            color: AppColors.gray,
+            fontSize: 13,
+          ),
+          overflow: TextOverflow.ellipsis,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPointsBadge(BuildContext context, LeaderboardUser user, bool isCurrentUser, bool isTopTen, int rank) {
+    final rankColor = _getRankColor(rank);
+    
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: isCurrentUser
+            ? AppColors.primary.withOpacity(0.15)
+            : (isTopTen
+                ? rankColor.withOpacity(0.1)
+                : AppColors.gray.withOpacity(0.08)),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: isCurrentUser
+              ? AppColors.primary.withOpacity(0.3)
+              : (isTopTen
+                  ? rankColor.withOpacity(0.2)
+                  : AppColors.gray.withOpacity(0.15)),
+          width: 1,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.stars,
+            size: 12,
+            color: isCurrentUser
+                ? AppColors.primary
+                : (isTopTen ? rankColor : AppColors.gray),
+          ),
+          const SizedBox(width: 4),
+          Text(
+            '${user.points}',
+            style: AppTextStyles.labelM(context).copyWith(
+              color: isCurrentUser
+                  ? AppColors.primary
+                  : (isTopTen ? rankColor : AppColors.textDark),
+              fontWeight: FontWeight.w700,
+              fontSize: 12,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Color _getRankColor(int rank) {
+    if (rank <= 3) return Colors.amber.shade700;
+    if (rank <= 10) return Colors.blue.shade600;
+    if (rank <= 20) return Colors.green.shade600;
+    return AppColors.gray;
+  }
+}
+
+class _RankChangeIndicator extends StatelessWidget {
+  final RankChange rankChange;
+  final int? difference;
+
+  const _RankChangeIndicator({
+    required this.rankChange,
+    this.difference,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    IconData icon;
+    Color color;
+    
+    switch (rankChange) {
+      case RankChange.up:
+        icon = Icons.arrow_upward;
+        color = Colors.green;
+        break;
+      case RankChange.down:
+        icon = Icons.arrow_downward;
+        color = Colors.red;
+        break;
+      case RankChange.new_entry:
+        icon = Icons.fiber_new;
+        color = Colors.blue;
+        break;
+      case RankChange.same:
+        icon = Icons.remove;
+        color = Colors.grey;
+        break;
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            icon,
+            color: Colors.white,
+            size: 10,
+          ),
+          if (difference != null && difference!.abs() > 0) ...[
+            const SizedBox(width: 2),
+            Text(
+              '${difference!.abs()}',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 9,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
