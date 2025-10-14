@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:just_audio/just_audio.dart';
-import 'package:flutter/services.dart';
 import 'dart:async';
+import 'package:share_plus/share_plus.dart';
 import '../../core/themes/colors.dart';
+import '../../../services/share_link_service.dart';
 import 'package:agapai/data/services/sessions_services.dart';
 import 'package:agapai/data/services/session_history_services.dart';
 import 'package:agapai/data/services/session_history_score_services.dart';
@@ -28,10 +29,33 @@ class SelectedSessionViewModel extends ChangeNotifier {
   final CategoriesService _categoriesService = CategoriesService();
   final AuthService _authService = AuthService();
   final PointsService _pointsService = PointsService();
+  final ShareLinkService _shareLinkService = ShareLinkService();
 
   SelectedSessionViewModel(this.sessionId) {
+    print('[SelectedSessionViewModel] Creating ViewModel for session: $sessionId');
+    // Clear any previous session from global audio provider
+    _clearPreviousAudioSession();
     // Defer heavy loading (TTS/audio) until after first frame to avoid semantics rebuild timing issues.
-    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_disposed) {
+        _load();
+      }
+    });
+  }
+
+  /// Clear any previous audio session before loading new one
+  void _clearPreviousAudioSession() {
+    try {
+      final globalProvider = GlobalAudioProvider();
+      // Only clear if this is a different session
+      if (globalProvider.currentSessionId != null && 
+          globalProvider.currentSessionId != sessionId) {
+        print('[SelectedSessionViewModel] Clearing previous session: ${globalProvider.currentSessionId}');
+        globalProvider.clearCurrentSession();
+      }
+    } catch (e) {
+      print('[SelectedSessionViewModel] Error clearing previous session: $e');
+    }
   }
 
   // Session data
@@ -116,22 +140,32 @@ class SelectedSessionViewModel extends ChangeNotifier {
 
   void _load() async {
     try {
+      print('[SelectedSessionViewModel] Loading session: $sessionId');
       await Future.delayed(const Duration(milliseconds: 400));
 
       // Convert sessionId to int
       final sessionIdInt = int.tryParse(sessionId);
       if (sessionIdInt == null) {
+        print('[SelectedSessionViewModel] Invalid session ID: $sessionId');
         _error = 'Invalid session ID';
+        _loading = false;
+        _safeNotify();
         return;
       }
 
       // Load session data from Supabase
+      print('[SelectedSessionViewModel] Fetching session from Supabase: $sessionIdInt');
       _session = await _sessionsService.getSessionById(sessionIdInt);
 
       if (_session == null) {
+        print('[SelectedSessionViewModel] Session not found: $sessionIdInt');
         _error = 'Session not found';
+        _loading = false;
+        _safeNotify();
         return;
       }
+
+      print('[SelectedSessionViewModel] Session loaded: ${_session!.sessionName}');
 
       // Load category data
       _category =
@@ -148,9 +182,13 @@ class SelectedSessionViewModel extends ChangeNotifier {
         _sessionScores.addAll(scores);
       }
 
+      print('[SelectedSessionViewModel] Initializing TTS and audio player');
       await _initTts();
       await _prepareAudio();
+      
+      print('[SelectedSessionViewModel] Session fully loaded and ready');
     } catch (e) {
+      print('[SelectedSessionViewModel] Error loading session: $e');
       _error = 'Failed to load session: $e';
     } finally {
       _loading = false;
@@ -159,20 +197,30 @@ class SelectedSessionViewModel extends ChangeNotifier {
   }
 
   void copyShareLink(BuildContext context) {
-    final shareLink = "https://agapai.app/session/$sessionId";
-    Clipboard.setData(ClipboardData(text: shareLink));
+    // Generate share message using ShareLinkService
+    final shareMessage = _shareLinkService.getShareMessage(sessionId, title);
+    
+    // Close any open dialogs
     Navigator.of(context).pop();
+    
+    // Use Share.share() to open the system share sheet
+    Share.share(
+      shareMessage,
+      subject: 'AgapAI Session: $title',
+    );
+    
+    // Show confirmation
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Row(
           children: [
             const Icon(
-              Icons.check_circle,
+              Icons.share,
               color: Colors.white,
               size: 20,
             ),
             const SizedBox(width: 8),
-            const Text("Share link copied!"),
+            const Text("Share link ready!"),
           ],
         ),
         backgroundColor: AppColors.primary,
@@ -182,6 +230,63 @@ class SelectedSessionViewModel extends ChangeNotifier {
         ),
       ),
     );
+  }
+
+  Future<void> makePublicAndShare(BuildContext context) async {
+    if (_session == null) return;
+
+    try {
+      // First, make the session public in the database
+      final sessionIdInt = int.tryParse(sessionId);
+      if (sessionIdInt == null) {
+        throw Exception('Invalid session ID');
+      }
+
+      print('[SelectedSessionViewModel] Making session public: $sessionIdInt');
+      
+      final updatedSession = await _sessionsService.updateSession(
+        sessionIdInt,
+        isPublic: true,
+      );
+
+      if (updatedSession != null) {
+        // Update local state
+        _session = updatedSession;
+        _safeNotify();
+
+        print('[SelectedSessionViewModel] Session is now public');
+
+        // Now share the link
+        copyShareLink(context);
+      } else {
+        throw Exception('Failed to update session visibility');
+      }
+    } catch (e) {
+      print('[SelectedSessionViewModel] Error making session public: $e');
+      
+      // Show error to user
+      Navigator.of(context).pop();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Row(
+            children: [
+              const Icon(
+                Icons.error_outline,
+                color: Colors.white,
+                size: 20,
+              ),
+              const SizedBox(width: 8),
+              Text("Failed to make session public: ${e.toString()}"),
+            ],
+          ),
+          backgroundColor: Colors.red,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(8),
+          ),
+        ),
+      );
+    }
   }
 
   Future<void> _initTts() async {
@@ -204,7 +309,26 @@ class SelectedSessionViewModel extends ChangeNotifier {
   }
 
   Future<void> _prepareAudio() async {
+    if (_disposed) {
+      print('[SelectedSessionViewModel] Skipping audio preparation - already disposed');
+      return;
+    }
+
     try {
+      print('[SelectedSessionViewModel] Preparing audio player');
+      
+      // Cancel any existing subscriptions first
+      await _posSub?.cancel();
+      await _durSub?.cancel();
+      await _stateSub?.cancel();
+      
+      // Stop any existing playback
+      try {
+        await _player.stop();
+      } catch (e) {
+        print('[SelectedSessionViewModel] Error stopping player: $e');
+      }
+
       // Get the latest session history audio URL
       String? audioUrl;
       if (_sessionHistory.isNotEmpty) {
@@ -217,10 +341,11 @@ class SelectedSessionViewModel extends ChangeNotifier {
           ? audioUrl!
           : 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3';
 
-      print('SelectedSessionViewModel: Loading audio from: $urlToLoad');
+      print('[SelectedSessionViewModel] Loading audio from: $urlToLoad');
 
       // Set up listeners before loading the audio
       _durSub = _player.durationStream.listen((d) {
+        if (_disposed) return;
         if (d != null && d != _audioDuration) {
           _audioDuration = d;
           _immediateNotify(); // Immediate update for duration
@@ -229,6 +354,7 @@ class SelectedSessionViewModel extends ChangeNotifier {
 
       // Position stream for real-time updates
       _posSub = _player.positionStream.listen((pos) {
+        if (_disposed) return;
         final prevPosition = _audioPosition;
         _audioPosition = pos;
 
@@ -256,6 +382,7 @@ class SelectedSessionViewModel extends ChangeNotifier {
       });
 
       _stateSub = _player.playerStateStream.listen((state) {
+        if (_disposed) return;
         final wasPlaying = _audioPlaying;
         final wasBuffering = _audioBuffering;
 
@@ -293,13 +420,28 @@ class SelectedSessionViewModel extends ChangeNotifier {
       });
 
       // Load the audio
+      if (_disposed) {
+        print('[SelectedSessionViewModel] Skipping audio load - disposed during setup');
+        return;
+      }
+      
       final dur = await _player.setUrl(urlToLoad);
+      
+      if (_disposed) {
+        print('[SelectedSessionViewModel] Disposed after audio load');
+        return;
+      }
+      
       _audioDuration = dur ?? Duration.zero;
       _audioPrepared = true;
+      print('[SelectedSessionViewModel] Audio prepared successfully');
       _immediateNotify();
     } catch (e) {
-      print('Error preparing audio: $e');
+      print('[SelectedSessionViewModel] Error preparing audio: $e');
       _audioPrepared = false;
+      if (!_disposed) {
+        _immediateNotify();
+      }
     }
   }
 
@@ -398,11 +540,35 @@ class SelectedSessionViewModel extends ChangeNotifier {
     }
   }
 
-  void setPublic(bool value) {
+  Future<void> setPublic(bool value) async {
     if (isPublic != value && _session != null) {
-      // Update the session's isPublic property
-      _session = _session!.copyWith(isPublic: value);
-      // TODO: Update in database
+      try {
+        final sessionIdInt = int.tryParse(sessionId);
+        if (sessionIdInt == null) {
+          throw Exception('Invalid session ID');
+        }
+
+        print('[SelectedSessionViewModel] Setting session public status to: $value');
+        
+        // Update in database
+        final updatedSession = await _sessionsService.updateSession(
+          sessionIdInt,
+          isPublic: value,
+        );
+
+        if (updatedSession != null) {
+          // Update local state
+          _session = updatedSession;
+          print('[SelectedSessionViewModel] Session visibility updated successfully');
+        } else {
+          throw Exception('Failed to update session visibility');
+        }
+      } catch (e) {
+        print('[SelectedSessionViewModel] Error updating session visibility: $e');
+        // Revert to previous state on error
+        // Don't update _session, keep it as is
+      }
+      
       notifyListeners();
     }
   }
@@ -419,17 +585,46 @@ class SelectedSessionViewModel extends ChangeNotifier {
 
   @override
   void dispose() {
+    print('[SelectedSessionViewModel] Disposing session: $sessionId');
+    _disposed = true;
+    
+    // Cancel update timer
     _updateTimer?.cancel();
-    _tts.stop();
+    
+    // Stop TTS
+    try {
+      _tts.stop();
+    } catch (e) {
+      print('[SelectedSessionViewModel] Error stopping TTS: $e');
+    }
+    
+    // Cancel all audio subscriptions
     _posSub?.cancel();
     _durSub?.cancel();
     _stateSub?.cancel();
-    _player.dispose();
+    
+    // Stop and dispose audio player
+    try {
+      _player.stop();
+      _player.dispose();
+    } catch (e) {
+      print('[SelectedSessionViewModel] Error disposing player: $e');
+    }
+    
     // Clear current session from global provider when this session is disposed
     if (_session != null) {
-      GlobalAudioProvider().clearCurrentSession();
+      try {
+        final globalProvider = GlobalAudioProvider();
+        // Only clear if this is the current session
+        if (globalProvider.currentSessionId == sessionId) {
+          print('[SelectedSessionViewModel] Clearing global audio session');
+          globalProvider.clearCurrentSession();
+        }
+      } catch (e) {
+        print('[SelectedSessionViewModel] Error clearing global session: $e');
+      }
     }
-    _disposed = true;
+    
     super.dispose();
   }
 

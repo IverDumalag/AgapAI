@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:agapai/ui/home/view_model/home_view_models.dart';
+import 'package:agapai/ui/core/mixins/safe_notifier_mixin.dart';
 
-class ExploreViewModel extends ChangeNotifier {
+class ExploreViewModel extends ChangeNotifier with SafeNotifierMixin {
   final ExploreTabViewModel _exploreTabViewModel;
 
   ExploreViewModel(this._exploreTabViewModel);
@@ -24,24 +25,30 @@ class ExploreViewModel extends ChangeNotifier {
   // Refresh data method
   Future<void> refreshData() async {
     await _exploreTabViewModel.initializeExploreData();
-    notifyListeners();
+    safeNotify();
   }
 
   // Initialize data
   Future<void> initializeData() async {
     await _exploreTabViewModel.initializeExploreData();
-    notifyListeners();
+    safeNotify();
   }
 
   // Search sessions
   Future<void> searchSessions(String query) async {
     await _exploreTabViewModel.searchSessions(query);
-    notifyListeners();
+    safeNotify();
   }
 
   // Clear search
   void clearSearch() {
     _exploreTabViewModel.clearSearch();
-    notifyListeners();
+    safeNotify();
+  }
+
+  @override
+  void dispose() {
+    markDisposed();
+    super.dispose();
   }
 }

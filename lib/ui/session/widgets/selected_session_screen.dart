@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:go_router/go_router.dart';
 import 'package:agapai/ui/core/themes/text_styles.dart';
 import 'package:agapai/ui/core/themes/colors.dart';
 import 'package:agapai/ui/session/view_model/selected_session_view_model.dart';
 import 'package:agapai/ui/session/widgets/share_session_bottom_sheet.dart';
 import 'package:agapai/ui/session/widgets/session_assessment_result_screen.dart';
+import 'package:agapai/routing/routes.dart';
 
 class SelectedSessionScreen extends StatelessWidget {
   final String sessionId;
@@ -158,7 +160,16 @@ class _SelectedSessionBodyState extends State<_SelectedSessionBody>
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios_new),
           color: AppColors.primary,
-          onPressed: () => Navigator.of(context).maybePop(),
+          onPressed: () {
+            // Try to pop the navigation stack
+            if (Navigator.of(context).canPop()) {
+              Navigator.of(context).pop();
+            } else {
+              // If can't pop (e.g., deep link entry point), go to home
+              debugPrint('[SelectedSessionScreen] No navigation stack, navigating to home');
+              context.go(AppRoutes.home);
+            }
+          },
         ),
         actions: [
           Builder(
