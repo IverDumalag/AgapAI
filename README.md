@@ -3,8 +3,6 @@
 
 ![AgapAI](assets/images/logo_blue_landscape.png)
 
-**An AI-Powered Educational Tool for Filipino Students**
-
 [![Flutter](https://img.shields.io/badge/Flutter-Latest-blue.svg)](https://flutter.dev/)
 [![Dart](https://img.shields.io/badge/Dart-94.9%25-0175C2.svg)](https://dart.dev/)
 [![Supabase](https://img.shields.io/badge/Backend-Supabase-3ECF8E.svg)](https://supabase.com/)
